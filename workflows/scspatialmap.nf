@@ -24,6 +24,7 @@ workflow SCSPATIALMAP {
 
     MAP_CELL_TO_SPOT(ch_samplesheet)
 
+
     //
     // Collate and save software versions
     //
