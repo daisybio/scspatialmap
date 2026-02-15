@@ -20,10 +20,13 @@
 [![Get help on Slack](http://img.shields.io/badge/slack-nf--core%20%23scspatialmap-4A154B?labelColor=000000&logo=slack)](https://nfcore.slack.com/channels/scspatialmap)[![Follow on Bluesky](https://img.shields.io/badge/bluesky-%40nf__core-1185fe?labelColor=000000&logo=bluesky)](https://bsky.app/profile/nf-co.re)[![Follow on Mastodon](https://img.shields.io/badge/mastodon-nf__core-6364ff?labelColor=FFFFFF&logo=mastodon)](https://mstdn.science/@nf_core)[![Watch on YouTube](http://img.shields.io/badge/youtube-nf--core-FF0000?labelColor=000000&logo=youtube)](https://www.youtube.com/c/nf-core)
 
 <!-- TODO: Remove development part before the release -->
+
 ## Development
+
 - [Latex to document usability](https://www.overleaf.com/5678439985zqfqncyqsmyf#28d29e)
 - [Pipeline progress table](https://docs.google.com/spreadsheets/d/1HOJv6O8vmv6rid5lKUNsgmKogGP6S_YCAsiynYK3WZg/edit?usp=sharing)
 - [Overview presentatation of Cell Mapping Techniques](https://docs.google.com/presentation/d/132mIF5bPw4qJk1gaSFHtAJINvCMrDg9U2kdWm4AIeeQ/edit?usp=sharing)
+
 ## Introduction
 
 **nf-core/scspatialmap** is a bioinformatics pipeline that ...

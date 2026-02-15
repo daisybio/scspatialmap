@@ -1,7 +1,7 @@
 channels:
-- conda-forge
-- bioconda
+  - conda-forge
+  - bioconda
 dependencies:
-- pip
-- pip:
-  - tangram-sc==1.0.4
+  - pip
+  - pip:
+      - tangram-sc==1.0.4

@@ -24,7 +24,7 @@ class Arguments:
 
     def parse_input_args(self) -> None:
         self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
-        
+
         self.sc_path = "${single_cell}"
         self.sp_path = "${spatial}"
 
@@ -68,7 +68,7 @@ ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
 if 'highly_variable' not in ad_sc.var:
-    
+
     # TODO remove when gene selection module was added to the pipeline
     random_genes = np.random.choice(ad_sc.var_names, size=100, replace=False)
     ad_sc.var['highly_variable'] = False
