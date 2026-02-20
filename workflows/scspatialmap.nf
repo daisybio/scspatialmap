@@ -7,6 +7,7 @@ include { paramsSummaryMap       } from 'plugin/nf-schema'
 include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pipeline'
 include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_scspatialmap_pipeline'
 include { MAP_CELL_TO_SPOT       } from '../subworkflows/local/map_cell_to_spot'
+include { MAP_CELL_TO_POSITION   } from '../subworkflows/local/map_cell_to_position'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -21,9 +22,12 @@ workflow SCSPATIALMAP {
     main:
 
     ch_versions = channel.empty()
-
-    MAP_CELL_TO_SPOT(ch_samplesheet)
-
+    if(params.mode == 'spot') {
+        MAP_CELL_TO_SPOT(ch_samplesheet,params.spot_tools.split(','))
+    }
+    else if (params.mode == 'sc') {
+        MAP_CELL_TO_POSITION(ch_samplesheet,params.sc_tools.split(','))
+    }
 
     //
     // Collate and save software versions
