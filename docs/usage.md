@@ -29,26 +29,53 @@ CONTROL_REP1,AEG588A1_S1_L004_R1_001.fastq.gz,AEG588A1_S1_L004_R2_001.fastq.gz
 
 ### Full samplesheet
 
-The pipeline will auto-detect whether a sample is single- or paired-end using the information provided in the samplesheet. The samplesheet can have as many columns as you desire, however, there is a strict requirement for the first 3 columns to match those defined in the table below.
-
-A final samplesheet file consisting of both single- and paired-end data may look something like the one below. This is for 6 samples, where `TREATMENT_REP3` has been sequenced twice.
+Each row in the sample sheet represents an own dataset.
+The `sample` column must contain a unique identifier for each experiment.
+This format allows you to process multiple single cell to spatial mappings in a single run.
+While a full example is provided below, some columns may be optional depending on the mode you select.
 
 ```csv title="samplesheet.csv"
-sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
-CONTROL_REP2,AEG588A2_S2_L002_R1_001.fastq.gz,AEG588A2_S2_L002_R2_001.fastq.gz
-CONTROL_REP3,AEG588A3_S3_L002_R1_001.fastq.gz,AEG588A3_S3_L002_R2_001.fastq.gz
-TREATMENT_REP1,AEG588A4_S4_L003_R1_001.fastq.gz,
-TREATMENT_REP2,AEG588A5_S5_L003_R1_001.fastq.gz,
-TREATMENT_REP3,AEG588A6_S6_L003_R1_001.fastq.gz,
-TREATMENT_REP3,AEG588A6_S6_L004_R1_001.fastq.gz,
+sample,single_cell,spatial, ground_truth
+id1,adata_sc.h5ad,adata_sp.h5ad,ground_truth.csv
+id2,adata_sc.h5ad,adata_sp.h5ad,ground_truth.csv
+id3,adata_sc.h5ad,adata_sp.h5ad,ground_truth.csv
 ```
 
-| Column    | Description                                                                                                                                                                            |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sample`  | Custom sample name. This entry will be identical for multiple sequencing libraries/runs from the same sample. Spaces in sample names are automatically converted to underscores (`_`). |
-| `fastq_1` | Full path to FastQ file for Illumina short reads 1. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
-| `fastq_2` | Full path to FastQ file for Illumina short reads 2. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
+| Column         | Description                                                       |
+| -------------- | ----------------------------------------------------------------- |
+| `single_cell`  | Count matrix of the single cell data (only `.h5ad` until now)     |
+| `spatial`      | Count matrix of the spatial data (only `.h5ad` until now)         |
+| `ground_truth` | Ground truth of mapping (See dropdown for a detailed description) |
+
+:::tip{collapse title="`ground_truth.csv`"}
+
+```csv
+barcode,x,y,mapped_cell
+pseudospot_1,37.5,82.8,TTGCTGGAAACGTGAT
+pseudospot_1,37.5,82.8,GAACCAGAAACGTGAT
+pseudospot_1,37.5,82.8,GAACCAGAAAACATCG
+pseudospot_1,37.5,82.8,TTGCTGGAAAACATCG
+pseudospot_2,95.1,76.5,GAACCAGAATGCCTAA
+pseudospot_2,95.1,76.5,TTGCTGGAATGCCTAA
+pseudospot_2,95.1,76.5,TTGCTGGAAGTGGTCA
+pseudospot_2,95.1,76.5,GAACCAGAAGTGGTCA
+pseudospot_3,73.2,57.4,GAACCAGAACCACTGT
+pseudospot_3,73.2,57.4,TTGCTGGAACCACTGT
+```
+
+| Column Name   | Data Type | Description                                                               |
+| ------------- | --------- | ------------------------------------------------------------------------- |
+| `barcode`     | string    | Unique identifier for each spot (`--mode spot`) or cell ((`--mode sc`) ). |
+| `x`           | float     | The x-coordinate for the spot or cell                                     |
+| `y`           | float     | The y-coordinate for the spot or cell                                     |
+| `mapped_cell` | string    | Barcode of the cell that was mapped to this spot (`barcode`)              |
+
+When running `scspatialmap` in `spot` mode `ground_truth.csv` needs to contain the columns `barcode`, `x`, `y` and `mapped_cell`.
+In this case, `barcode` is the unique identifier of the spot, and `x` and `y` are the spot’s coordinates.
+In `sc` mode you can leave out the `mapped_cell` column.
+Then, columns `barcode`, `x` and `y` correspond to an individual cell.
+:::
+|
 
 An [example samplesheet](../assets/samplesheet.csv) has been provided with the pipeline.
 
