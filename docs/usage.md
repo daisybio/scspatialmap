@@ -63,19 +63,18 @@ pseudospot_3,73.2,57.4,GAACCAGAACCACTGT
 pseudospot_3,73.2,57.4,TTGCTGGAACCACTGT
 ```
 
-| Column Name   | Data Type | Description                                                            |
-| ------------- | --------- | ---------------------------------------------------------------------- |
-| `barcode`     | string    | Unique identifier for each spot (`--mode spot`) or cell (`--mode sc`). |
-| `x`           | float     | The x-coordinate for the spot or cell                                  |
-| `y`           | float     | The y-coordinate for the spot or cell                                  |
-| `mapped_cell` | string    | Barcode of the cell that was mapped to this spot (`barcode`)           |
+| Column Name   | Data Type | Description                                                           |
+| ------------- | --------- | --------------------------------------------------------------------- |
+| `barcode`     | string    | Unique identifier for each spot (`--mode spot`) or cell (`--mode sc`) |
+| `x`           | float     | The x-coordinate for the spot or cell                                 |
+| `y`           | float     | The y-coordinate for the spot or cell                                 |
+| `mapped_cell` | string    | Barcode of the cell that was mapped to this spot (`barcode`)          |
 
 When running `scspatialmap` in `spot` mode `ground_truth.csv` needs to contain the columns `barcode`, `x`, `y` and `mapped_cell`.
 In this case, `barcode` is the unique identifier of the spot, and `x` and `y` are the spot’s coordinates.
 In `sc` mode you can leave out the `mapped_cell` column.
 Then, columns `barcode`, `x` and `y` correspond to an individual cell.
 :::
-|
 
 An [example samplesheet](../assets/samplesheet.csv) has been provided with the pipeline.
 
