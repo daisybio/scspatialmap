@@ -35,7 +35,7 @@ This format allows you to process multiple single cell to spatial mappings in a 
 While a full example is provided below, some columns may be optional depending on the mode you select.
 
 ```csv title="samplesheet.csv"
-sample,single_cell,spatial, ground_truth
+sample,single_cell,spatial,ground_truth
 id1,adata_sc.h5ad,adata_sp.h5ad,ground_truth.csv
 id2,adata_sc.h5ad,adata_sp.h5ad,ground_truth.csv
 id3,adata_sc.h5ad,adata_sp.h5ad,ground_truth.csv
@@ -63,12 +63,12 @@ pseudospot_3,73.2,57.4,GAACCAGAACCACTGT
 pseudospot_3,73.2,57.4,TTGCTGGAACCACTGT
 ```
 
-| Column Name   | Data Type | Description                                                               |
-| ------------- | --------- | ------------------------------------------------------------------------- |
-| `barcode`     | string    | Unique identifier for each spot (`--mode spot`) or cell ((`--mode sc`) ). |
-| `x`           | float     | The x-coordinate for the spot or cell                                     |
-| `y`           | float     | The y-coordinate for the spot or cell                                     |
-| `mapped_cell` | string    | Barcode of the cell that was mapped to this spot (`barcode`)              |
+| Column Name   | Data Type | Description                                                            |
+| ------------- | --------- | ---------------------------------------------------------------------- |
+| `barcode`     | string    | Unique identifier for each spot (`--mode spot`) or cell (`--mode sc`). |
+| `x`           | float     | The x-coordinate for the spot or cell                                  |
+| `y`           | float     | The y-coordinate for the spot or cell                                  |
+| `mapped_cell` | string    | Barcode of the cell that was mapped to this spot (`barcode`)           |
 
 When running `scspatialmap` in `spot` mode `ground_truth.csv` needs to contain the columns `barcode`, `x`, `y` and `mapped_cell`.
 In this case, `barcode` is the unique identifier of the spot, and `x` and `y` are the spot’s coordinates.
