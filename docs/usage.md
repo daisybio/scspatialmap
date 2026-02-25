@@ -65,7 +65,7 @@ TTGCTGGAACCACTGT,73.2,57.4,pseudospot_3
 
 | Column Name | Data Type | Description                                            |
 | ----------- | --------- | ------------------------------------------------------ |
-| `barcode`   | string    | Unique identifier for each cell (`--mode sc`)          |
+| `barcode`   | string    | Unique identifier for each cell                        |
 | `x`         | float     | The x-coordinate for the cell or spot                  |
 | `y`         | float     | The y-coordinate for the cell or spot                  |
 | `spot`      | string    | Barcode of the spot that contain this cell (`barcode`) |
