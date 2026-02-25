@@ -50,30 +50,30 @@ id3,adata_sc.h5ad,adata_sp.h5ad,ground_truth.csv
 :::tip{collapse title="`ground_truth.csv`"}
 
 ```csv
-barcode,x,y,mapped_cell
-pseudospot_1,37.5,82.8,TTGCTGGAAACGTGAT
-pseudospot_1,37.5,82.8,GAACCAGAAACGTGAT
-pseudospot_1,37.5,82.8,GAACCAGAAAACATCG
-pseudospot_1,37.5,82.8,TTGCTGGAAAACATCG
-pseudospot_2,95.1,76.5,GAACCAGAATGCCTAA
-pseudospot_2,95.1,76.5,TTGCTGGAATGCCTAA
-pseudospot_2,95.1,76.5,TTGCTGGAAGTGGTCA
-pseudospot_2,95.1,76.5,GAACCAGAAGTGGTCA
-pseudospot_3,73.2,57.4,GAACCAGAACCACTGT
-pseudospot_3,73.2,57.4,TTGCTGGAACCACTGT
+barcode,x,y,spot
+TTGCTGGAAACGTGAT,37.5,82.8,pseudospot_1
+GAACCAGAAACGTGAT,37.5,82.8,pseudospot_1
+GAACCAGAAAACATCG,37.5,82.8,pseudospot_1
+TTGCTGGAAAACATCG,37.5,82.8,pseudospot_1
+GAACCAGAATGCCTAA,95.1,76.5,pseudospot_2
+TTGCTGGAATGCCTAA,95.1,76.5,pseudospot_2
+TTGCTGGAAGTGGTCA,95.1,76.5,pseudospot_2
+GAACCAGAAGTGGTCA,95.1,76.5,pseudospot_2
+GAACCAGAACCACTGT,73.2,57.4,pseudospot_3
+TTGCTGGAACCACTGT,73.2,57.4,pseudospot_3
 ```
 
-| Column Name   | Data Type | Description                                                           |
-| ------------- | --------- | --------------------------------------------------------------------- |
-| `barcode`     | string    | Unique identifier for each spot (`--mode spot`) or cell (`--mode sc`) |
-| `x`           | float     | The x-coordinate for the spot or cell                                 |
-| `y`           | float     | The y-coordinate for the spot or cell                                 |
-| `mapped_cell` | string    | Barcode of the cell that was mapped to this spot (`barcode`)          |
+| Column Name | Data Type | Description                                            |
+| ----------- | --------- | ------------------------------------------------------ |
+| `barcode`   | string    | Unique identifier for each cell (`--mode sc`)          |
+| `x`         | float     | The x-coordinate for the cell or spot                  |
+| `y`         | float     | The y-coordinate for the cell or spot                  |
+| `spot`      | string    | Barcode of the spot that contain this cell (`barcode`) |
 
-When running `scspatialmap` in `spot` mode `ground_truth.csv` needs to contain the columns `barcode`, `x`, `y` and `mapped_cell`.
-In this case, `barcode` is the unique identifier of the spot, and `x` and `y` are the spot’s coordinates.
-In `sc` mode you can leave out the `mapped_cell` column.
-Then, columns `barcode`, `x` and `y` correspond to an individual cell.
+When running `scspatialmap` in `spot` mode `ground_truth.csv` needs to contain the columns `barcode`, `x`, `y` and `spot`.
+In this case, `x` and `y` are the spot’s coordinates.
+In `sc` mode you can leave out the `spot` column.
+Then, `x` and `y` are the cells’s coordinates.
 :::
 
 An [example samplesheet](../assets/samplesheet.csv) has been provided with the pipeline.
