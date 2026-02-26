@@ -25,6 +25,7 @@
 
 - [Latex to document usability](https://www.overleaf.com/5678439985zqfqncyqsmyf#28d29e)
 - [Pipeline progress table](https://docs.google.com/spreadsheets/d/1HOJv6O8vmv6rid5lKUNsgmKogGP6S_YCAsiynYK3WZg/edit?usp=sharing)
+- [Pipeline architecture presentatation](https://docs.google.com/presentation/d/1IZQZrklRV0mO493IycqYUecqCU4qZC7ML7rLM2op-Ks/edit?usp=sharing)
 - [Overview presentatation of Cell Mapping Techniques](https://docs.google.com/presentation/d/132mIF5bPw4qJk1gaSFHtAJINvCMrDg9U2kdWm4AIeeQ/edit?usp=sharing)
 
 ## Introduction
