@@ -9,6 +9,7 @@ from pathlib import Path
 
 # main
 import anndata as ad
+import scanpy as sc
 import tangram as tg
 
 # TODO remove later
@@ -67,24 +68,38 @@ args = Arguments()
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
-if 'highly_variable' not in ad_sc.var:
+# TODO remove when gene selection module was added to the pipeline
+ad_sc.raw = ad_sc
+sc.pp.normalize_total(ad_sc)
+sc.pp.log1p(ad_sc)
+sc.pp.highly_variable_genes(ad_sc, flavor="cell_ranger",n_top_genes=500)
+ad_sc.X = ad_sc.raw.X.copy()
 
-    # TODO remove when gene selection module was added to the pipeline
-    random_genes = np.random.choice(ad_sc.var_names, size=100, replace=False)
-    ad_sc.var['highly_variable'] = False
-    ad_sc.var.loc[random_genes, 'highly_variable'] = True
+
+if 'highly_variable' in ad_sc.var:
+    genes = ad_sc.var[ad_sc.var['highly_variable']].index.tolist()
+else:
+    genes = None
+
+    # random_genes = np.random.choice(ad_sc.var_names, size=100, replace=False)
+    # ad_sc.var['highly_variable'] = False
+    # ad_sc.var.loc[random_genes, 'highly_variable'] = True
 
     # TODO uncomment when gene selection module was added to the pipeline
     # add a comment to the module description
     # raise ValueError("Please add the genes you want to run Tangram on to the 'highly_variable' column in ad_sc.var.")
 
-genes = ad_sc.var[ad_sc.var['highly_variable']].index.tolist()
-tg.pp_adatas(ad_sc, ad_sp, genes=genes)
 
+tg.pp_adatas(ad_sc, ad_sp, genes=genes)
 ad_map = tg.map_cells_to_space(ad_sc, ad_sp)
 
 # only keep info from cellxspot matrix
-ad_map[:, []].copy().write_h5ad(args.cellxspot)
+ad_map = ad.AnnData(
+    X=ad_map.X.copy(),
+    obs=None,
+    var=None
+)
+ad_map.write_h5ad(args.cellxspot)
 
 # -------------------------------------- versions ----------------------------------
 
