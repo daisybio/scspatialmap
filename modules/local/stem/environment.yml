@@ -1,19 +1,6 @@
 channels:
   - conda-forge
   - bioconda
-  - pytorch
-  - nvidia
 dependencies:
-  - python>=3.8
-  - pytorch # should probaly have this in the end pytorch-cuda=11.7
-  - torchvision
-  - torchaudio
-  - python-igraph
-  - leidenalg
-  - seaborn
-  - pyyaml
-  - pip
-  - pip:
-      - scSTEM==0.0.2
-      - scanpy>=1.8.2
-      - tqdm>=4.60.0
+  - bioconda::scstem==0.0.2
+  - conda-forge::pyyaml

@@ -19,6 +19,9 @@ import STEM as stem
 
 import numpy as np
 
+ad.settings.allow_write_nullable_strings = True
+
+
 
 class Arguments:
     """Parses the input arguments coming from nextflow"""

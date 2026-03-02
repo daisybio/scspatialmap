@@ -4,8 +4,8 @@ process STEM {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/leidenalg_python-igraph_python_pytorch_pruned:ef28df1fce90ec46':
-        'community.wave.seqera.io/library/leidenalg_python-igraph_python_pytorch_pruned:1954867da7b3921e' }"
+        'https://depot.galaxyproject.org/singularity/scstem:0.0.2--pyh106432d_0':
+        'quay.io/biocontainers/scstem:0.0.2--pyh106432d_0' }"
 
 
     input:
