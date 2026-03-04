@@ -15,6 +15,8 @@ workflow MAP_CELL_TO_POSITION {
         ch_versions.join(STEM.out.versions)
     }
 
+    // TODO remove later: try to trigger CI
+
     emit:
     cell_x_pos = ch_cell_x_pos // cell to position matrices from the different tools
     versions = ch_versions
