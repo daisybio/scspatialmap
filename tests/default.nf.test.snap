@@ -1,0 +1,21 @@
+{
+    "-profile test": {
+        "content": [
+            null,
+            [
+                "pipeline_info",
+                "pipeline_info/nf_core_scspatialmap_software_versions.yml",
+                "stem",
+                "stem/test1_cellxpos.h5ad"
+            ],
+            [
+                "test1_cellxpos.h5ad:md5,b248286cb7632dcd18562345cb63c735"
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.3",
+            "nextflow": "25.10.3"
+        },
+        "timestamp": "2026-03-10T12:26:14.379880187"
+    }
+}
