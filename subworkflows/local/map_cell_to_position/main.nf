@@ -11,8 +11,8 @@ workflow MAP_CELL_TO_POSITION {
 
     if (tools.contains('stem')) {
         STEM(ch_samplesheet)
-        ch_cell_x_pos.join(STEM.out.cell_x_pos)
-        ch_versions.join(STEM.out.versions)
+        ch_cell_x_pos = ch_cell_x_pos.mix(STEM.out.cell_x_pos)
+        ch_versions   = ch_versions.mix(STEM.out.versions)
     }
 
     // TODO remove later: try to trigger CI

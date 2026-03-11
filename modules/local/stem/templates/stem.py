@@ -16,9 +16,9 @@ import importlib.metadata as meta
 import torch.nn.functional as F
 import scipy.sparse as sp
 import STEM as stem
+from types import SimpleNamespace
 
-import numpy as np
-
+# Required to avoid AnnData warning when writing h5ad with nullable string columns
 ad.settings.allow_write_nullable_strings = True
 
 
@@ -50,7 +50,7 @@ class Arguments:
             "sp_path",
         }
 
-        def _tranlate_to_python(input_str, value_str):
+        def _translate_to_python(input_str, value_str):
             if value_str.strip() == "":
                 return None
             else:
@@ -62,7 +62,7 @@ class Arguments:
 
         for var in path_vars:
             raw_value = getattr(self, var)
-            processed_value = _tranlate_to_python(var, raw_value)
+            processed_value = _translate_to_python(var, raw_value)
             setattr(self, var, processed_value)
 
     def creat_output_dirs(self) -> None:
@@ -95,25 +95,25 @@ spcoor = pd.DataFrame(
 
 
 # Calculate the dropout rate
-sc.pp.calculate_qc_metrics(ad_sc,percent_top=None, log1p=False, inplace=True)
-sc.pp.calculate_qc_metrics(ad_sp,percent_top=None, log1p=False, inplace=True)
+sc.pp.calculate_qc_metrics(ad_sc, percent_top = None, log1p = False, inplace = True)
+sc.pp.calculate_qc_metrics(ad_sp, percent_top = None, log1p = False, inplace = True)
 dp = max(0, 1 - ad_sc.obs['n_genes_by_counts'].median() / ad_sp.obs['n_genes_by_counts'].median())
 
 # Initialize the STEM model
-class setting(object):
-    pass
 stem.seed_all(args.seed)
-opt = setting()
-setattr(opt, 'device',    args.device)
-setattr(opt, 'outf',      'stem')  # What should i do about this outf? It is the folder where the model and train log gets saved in
-setattr(opt, 'n_genes',   ad_sc.shape[1])
-setattr(opt, 'no_bn',     False)
-setattr(opt, 'lr',        args.lr)
-setattr(opt, 'sigma',     args.sigma)
-setattr(opt, 'alpha',     args.alpha)
-setattr(opt, 'verbose',   True)
-setattr(opt, 'mmdbatch',  args.mmdbatch)
-setattr(opt, 'dp',        dp)
+
+opt = SimpleNamespace(
+    device   = args.device,
+    outf     = 'stem_model',
+    n_genes  = ad_sc.shape[1],
+    no_bn    = False,
+    lr       = args.lr,
+    sigma    = args.sigma,
+    alpha    = args.alpha,
+    verbose  = True,
+    mmdbatch = args.mmdbatch,
+    dp       = dp,
+)
 
 testmodel = stem.SOmodel(opt)
 if args.device != "cpu":
@@ -127,16 +127,16 @@ loss_curve = testmodel.train_wholedata(
 )
 
 testmodel.modeleval()
-scembedding = testmodel.netE(torch.tensor(scdata.values,dtype=torch.float32))
-stembedding = testmodel.netE(torch.tensor(stdata.values,dtype=torch.float32))
-netsc2st = F.softmax(scembedding.mm(stembedding.t()),dim=1).detach().cpu().numpy()
+scembedding = testmodel.netE(torch.tensor(scdata.values, dtype = torch.float32))
+stembedding = testmodel.netE(torch.tensor(stdata.values, dtype = torch.float32))
+netsc2st = F.softmax(scembedding.mm(stembedding.t()), dim = 1).detach().cpu().numpy()
 
 
 
 ad_map = ad.AnnData(
-    X=sp.csr_matrix(netsc2st),
-    obs=ad_sc.obs[[]].copy(),
-    var=ad_sp.obs[[]].copy(),
+    X = sp.csr_matrix(netsc2st),
+    obs = ad_sc.obs[[]].copy(),
+    var = ad_sp.obs[[]].copy(),
 )
 
 ad_map.write_h5ad(args.cellxpos)
