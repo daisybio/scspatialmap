@@ -3,6 +3,9 @@
 import os
 os.environ["MPLCONFIGDIR"] = "./tmp/mpl"
 os.environ["NUMBA_CACHE_DIR"] = "./tmp/numba"
+os.environ["TORCHINDUCTOR_CACHE_DIR"] = "./tmp/torchinductor"  # ← add this
+os.environ["LOGNAME"] = "runner"   # ← add this (or any placeholder)
+os.environ["USER"] = "runner"      # ← add this
 
 # versions
 import platform
