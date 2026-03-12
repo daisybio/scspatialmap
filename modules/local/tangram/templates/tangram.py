@@ -110,6 +110,16 @@ for run, seed in enumerate(args.random_seeds):
         obs=pd.DataFrame(index=ad_map.obs_names),
         var=pd.DataFrame(index=ad_map.var_names),
     )
+
+    coords = pd.DataFrame(
+        ad_sp.obsm["spatial"],
+        index=ad_sp.obs_names,
+        columns=["x", "y"]
+    )
+
+    ad_map.var["x"] = coords.loc[ad_map.var_names, "x"]
+    ad_map.var["y"] = coords.loc[ad_map.var_names, "y"]
+
     ad_map.write_h5ad(args.cell_x_spot.format(run=run+1))
 
 # -------------------------------------- versions ----------------------------------

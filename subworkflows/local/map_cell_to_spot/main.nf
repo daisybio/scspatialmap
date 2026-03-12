@@ -1,5 +1,6 @@
 include { TANGRAM       } from '../../../modules/local/tangram'
 include { CONVERT_TO_CATEGORICAL } from '../../../modules/local/convert_to_categorical'
+include { CATEGORICAL_METRICS } from '../../../modules/local/categorical_metrics'
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -11,6 +12,10 @@ workflow MAP_CELL_TO_SPOT {
     ch_cell_x_spot = Channel.empty()
     ch_positions = Channel.empty()
     ch_versions = Channel.empty()
+    ch_categorical_metrics_individual = Channel.empty()
+    ch_categorical_metrics_runs = Channel.empty()
+    ch_categorical_metrics_summary = Channel.empty()
+
 
     if(tools.contains('tangram')) {
         TANGRAM(ch_tool_inputs,params.random_seeds)
@@ -37,9 +42,15 @@ workflow MAP_CELL_TO_SPOT {
         ch_positions = ch_positions.mix(method_map[method])
     }
 
-    // TODO
-    // CATEGORICAL_METRICS(ch_positions)
-    // ch_metrics = ch_metrics.mix(CATEGORICAL_METRICS.out.metrics)
+    ch_positions = ch_positions.combine(
+        ch_samplesheet.map { meta, sc, sp, gt -> [ meta, gt ] },
+        by: 0
+    )
+
+    CATEGORICAL_METRICS(ch_positions, params.metrics_categorial)
+    ch_categorical_metrics_individual = ch_categorical_metrics_individual.mix(CATEGORICAL_METRICS.out.individual)
+    ch_categorical_metrics_runs = ch_categorical_metrics_runs.mix(CATEGORICAL_METRICS.out.runs)
+    ch_categorical_metrics_summary = ch_categorical_metrics_summary.mix(CATEGORICAL_METRICS.out.summary)
 
     // TODO
     // final input format to compare/summarize tool metrics (see example input format [meta, tool_names, tool_results] with ch_positions.groupTuple().view())
