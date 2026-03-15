@@ -6,16 +6,16 @@
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml",
                 "stem",
-                "stem/test1_cellxpos.h5ad"
+                "stem/test1_cellxpos.csv"
             ],
             [
-                "test1_cellxpos.h5ad:md5,db4b9d0b9dea4f3ba2185d20fa19975d"
+                "test1_cellxpos.csv:md5,7bb33a172bbfaf390b62cb7b8917f12d"
             ]
         ],
         "meta": {
             "nf-test": "0.9.3",
             "nextflow": "25.10.4"
         },
-        "timestamp": "2026-03-12T16:47:20.884475783"
+        "timestamp": "2026-03-15T17:51:23.400097492"
     }
 }

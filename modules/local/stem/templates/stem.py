@@ -22,6 +22,7 @@ import pandas as pd
 import importlib.metadata as meta
 import torch.nn.functional as F
 import scipy.sparse as sp
+import numpy as np
 import STEM as stem
 from types import SimpleNamespace
 
@@ -74,7 +75,7 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "cellxpos": "_cellxpos.h5ad"
+            "cellxpos": "_cellxpos.csv"
         }
 
         for output, directory in directories.items():
@@ -97,7 +98,7 @@ stdata = ad_sp.to_df()
 spcoor = pd.DataFrame(
     ad_sp.obsm['spatial'],
     index=ad_sp.obs_names,
-    columns=['x', 'y']
+    columns=['coord_x', 'coord_y']
 )
 
 
@@ -139,14 +140,23 @@ stembedding = testmodel.netE(torch.tensor(stdata.values, dtype = torch.float32))
 netsc2st = F.softmax(scembedding.mm(stembedding.t()), dim = 1).detach().cpu().numpy()
 
 
-
-ad_map = ad.AnnData(
-    X = sp.csr_matrix(netsc2st),
-    obs = ad_sc.obs[[]].copy(),
-    var = ad_sp.obs[[]].copy(),
+netsc2st_df = pd.DataFrame(
+    netsc2st,
+    index=ad_sc.obs_names,
+    columns=ad_sp.obs_names
 )
 
-ad_map.write_h5ad(args.cellxpos)
+pred_coords = np.round(stem.all_coord(netsc2st_df, spcoor), 2)
+
+df_out = pd.DataFrame(
+    pred_coords,
+    index=ad_sc.obs_names,
+    columns=['pred_x', 'pred_y']
+)
+
+df_out.index.name = 'barcode'
+df_out.to_csv(args.cellxpos)
+
 
 # -------------------------------------- versions ----------------------------------
 

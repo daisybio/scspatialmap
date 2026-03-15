@@ -12,7 +12,7 @@ process STEM {
     tuple val(meta), path(single_cell), path(spatial)
 
     output:
-    tuple val(meta), path("*_cellxpos.h5ad"), emit: cell_x_pos
+    tuple val(meta), path("*_cellxpos.csv"), emit: cell_x_pos
     path "versions.yml"                      , emit: versions
 
     when:
@@ -26,7 +26,7 @@ process STEM {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch ${prefix}_cellxpos.h5ad
+    touch ${prefix}_cellxpos.csv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

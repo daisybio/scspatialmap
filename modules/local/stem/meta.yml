@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: "stem"
-description: A module for mapping single cell data onto spatial data, generating a probability matrix representing the likelihood of each cell in each spatial location (cell × pos).
+description: A module for mapping single cell data onto spatial data, predicting the spatial coordinates (x, y) of each single cell using transfer learning.
 keywords:
   - single-cell
   - spatial transcriptomics
@@ -40,12 +40,12 @@ output:
           description: |
             Groovy Map containing sample information
             e.g. `[ id:'sample1' ]`
-      - "*.h5ad":
+      - "*.csv":
           type: file
-          description: Output file containing the cell × pos probability matrix in h5ad format
-          pattern: "*.h5ad"
+          description: Output file containing predicted x,y coordinates for each cell in CSV format
+          pattern: "*.csv"
           ontologies:
-            - edam: "http://edamontology.org/format_3590" # HDF5 format
+            - edam: "http://edamontology.org/format_3752" # CSV format
   versions:
     - versions.yml:
         type: file
