@@ -30,7 +30,7 @@ workflow MAP_CELL_TO_SPOT {
     // CONTINUOUS_METRICS(ch_cell_x_spot)
     // ch_metrics = ch_metrics.mix(CONTINUOUS_METRICS.out.metrics)
 
-    CONVERT_TO_CATEGORICAL(ch_cell_x_spot, params.to_categorial_methods)
+    CONVERT_TO_CATEGORICAL(ch_cell_x_spot, params.to_categorical_methods)
 
     def method_map = [
         'max'    : CONVERT_TO_CATEGORICAL.out.max,
@@ -38,7 +38,7 @@ workflow MAP_CELL_TO_SPOT {
         'random' : CONVERT_TO_CATEGORICAL.out.random
     ]
 
-    params.to_categorial_methods.split(',').each { method ->
+    params.to_categorical_methods.split(',').each { method ->
         ch_positions = ch_positions.mix(method_map[method])
     }
 
@@ -46,8 +46,7 @@ workflow MAP_CELL_TO_SPOT {
         ch_samplesheet.map { meta, sc, sp, gt -> [ meta, gt ] },
         by: 0
     )
-
-    CATEGORICAL_METRICS(ch_positions, params.metrics_categorial)
+    CATEGORICAL_METRICS(ch_positions, params.metrics_categorical)
     ch_categorical_metrics_individual = ch_categorical_metrics_individual.mix(CATEGORICAL_METRICS.out.individual)
     ch_categorical_metrics_runs = ch_categorical_metrics_runs.mix(CATEGORICAL_METRICS.out.runs)
     ch_categorical_metrics_summary = ch_categorical_metrics_summary.mix(CATEGORICAL_METRICS.out.summary)

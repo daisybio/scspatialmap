@@ -9,12 +9,12 @@ process CONVERT_TO_CATEGORICAL {
 
     input:
     tuple val(meta), val(tool), path(cell_x_spot)
-    val to_categorial_methods
+    val to_categorical_methods
 
     output:
-    tuple val(meta), val("${tool}_max"), path("*_to_categorial_max.csv"), emit: max, optional: true
-    tuple val(meta), val("${tool}_lap"), path("*_to_categorial_lap.csv") , emit: lap, optional: true
-    tuple val(meta), val("${tool}_random"), path("*_to_categorial_random.csv")  , emit: random,optional: true
+    tuple val(meta), val("${tool}_max"), path("*_to_categorical_max.csv"), emit: max, optional: true
+    tuple val(meta), val("${tool}_lap"), path("*_to_categorical_lap.csv") , emit: lap, optional: true
+    tuple val(meta), val("${tool}_random"), path("*_to_categorical_random.csv")  , emit: random,optional: true
     path "versions.yml"                            , emit: versions
 
     when:
@@ -35,9 +35,9 @@ process CONVERT_TO_CATEGORICAL {
     // TODO version
 
     """
-    touch  ${prefix}_to_categorial_max.csv
-    touch  ${prefix}_to_categorial_lap.csv
-    touch  ${prefix}_to_categorial_random.csv
+    touch  ${prefix}_to_categorical_max.csv
+    touch  ${prefix}_to_categorical_lap.csv
+    touch  ${prefix}_to_categorical_random.csv
 
 
     cat <<END_VERSIONS > versions.yml

@@ -28,7 +28,7 @@ class Arguments:
 
         self.tool = "${tool}"
         self.results = "${cell_x_spot}"
-        self.methods  = "${to_categorial_methods}"
+        self.methods  = "${to_categorical_methods}"
 
 
         self.allowed_methods = {"max", "lap", "random"}
@@ -68,7 +68,7 @@ class Arguments:
     def creat_output_dirs(self) -> None:
         directories = {}
         for method in self.methods:
-            directories[method] = f"{self.prefix}_{self.tool}_to_categorial_{method}.csv"
+            directories[method] = f"{self.prefix}_{self.tool}_to_categorical_{method}.csv"
 
         for output, directory in directories.items():
             setattr(self, output, directory)
