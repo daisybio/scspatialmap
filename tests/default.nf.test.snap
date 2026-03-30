@@ -9,13 +9,17 @@
                 "stem/test1_cellxpos.csv"
             ],
             [
-                "test1_cellxpos.csv:md5,7bb33a172bbfaf390b62cb7b8917f12d"
+                {
+                    "name": "test1_cellxpos.csv",
+                    "count": 201,
+                    "header": "barcode,pred_x,pred_y"
+                }
             ]
         ],
         "meta": {
             "nf-test": "0.9.3",
             "nextflow": "25.10.4"
         },
-        "timestamp": "2026-03-15T17:51:23.400097492"
+        "timestamp": "2026-03-30T14:14:35.562847342"
     }
 }
