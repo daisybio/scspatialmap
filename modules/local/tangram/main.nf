@@ -9,10 +9,11 @@ process TANGRAM {
 
     input:
     tuple val(meta), path(single_cell), path(spatial)
+    val random_seeds
 
     output:
-    tuple val(meta), path("*_cellxspot.h5ad"), emit: cell_x_spot
-    path "versions.yml"                      , emit: versions
+    tuple val(meta), path("*_cell_x_spot.h5ad"), emit: cell_x_spot
+    path "versions.yml"                        , emit: versions
 
     when:
     task.ext.when == null || task.ext.when

@@ -1,4 +1,6 @@
 include { TANGRAM       } from '../../../modules/local/tangram'
+include { CONVERT_TO_CATEGORICAL } from '../../../modules/local/convert_to_categorical'
+include { CATEGORICAL_METRICS } from '../../../modules/local/categorical_metrics'
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -6,14 +8,52 @@ workflow MAP_CELL_TO_SPOT {
     tools           // list of tools to run spot resolution mapping
 
     main:
+    ch_tool_inputs = ch_samplesheet.map { meta, sc, sp, gt -> [ meta, sc, sp ] }
     ch_cell_x_spot = Channel.empty()
+    ch_positions = Channel.empty()
     ch_versions = Channel.empty()
+    ch_categorical_metrics_individual = Channel.empty()
+    ch_categorical_metrics_runs = Channel.empty()
+    ch_categorical_metrics_summary = Channel.empty()
+
 
     if(tools.contains('tangram')) {
-        TANGRAM(ch_samplesheet)
-        ch_cell_x_spot.join(TANGRAM.out.cell_x_spot)
-        ch_versions.join(TANGRAM.out.versions)
+        TANGRAM(ch_tool_inputs,params.random_seeds)
+        ch_cell_x_spot = ch_cell_x_spot.mix(TANGRAM.out.cell_x_spot.map { meta, cell_x_spot -> [ meta, "tangram", cell_x_spot ] })
+        ch_versions = ch_versions.mix(TANGRAM.out.versions)
     }
+    if(tools.contains('graphst')) {
+        // TODO add all tools...
+    }
+
+    // TODO
+    // CONTINUOUS_METRICS(ch_cell_x_spot)
+    // ch_metrics = ch_metrics.mix(CONTINUOUS_METRICS.out.metrics)
+
+    CONVERT_TO_CATEGORICAL(ch_cell_x_spot, params.to_categorical_methods)
+
+    def method_map = [
+        'max'    : CONVERT_TO_CATEGORICAL.out.max,
+        'lap'    : CONVERT_TO_CATEGORICAL.out.lap,
+        'random' : CONVERT_TO_CATEGORICAL.out.random
+    ]
+
+    params.to_categorical_methods.split(',').each { method ->
+        ch_positions = ch_positions.mix(method_map[method])
+    }
+
+    ch_positions = ch_positions.combine(
+        ch_samplesheet.map { meta, sc, sp, gt -> [ meta, gt ] },
+        by: 0
+    )
+    CATEGORICAL_METRICS(ch_positions, params.metrics_categorical)
+    ch_categorical_metrics_individual = ch_categorical_metrics_individual.mix(CATEGORICAL_METRICS.out.individual)
+    ch_categorical_metrics_runs = ch_categorical_metrics_runs.mix(CATEGORICAL_METRICS.out.runs)
+    ch_categorical_metrics_summary = ch_categorical_metrics_summary.mix(CATEGORICAL_METRICS.out.summary)
+
+    // TODO
+    // final input format to compare/summarize tool metrics (see example input format [meta, tool_names, tool_results] with ch_positions.groupTuple().view())
+    // COMPARE_TOOlS(ch_metrics.groupTuple())
 
     emit:
     cell_x_spot = ch_cell_x_spot // cell to spot matrices from the different tools
