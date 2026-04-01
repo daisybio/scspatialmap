@@ -6,12 +6,14 @@ workflow MAP_CELL_TO_POSITION {
     tools           // list of tools to run spot resolution mapping
 
     main:
+    ch_tool_inputs = ch_samplesheet.map { meta, sc, sp, gt -> [ meta, sc, sp ] }
     ch_cell_x_pos = Channel.empty()
+    ch_positions = Channel.empty()
     ch_versions = Channel.empty()
 
     if (tools.contains('stem')) {
-        STEM(ch_samplesheet)
-        ch_cell_x_pos = ch_cell_x_pos.mix(STEM.out.cell_x_pos)
+        STEM(ch_tool_inputs,params.random_seeds)
+        ch_cell_x_pos = ch_cell_x_pos.mix(STEM.out.cell_x_pos.map { meta, cell_x_pos -> [ meta, "simo", cell_x_pos ] } )
         ch_versions   = ch_versions.mix(STEM.out.versions)
     }
 

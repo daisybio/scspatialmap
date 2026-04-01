@@ -10,9 +10,10 @@ process STEM {
 
     input:
     tuple val(meta), path(single_cell), path(spatial)
+    val random_seeds
 
     output:
-    tuple val(meta), path("*_cellxpos.csv"), emit: cell_x_pos
+    tuple val(meta), path("*_cell_x_pos.csv"), emit: cell_x_pos
     path "versions.yml"                      , emit: versions
 
     when:

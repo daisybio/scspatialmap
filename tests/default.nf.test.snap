@@ -6,13 +6,19 @@
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml",
                 "stem",
-                "stem/test1_cellxpos.csv"
+                "stem/test1_run1_cell_x_pos.csv",
+                "stem/test1_run2_cell_x_pos.csv"
             ],
             [
                 {
-                    "name": "test1_cellxpos.csv",
+                    "name": "test1_run1_cell_x_pos.csv",
                     "count": 201,
-                    "header": "barcode,pred_x,pred_y"
+                    "header": "barcode,pred_x,pred_y,run"
+                },
+                {
+                    "name": "test1_run2_cell_x_pos.csv",
+                    "count": 201,
+                    "header": "barcode,pred_x,pred_y,run"
                 }
             ]
         ],
@@ -20,6 +26,6 @@
             "nf-test": "0.9.3",
             "nextflow": "25.10.4"
         },
-        "timestamp": "2026-03-30T14:14:35.562847342"
+        "timestamp": "2026-04-01T12:11:56.285293493"
     }
 }
