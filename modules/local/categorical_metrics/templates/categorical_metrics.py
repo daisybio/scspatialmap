@@ -10,7 +10,10 @@ from pathlib import Path
 # main
 import numpy as np
 import pandas as pd
-from pandas import DataFrame
+import anndata as ad
+from importlib.resources import files
+from BEASTsim.beast import BEAST
+from BEASTsim.beast_data import BEAST_Data
 
 # ------------------------------------- functions ----------------------------------
 
@@ -49,10 +52,11 @@ class Arguments:
                 return None
             else:
                 if input_str in path_vars:
-                    path = Path(value_str)
-                    if not path.exists():
-                        raise FileNotFoundError(f"Path does not exist: {path}")
-                    return path
+                    paths = value_str.strip().split()
+                    for p in paths:
+                        if not Path(p).exists():
+                            raise FileNotFoundError(f"Path does not exist: {p}")
+                    return [Path(p) for p in paths]
                 if input_str == "metrics":
                     metrics = set(value_str.split(","))
                     if not metrics.issubset(self.allowed_metrics):
@@ -82,73 +86,37 @@ class Arguments:
         for attr in vars(self):
             print(f"{attr}: {getattr(self, attr)}")
 
-class Metrics:
-    def euclidean(df_individual: DataFrame)-> DataFrame:
-        df_individual["euclidean"] = np.sqrt((df_individual["x"] - df_individual["pred_x"])**2 + (df_individual["y"] - df_individual["pred_y"])**2)
-        return df_individual
-    def pred_spot(df_individual: DataFrame) -> DataFrame:
-        df_individual["hit"] = df_individual["spot"] == df_individual["pred_spot"]
-        return df_individual
 
 
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
 
-df_gt = pd.read_csv(args.ground_truth, index_col=0)
-df_pred = pd.read_csv(args.prediction, index_col=0)
+resolution = "single-cell" if args.tool in args.sc_tools else "voxel"
+parameters_path = str(files("BEASTsim") / "parameters.json")
+beast = BEAST(parameters_file_path=parameters_path)
 
-# individual table
-df_individual = df_gt.join(df_pred)
-df_individual["tool"] = args.tool
-df_individual
 
-for metric in args.metrics:
-    df_individual = getattr(Metrics, metric)(df_individual)
+predictions = []
+for i, pred_path in enumerate(args.prediction):
+    pred_ad = ad.read_h5ad(pred_path)
+    pred_data = BEAST_Data.for_cell_mapping(args.tool, pred_ad, resolution)
+    predictions.append(pred_data)
 
-# runs table
-agg_runs_dict = {}
+gt_ad = ad.read_h5ad(args.ground_truth[0])
+ground_truth = BEAST_Data.for_cell_mapping("ground_truth", gt_ad, resolution)
 
-if "euclidean" in args.metrics:
-    agg_runs_dict.update({
-        "mean_euclidean": ("euclidean", "mean"),
-        "median_euclidean": ("euclidean", "median")
-    })
-
-if "pred_spot" in args.metrics:
-    agg_runs_dict.update({
-        "count": ("hit", "count"),
-        "num_hits": ("hit", "sum")
-    })
-
-df_runs = df_individual.groupby("run").agg(**agg_runs_dict).reset_index()
-
-if "pred_spot" in args.metrics:
-    df_runs['pct_hits'] = (df_runs['num_hits'] / df_runs['count']) * 100
-
-df_runs["tool"] = args.tool
-
-# summary table
-agg_summary_dict = {}
-
-if "euclidean" in args.metrics:
-    agg_summary_dict.update({
-        "mean_euclidean": ("mean_euclidean", "mean"),
-        "median_euclidean": ("median_euclidean", "median")
-    })
-
-if "pred_spot" in args.metrics:
-    agg_summary_dict.update({
-        "num_hits": ("num_hits", "mean"),
-        "pct_hits": ("pct_hits", "mean")
-    })
-
-df_summary = df_runs.groupby("tool").agg(**agg_summary_dict).reset_index()
+results = beast.Benchmarking.CellMappingBenchmark.run(
+    ground_truth=ground_truth,
+    predictions=predictions,
+    metrics=args.metrics,
+    title="Test Cell Mapping Benchmark"
+)
 
 # save tables
-df_individual.to_csv(args.individual)
-df_runs.to_csv(args.runs,index=False)
-df_summary.to_csv(args.summary,index=False)
+results["individual"].to_csv(args.individual)
+results["runs"].to_csv(args.runs, index=False)
+results["summary"].to_csv(args.summary, index=False)
 
 # -------------------------------------- versions ----------------------------------
 

@@ -33,6 +33,38 @@
                     "description": "Tools used for mapping at single cell resolution.",
                     "fa_icon": "fas fa-circle",
                     "pattern": "^(celltrek|cmap|simo|spatrio|stem)(,(celltrek|cmap|simo|spatrio|stem))*$"
+                },
+                "runs": {
+                    "type": "integer",
+                    "default": 3,
+                    "description": "Number of iterations to run the pipeline.",
+                    "fa_icon": "fas fa-redo"
+                },
+                "random_seeds": {
+                    "type": "string",
+                    "default": "42,1,200",
+                    "description": "Comma-separated list of seeds for reproducibility.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "to_categorical_methods": {
+                    "type": "string",
+                    "default": "max,random",
+                    "description": "Methods to convert continuous data to categorical.",
+                    "fa_icon": "fas fa-tags",
+                    "pattern": "^(max|random)(,(max|random))*$"
+                },
+                "metrics_categorical": {
+                    "type": "string",
+                    "default": "euclidean,pred_spot",
+                    "description": "Metrics used for categorical data evaluation.",
+                    "fa_icon": "fas fa-chart-bar"
+                },
+                "metrics_continuous": {
+                    "type": "string",
+                    "default": "cross_entropy",
+                    "description": "Metrics used for continuous data evaluation.",
+                    "fa_icon": "fas fa-chart-line"
                 }
             },
             "required": ["mode"]

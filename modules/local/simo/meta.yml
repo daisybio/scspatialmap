@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "stem"
+description: A module for mapping single cell data onto spatial data, predicting the spatial coordinates (x, y) of each single cell using transfer learning.
+keywords:
+  - single-cell
+  - spatial transcriptomics
+  - mapping
+tools:
+  - "stem":
+      description: "Stem is a Python package for mapping single-cell (or single-nucleus) gene expression data onto spatial gene expression data using transfer learning."
+      homepage: "https://github.com/WhirlFirst/STEM"
+      documentation: "https://github.com/WhirlFirst/STEM"
+      tool_dev_url: "https://github.com/WhirlFirst/STEM"
+      doi: "10.1038/s42003-023-05640-1"
+      licence: ["GPL-3.0-only"]
+      identifier: ""
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. `[ id:'sample1' ]`
+    - single_cell:
+        type: file
+        description: Single-cell gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+    - spatial:
+        type: file
+        description: Spatial gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+output:
+  cell_x_pos:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1' ]`
+      - "*.csv":
+          type: file
+          description: Output file containing predicted x,y coordinates for each cell in CSV format
+          pattern: "*.csv"
+          ontologies:
+            - edam: "http://edamontology.org/format_3752" # CSV format
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software version
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+
+authors:
+  - "@askmadsen"
+maintainers:
+  - "@askmadsen"
