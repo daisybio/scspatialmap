@@ -1,5 +1,6 @@
 include { SIMO                                  } from '../../../modules/local/simo'
 include { STEM                                  } from '../../../modules/local/stem'
+include { CMAP                                  } from '../../../modules/local/cmap'
 include { CSV_TO_ANNDATA as CSV_TO_ANNDATA_PRED } from '../../../modules/local/csv_to_anndata'
 include { CSV_TO_ANNDATA as CSV_TO_ANNDATA_GT   } from '../../../modules/local/csv_to_anndata'
 include { CATEGORICAL_METRICS                   } from '../../../modules/local/categorical_metrics'
@@ -27,6 +28,12 @@ workflow MAP_CELL_TO_POSITION {
         ch_versions   = ch_versions.mix(STEM.out.versions)
     }
 
+    if (tools.contains('cmap')) {
+        CMAP(ch_tool_inputs,params.random_seeds)
+        ch_cell_x_pos = ch_cell_x_pos.mix(CMAP.out.cell_x_pos.map { meta, cell_x_pos -> [ meta, "cmap", cell_x_pos ] })
+        ch_versions   = ch_versions.mix(CMAP.out.versions)
+    }
+
 
 
     // 1. Run conversions (Same as you have them)
@@ -44,9 +51,7 @@ workflow MAP_CELL_TO_POSITION {
 
     ch_positions.view()
 
-    //ch_positions.view()
-
-    CATEGORICAL_METRICS(ch_positions, params.metrics_categorical)
+    //CATEGORICAL_METRICS(ch_positions, params.metrics_categorical)
 
 
     // TODO remove later: try to trigger CI
