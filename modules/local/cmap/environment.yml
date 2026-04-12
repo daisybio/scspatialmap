@@ -9,6 +9,7 @@ dependencies:
   - python=3.8
   - r-base=4.2
   - r-ggplot2
+  - r-reticulate
   - r-dplyr
   - r-purrr
   - r-e1071
@@ -80,10 +81,13 @@ dependencies:
   - tqdm
   - umap-learn
   - numba
-  - scanpy
+  - scanpy=1.9.6
   - anndata
   - scikit-image
   - joblib
+  - python-igraph
+  - leidenalg
+  - python-louvain
   - pip
   - pip:
       - torch==1.12.1

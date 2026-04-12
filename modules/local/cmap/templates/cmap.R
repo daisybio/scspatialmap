@@ -41,6 +41,12 @@ stopifnot(requireNamespace("S4Vectors", quietly = TRUE))
 stopifnot(requireNamespace("IRanges", quietly = TRUE))
 stopifnot(requireNamespace("ComplexHeatmap", quietly = TRUE))
 
+BiocManager::install("preprocessCore", 
+                     configure.args = "--disable-threading",
+                     force = TRUE,
+                     update = FALSE,
+                     ask = FALSE)
+
 # SeuratObject must be installed before Seurat
 install.packages(
     "https://cran.r-project.org/src/contrib/Archive/SeuratObject/SeuratObject_4.1.3.tar.gz",
@@ -57,10 +63,6 @@ install.packages(
     repos = NULL, type = "source")
 stopifnot(requireNamespace("harmony", quietly = TRUE))
 
-install.packages(
-    "https://cran.r-project.org/src/contrib/Archive/reticulate/reticulate_1.28.tar.gz",
-    repos = NULL, type = "source")
-stopifnot(requireNamespace("reticulate", quietly = TRUE))
 
 # GitHub / Bitbucket
 install_if_missing("smfishHmrf",
@@ -146,6 +148,9 @@ except ImportError:
 
 reticulate::use_python(Sys.which("python"), required = TRUE)
 
+Sys.setenv(`_JAVA_OPTIONS` = "-Xms4g -Xmx8g")
+cat("_JAVA_OPTIONS:", Sys.getenv("_JAVA_OPTIONS"), "\n")
+
 # Load anndata via reticulate since inputs are h5ad
 ad <- reticulate::import('anndata')
 
@@ -156,14 +161,23 @@ ad_sp <- ad\$read_h5ad(sp_path)
 # - sc_counts: genes x cells matrix
 # - sc_meta:   cell metadata dataframe
 # - sp_counts: genes x spots matrix
-# - sp_coords: dataframe with x, y columns
+# - spatial_location: dataframe with x, y columns
 
-sc_counts <- t(as.matrix(ad_sc\$X))                          # transpose to genes x cells
-sc_meta   <- as.data.frame(ad_sc\$obs)
+sc_counts <- t(as.matrix(ad_sc\$X))
+rownames(sc_counts) <- as.character(ad_sc\$var_names\$to_list())  # genes
+colnames(sc_counts) <- as.character(ad_sc\$obs_names\$to_list())  # cells
 
-sp_counts <- t(as.matrix(ad_sp\$X))                          # transpose to genes x spots
-sp_coords <- as.data.frame(ad_sp\$obsm['spatial'])
-colnames(sp_coords) <- c('x', 'y')
+sc_meta <- as.data.frame(ad_sc\$obs)
+rownames(sc_meta) <- as.character(ad_sc\$obs_names\$to_list())
+
+sp_counts <- t(as.matrix(ad_sp\$X))
+rownames(sp_counts) <- as.character(ad_sp\$var_names\$to_list())  # genes
+colnames(sp_counts) <- as.character(ad_sp\$obs_names\$to_list())  # spots
+
+# spatial_location mirrors tutorial exactly
+spatial_location <- as.data.frame(ad_sp\$obsm[['spatial']])
+colnames(spatial_location) <- c('x', 'y')
+rownames(spatial_location) <- as.character(ad_sp\$obs_names\$to_list())
 
 for (run_idx in seq_along(random_seeds)) {
     seed <- random_seeds[run_idx]
@@ -175,8 +189,8 @@ for (run_idx in seq_along(random_seeds)) {
     sc_counts <- sc_counts[rowSums(sc_counts)>0,]
     sc_norm = as.matrix(log1p(sweep(sc_counts,2,Matrix::colSums(sc_counts),FUN = '/') * 1e4))
 
-    sp_count <- sp_count[rowSums(sp_count)>0,]
-    st_norm = log1p(sweep(sp_count,2,Matrix::colSums(sp_count),FUN = '/') * 1e4)
+    sp_counts <- sp_counts[rowSums(sp_counts)>0,]
+    st_norm = log1p(sweep(sp_counts,2,Matrix::colSums(sp_counts),FUN = '/') * 1e4)
 
 
     ################################################
@@ -186,9 +200,11 @@ for (run_idx in seq_along(random_seeds)) {
     ################################################
 
     # Tunable via task.ext (with sensible defaults)
-    cluster_k          <- if ('$task.ext.cluster_k'          != 'null') as.integer('$task.ext.cluster_k')          else 3L
-    beta               <- if ('$task.ext.beta'               != 'null') as.numeric('$task.ext.beta')               else 0
-    maximum_distance   <- if ('$task.ext.maximum_distance'   != 'null') as.numeric('$task.ext.maximum_distance')   else 370
+    cluster_k              <- if ('$task.ext.cluster_k'              != 'null') as.integer('$task.ext.cluster_k')          else 3L
+    beta                   <- if ('$task.ext.beta'                   != 'null') as.numeric('$task.ext.beta')               else 0
+    maximum_distance       <- if ('$task.ext.maximum_distance'       != 'null') as.numeric('$task.ext.maximum_distance')   else 370
+    gene_det_in_min_cells  <- if ('$task.ext.gene_det_in_min_cells'  != 'null') as.integer('$task.ext.gene_det_in_min_cells')  else 5L
+    min_det_genes_per_cell <- if ('$task.ext.min_det_genes_per_cell' != 'null') as.integer('$task.ext.min_det_genes_per_cell') else 10L
 
     # Hardcoded - not worth exposing yet
     python_path <- reticulate::py_config()\$python  # use the conda env python automatically
@@ -207,16 +223,16 @@ for (run_idx in seq_along(random_seeds)) {
 
     spatial_obj <- createGiottoObject(
         raw_exprs     = sp_counts,
-        spatial_locs  = sp_coords[, c('x', 'y')],
+        spatial_locs  = spatial_location[, c('x', 'y')],
         instructions  = instrs,
-        cell_metadata = sp_coords
+        cell_metadata = spatial_location
     )
 
     spatial_obj <- filterGiotto(
         gobject                = spatial_obj,
         expression_threshold   = 1,
-        gene_det_in_min_cells  = 50,
-        min_det_genes_per_cell = 250,
+        gene_det_in_min_cells  = gene_det_in_min_cells,
+        min_det_genes_per_cell = min_det_genes_per_cell,
         expression_values      = 'raw',
         verbose                = TRUE
     )
@@ -255,11 +271,11 @@ for (run_idx in seq_along(random_seeds)) {
         hmrf_name   = 'HMRF'
     )
 
-    # Align sp_coords and st_norm to HMRF-filtered spots
-    sp_coords  <- sp_coords[as.data.frame(spatial_obj@cell_metadata)[, 'cell_ID'], ]
+    # Align spatial_location and st_norm to HMRF-filtered spots
+    spatial_location  <- spatial_location[as.data.frame(spatial_obj@cell_metadata)[, 'cell_ID'], ]
     hmrf_col   <- paste0('HMRF_k', cluster_k, '_b.', beta)
-    sp_coords  <- cbind(sp_coords, HMRF_cluster = spatial_obj@cell_metadata[, hmrf_col])
-    st_norm    <- st_norm[, rownames(sp_coords)]
+    spatial_location  <- cbind(spatial_location, HMRF_cluster = spatial_obj@cell_metadata[[hmrf_col]])
+    st_norm    <- st_norm[, rownames(spatial_location)]
 
 
     ################################################
@@ -278,10 +294,11 @@ for (run_idx in seq_along(random_seeds)) {
         st_norm,
         spatial_genes_selected,
         batch      = TRUE,
-        pca_method = 'prcomp_irlba'
+        pca_method = 'prcomp_irlba',
+        npc        = min(20L, length(spatial_genes_selected) - 1L)
     )
 
-    train_set       <- cbind(as.data.frame(t(matrix[, colnames(st_norm)])), label = sp_coords\$HMRF_cluster)
+    train_set       <- cbind(as.data.frame(t(matrix[, colnames(st_norm)])), label = spatial_location\$HMRF_cluster)
     test_set        <- as.data.frame(t(matrix[, colnames(sc_norm)]))
     train_set\$label <- as.factor(train_set\$label)
 
@@ -339,7 +356,7 @@ for (run_idx in seq_along(random_seeds)) {
         sc_norm      = sc_norm,
         sc_meta      = sc_meta,
         st_norm      = st_norm,
-        spatial_location = sp_coords,
+        spatial_location = spatial_location,
         pred_sc_svm  = pred_sc_svm,
         pred_st_svm  = pred_st_svm,
         python_path  = python_path,
@@ -356,13 +373,13 @@ for (run_idx in seq_along(random_seeds)) {
     ################################################
 
     spot_neigh_list <- spatial_relation_all(
-        sp_coords,
+        spatial_location,
         spatial_data_type = c(spatial_type)
     )
 
     sc_meta_coord <- calculate_cell_location(
         cell_spot_map = cell_spot_map,
-        st_meta       = sp_coords,
+        st_meta       = spatial_location,
         sc_meta       = sc_meta,
         sc_norm       = sc_norm,
         st_norm       = st_norm,
