@@ -37,19 +37,19 @@ workflow MAP_CELL_TO_POSITION {
 
 
     // 1. Run conversions (Same as you have them)
-    CSV_TO_ANNDATA_PRED(ch_cell_x_pos.transpose())
-    CSV_TO_ANNDATA_GT(ch_samplesheet.map { meta, sc, sp, gt -> [ meta, "gt", gt ] })
-    ch_gt_h5ad = CSV_TO_ANNDATA_GT.out.h5ad.map { meta, tool, h5ad -> [ meta, h5ad ] }
+    //CSV_TO_ANNDATA_PRED(ch_cell_x_pos.transpose())
+    //CSV_TO_ANNDATA_GT(ch_samplesheet.map { meta, sc, sp, gt -> [ meta, "gt", gt ] })
+    //ch_gt_h5ad = CSV_TO_ANNDATA_GT.out.h5ad.map { meta, tool, h5ad -> [ meta, h5ad ] }
 
     // 3. GROUP the predictions by [meta, tool]
     // This turns [meta, simo, run1.h5ad], [meta, simo, run2.h5ad]
     // into [meta, simo, [run1.h5ad, run2.h5ad]]
-    ch_pred_grouped = CSV_TO_ANNDATA_PRED.out.h5ad.groupTuple(by: [0, 1])
+    //ch_pred_grouped = CSV_TO_ANNDATA_PRED.out.h5ad.groupTuple(by: [0, 1])
 
     // 4. COMBINE with GT
-    ch_positions = ch_pred_grouped.combine(ch_gt_h5ad, by: 0)
+    //ch_positions = ch_pred_grouped.combine(ch_gt_h5ad, by: 0)
 
-    ch_positions.view()
+    //ch_positions.view()
 
     //CATEGORICAL_METRICS(ch_positions, params.metrics_categorical)
 

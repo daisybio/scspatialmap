@@ -15,6 +15,12 @@ dependencies:
   - r-proc
   - r-dbscan
   - r-doparallel
+  - r-sp
+  - r-progressr
+  - r-systemfonts
+  - r-textshaping
+  - r-fs
+  - r-rcppeigen
   - r-foreach
   - r-rdist
   - r-devtools
@@ -43,6 +49,24 @@ dependencies:
   - r-rtsne
   - r-sctransform
   - r-uwot
+  - r-ggrepel
+  - r-ggridges
+  - r-patchwork
+  - r-rocr
+  - r-scattermore
+  - r-data.table
+  - r-matrixstats
+  - r-miniui
+  - r-rcolorbrewer
+  - r-rcppannoy
+  - r-scales
+  - r-shiny
+  - r-spatstat.explore
+  - r-spatstat.geom
+  - r-tensor
+  - r-matrix
+  - r-jsonlite
+  - r-mass
   - bioconductor-preprocesscore
   - bioconductor-iranges
   - bioconductor-s4vectors

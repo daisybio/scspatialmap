@@ -1,12 +1,6 @@
 #!/usr/bin/env Rscript
 
-################################################
-################################################
-## INSTALL DEPENDENCIES                       ##
-################################################
-################################################
-
-#!/usr/bin/env Rscript
+options(repos = c(CRAN = "https://cloud.r-project.org"))
 
 install_if_missing <- function(pkg, installer = install.packages, ...) {
     if (!requireNamespace(pkg, quietly = TRUE)) {
@@ -14,51 +8,76 @@ install_if_missing <- function(pkg, installer = install.packages, ...) {
     }
 }
 
-# Force clean source build of stringi to avoid binary issues
-if (requireNamespace("stringi", quietly = TRUE)) {
-    remove.packages("stringi")
-}
+# Force clean stringi
+if (requireNamespace("stringi", quietly = TRUE)) remove.packages("stringi")
 install.packages("stringi",
                  type = "source",
                  repos = "https://cloud.r-project.org",
                  configure.args = "--disable-pkg-config")
+stopifnot(requireNamespace("stringi", quietly = TRUE))
 
-# Pinned CRAN archive installs
-install_if_missing("SeuratObject",
-    installer = function(pkg, ...) install.packages(
-        "https://cran.r-project.org/src/contrib/Archive/SeuratObject/SeuratObject_4.1.3.tar.gz",
-        repos = NULL, type = "source"))
+# Pin GlobalOptions to 0.1.2 — current CRAN version has broken findMatches import
+# that conflicts with conda-installed BiocGenerics/IRanges
+install.packages(
+    "https://cran.r-project.org/src/contrib/Archive/GlobalOptions/GlobalOptions_0.1.2.tar.gz",
+    repos = NULL, type = "source")
+stopifnot(requireNamespace("GlobalOptions", quietly = TRUE))
 
-install_if_missing("Seurat",
-    installer = function(pkg, ...) install.packages(
-        "https://cran.r-project.org/src/contrib/Archive/Seurat/Seurat_4.3.0.tar.gz",
-        repos = NULL, type = "source"))
+install_if_missing("GetoptLong",
+    installer = function(pkg, ...) install.packages(pkg))
+stopifnot(requireNamespace("GetoptLong", quietly = TRUE))
 
-install_if_missing("harmony",
-    installer = function(pkg, ...) install.packages(
-        "https://cran.r-project.org/src/contrib/Archive/harmony/harmony_0.1.1.tar.gz",
-        repos = NULL, type = "source"))
+install_if_missing("circlize",
+    installer = function(pkg, ...) install.packages(pkg))
+stopifnot(requireNamespace("circlize", quietly = TRUE))
 
-install_if_missing("reticulate",
-    installer = function(pkg, ...) install.packages(
-        "https://cran.r-project.org/src/contrib/Archive/reticulate/reticulate_1.28.tar.gz",
-        repos = NULL, type = "source"))
+# BiocManager setup, locked to Bioc 3.16 (R 4.2)
+if (!requireNamespace("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+BiocManager::install(version = "3.16", ask = FALSE, update = FALSE)
+BiocManager::install("ComplexHeatmap", update = FALSE, ask = FALSE)
+
+stopifnot(requireNamespace("S4Vectors", quietly = TRUE))
+stopifnot(requireNamespace("IRanges", quietly = TRUE))
+stopifnot(requireNamespace("ComplexHeatmap", quietly = TRUE))
+
+# SeuratObject must be installed before Seurat
+install.packages(
+    "https://cran.r-project.org/src/contrib/Archive/SeuratObject/SeuratObject_4.1.3.tar.gz",
+    repos = NULL, type = "source")
+stopifnot(requireNamespace("SeuratObject", quietly = TRUE))
+
+install.packages(
+    "https://cran.r-project.org/src/contrib/Archive/Seurat/Seurat_4.3.0.tar.gz",
+    repos = NULL, type = "source")
+stopifnot(requireNamespace("Seurat", quietly = TRUE))
+
+install.packages(
+    "https://cran.r-project.org/src/contrib/Archive/harmony/harmony_0.1.1.tar.gz",
+    repos = NULL, type = "source")
+stopifnot(requireNamespace("harmony", quietly = TRUE))
+
+install.packages(
+    "https://cran.r-project.org/src/contrib/Archive/reticulate/reticulate_1.28.tar.gz",
+    repos = NULL, type = "source")
+stopifnot(requireNamespace("reticulate", quietly = TRUE))
 
 # GitHub / Bitbucket
-install_if_missing("smfishhmrf",
+install_if_missing("smfishHmrf",
     installer = function(pkg, ...) devtools::install_bitbucket("qzhudfci/smfishhmrf-r", upgrade = "never"))
+stopifnot(requireNamespace("smfishHmrf", quietly = TRUE))
 
 install_if_missing("singlecellmethods",
     installer = function(pkg, ...) devtools::install_github("immunogenomics/singlecellmethods", upgrade = "never"))
-
-install_if_missing("ComplexHeatmap",
-    installer = function(pkg, ...) devtools::install_github("jokergoo/ComplexHeatmap", upgrade = "never"))
+stopifnot(requireNamespace("singlecellmethods", quietly = TRUE))
 
 install_if_missing("Giotto",
-    installer = function(pkg, ...) remotes::install_github("RubD/Giotto", upgrade = "never"))
+    installer = function(pkg, ...) remotes::install_github("RubD/Giotto", upgrade = "never", force = TRUE))
+stopifnot(requireNamespace("Giotto", quietly = TRUE))
 
 install_if_missing("CMAP",
-    installer = function(pkg, ...) devtools::install_github("SuoLab-GZLab/CMAP", upgrade = "never"))ll_github("SuoLab-GZLab/CMAP", upgrade = "never"))
+    installer = function(pkg, ...) devtools::install_github("SuoLab-GZLab/CMAP", upgrade = "never"))
+stopifnot(requireNamespace("CMAP", quietly = TRUE))
 
 ################################################
 ################################################
@@ -91,7 +110,7 @@ library(e1071)
 library(purrr)
 library(dplyr)
 library(preprocessCore)
-library(smfishhmrf)
+library(smfishHmrf)
 library(Giotto)
 
 ################################################
@@ -139,10 +158,10 @@ ad_sp <- ad\$read_h5ad(sp_path)
 # - sp_counts: genes x spots matrix
 # - sp_coords: dataframe with x, y columns
 
-sc_counts <- t(ad_sc\$X)                          # transpose to genes x cells
+sc_counts <- t(as.matrix(ad_sc\$X))                          # transpose to genes x cells
 sc_meta   <- as.data.frame(ad_sc\$obs)
 
-sp_counts <- t(ad_sp\$X)                          # transpose to genes x spots
+sp_counts <- t(as.matrix(ad_sp\$X))                          # transpose to genes x spots
 sp_coords <- as.data.frame(ad_sp\$obsm['spatial'])
 colnames(sp_coords) <- c('x', 'y')
 
@@ -156,8 +175,8 @@ for (run_idx in seq_along(random_seeds)) {
     sc_counts <- sc_counts[rowSums(sc_counts)>0,]
     sc_norm = as.matrix(log1p(sweep(sc_counts,2,Matrix::colSums(sc_counts),FUN = '/') * 1e4))
 
-    spatial_count <- spatial_count[rowSums(spatial_count)>0,]
-    st_norm = log1p(sweep(spatial_count,2,Matrix::colSums(spatial_count),FUN = '/') * 1e4)
+    sp_count <- sp_count[rowSums(sp_count)>0,]
+    st_norm = log1p(sweep(sp_count,2,Matrix::colSums(sp_count),FUN = '/') * 1e4)
 
 
     ################################################
