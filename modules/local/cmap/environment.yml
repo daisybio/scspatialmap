@@ -88,6 +88,7 @@ dependencies:
   - python-igraph
   - leidenalg
   - python-louvain
+  - opencv
   - pip
   - pip:
       - torch==1.12.1

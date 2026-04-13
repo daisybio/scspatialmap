@@ -163,28 +163,27 @@ ad_sp <- ad\$read_h5ad(sp_path)
 # - sp_counts: genes x spots matrix
 # - spatial_location: dataframe with x, y columns
 
-sc_counts <- t(as.matrix(ad_sc\$X))
-rownames(sc_counts) <- as.character(ad_sc\$var_names\$to_list())  # genes
-colnames(sc_counts) <- as.character(ad_sc\$obs_names\$to_list())  # cells
 
-sc_meta <- as.data.frame(ad_sc\$obs)
-rownames(sc_meta) <- as.character(ad_sc\$obs_names\$to_list())
-
-sp_counts <- t(as.matrix(ad_sp\$X))
-rownames(sp_counts) <- as.character(ad_sp\$var_names\$to_list())  # genes
-colnames(sp_counts) <- as.character(ad_sp\$obs_names\$to_list())  # spots
-
-# spatial_location mirrors tutorial exactly
-spatial_location <- as.data.frame(ad_sp\$obsm[['spatial']])
-colnames(spatial_location) <- c('x', 'y')
-rownames(spatial_location) <- as.character(ad_sp\$obs_names\$to_list())
 
 for (run_idx in seq_along(random_seeds)) {
     seed <- random_seeds[run_idx]
     set.seed(seed)
     py_seed_fn(seed)
 
-    run_label <- run_idx - 1L  # 0-indexed to match SIMO convention
+    sc_counts <- t(as.matrix(ad_sc\$X))
+    rownames(sc_counts) <- as.character(ad_sc\$var_names\$to_list())  # genes
+    colnames(sc_counts) <- as.character(ad_sc\$obs_names\$to_list())  # cells
+
+    sc_meta <- as.data.frame(ad_sc\$obs)
+    rownames(sc_meta) <- as.character(ad_sc\$obs_names\$to_list())
+
+    sp_counts <- t(as.matrix(ad_sp\$X))
+    rownames(sp_counts) <- as.character(ad_sp\$var_names\$to_list())  # genes
+    colnames(sp_counts) <- as.character(ad_sp\$obs_names\$to_list())  # spots
+
+    spatial_location <- as.data.frame(ad_sp\$obsm[['spatial']])
+    colnames(spatial_location) <- c('x', 'y')
+    rownames(spatial_location) <- as.character(ad_sp\$obs_names\$to_list())
 
     sc_counts <- sc_counts[rowSums(sc_counts)>0,]
     sc_norm = as.matrix(log1p(sweep(sc_counts,2,Matrix::colSums(sc_counts),FUN = '/') * 1e4))
@@ -206,13 +205,11 @@ for (run_idx in seq_along(random_seeds)) {
     gene_det_in_min_cells  <- if ('$task.ext.gene_det_in_min_cells'  != 'null') as.integer('$task.ext.gene_det_in_min_cells')  else 5L
     min_det_genes_per_cell <- if ('$task.ext.min_det_genes_per_cell' != 'null') as.integer('$task.ext.min_det_genes_per_cell') else 10L
 
-    # Hardcoded - not worth exposing yet
-    python_path <- reticulate::py_config()\$python  # use the conda env python automatically
+    python_path <- reticulate::py_config()\$python
 
     hmrf_folder <- 'hmrf_output'
     if (!file.exists(hmrf_folder)) dir.create(hmrf_folder, recursive = TRUE)
 
-    # Giotto object
     instrs <- createGiottoInstructions(
         save_plot   = FALSE,
         show_plot   = FALSE,
@@ -336,9 +333,9 @@ for (run_idx in seq_along(random_seeds)) {
     prob_matrix <- attr(pred_sc_svm, 'probabilities')
     high_conf   <- apply(prob_matrix, 1, max) > prob_cutoff
 
-    sc_meta     <- sc_meta[high_conf, ]
-    pred_sc_svm <- pred_sc_svm[high_conf]
-    sc_norm     <- sc_norm[, rownames(sc_meta)]
+    #sc_meta     <- sc_meta[high_conf, ]
+    #pred_sc_svm <- pred_sc_svm[high_conf]
+    #sc_norm     <- sc_norm[, rownames(sc_meta)]
 
     ################################################
     ################################################
@@ -398,12 +395,21 @@ for (run_idx in seq_along(random_seeds)) {
 
     # sc_meta_coord should contain barcode, pred_x, pred_y
     # exact column names depend on CMAP output - adjust once confirmed
-    out_file <- paste0(prefix, '_run', run_idx - 1L, '_cell_x_pos.csv')
+    out_file <- paste0(prefix, '_run', run_idx, '_cell_x_pos.csv')
+
+    out_df <- sc_meta_coord[, c("pred_loc_x", "pred_loc_y")]
+    colnames(out_df) <- c("pred_x", "pred_y")
+    out_df <- data.frame(
+        barcode = rownames(out_df),
+        out_df,
+        run     = run_idx,
+        row.names = NULL
+    )
 
     write.csv(
-        sc_meta_coord[, c('pred_x', 'pred_y')],
+        out_df,
         file      = out_file,
-        row.names = TRUE   # rownames are cell barcodes
+        row.names = FALSE
     )
 }
 
