@@ -4,5 +4,4 @@ channels:
   - conda-forge
   - bioconda
 dependencies:
-  - pyyaml
-  - simo-omics==1.0.0=pyhdfd78af_1
+  - simo-omics==1.0.0=pyhdfd78af_2
