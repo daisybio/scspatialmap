@@ -9,12 +9,13 @@ dependencies:
   - pandas=1.4.3
   - scikit-learn=1.2.0
   - scipy=1.8.1
-  - scanpy=1.9.1
-  - anndata=0.7.5
+  - scanpy>=1.9.0
+  - anndata>=0.8.0
   - pot=0.8.2
-  - python-igraph=0.10.8
+  - python-igraph=0.9.11
   - louvain=0.7.1
   - matplotlib=3.5.2
+  - leidenalg=0.8.10
   - r-base=4.2
   - r-seurat
   - r-rmisc
@@ -31,6 +32,7 @@ dependencies:
   - r-ggsci
   - r-remotes
   - r-devtools
+  - r-circlize
   - bioconductor-consensusclusterplus
   - bioconductor-iranges
   - bioconductor-s4vectors

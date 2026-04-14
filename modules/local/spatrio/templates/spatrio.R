@@ -26,6 +26,14 @@ install_if_missing <- function(pkg, installer = install.packages, ...) {
     if (!requireNamespace(pkg, quietly = TRUE)) installer(pkg, ...)
 }
 
+# 1. Install NNLM from GitHub (since it is no longer on CRAN)
+if (!requireNamespace("NNLM", quietly = TRUE)) {
+    message("Installing NNLM from GitHub...")
+    # Using the creator's GitHub repo
+    remotes::install_github("linxihui/NNLM", upgrade = "never")
+}
+library(NNLM) # Verify it works
+
 # 1. Install SpaTalk (Required by SpaTrio)
 if (!requireNamespace("SpaTalk", quietly = TRUE)) {
     remotes::install_github("ZJUFanLab/SpaTalk", upgrade = "never")
