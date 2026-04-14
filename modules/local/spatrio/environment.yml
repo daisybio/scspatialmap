@@ -1,0 +1,27 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.8
+  - numpy=1.22.4
+  - pandas=1.4.3
+  - scikit-learn=1.2.0
+  - scipy=1.8.1
+  - scanpy=1.9.1
+  - anndata=0.7.5
+  - pot=0.8.2
+  - python-igraph=0.10.8
+  - louvain=0.7.1
+  - matplotlib=3.5.2
+  - r-base=4.2
+  - r-seurat
+  - r-ggplot2
+  - r-dplyr
+  - r-readr
+  - r-reshape2
+  - r-ggsci
+  - bioconductor-consensusclusterplus
+  - bioconductor-iranges
+  - bioconductor-s4vectors
