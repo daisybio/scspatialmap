@@ -40,3 +40,6 @@ dependencies:
   - bioconductor-genomicranges
   - bioconductor-rsamtools
   - bioconductor-sparsematrixstats
+  - pip
+  - pip:
+      - git+https://github.com/ZJUFanLab/SpaTrio.git

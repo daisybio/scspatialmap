@@ -43,18 +43,26 @@ if (!requireNamespace("SpaTalk", quietly = TRUE)) {
 if (!requireNamespace("Signac", quietly = TRUE)) {
     remotes::install_github("stuart-lab/signac", upgrade = "never")
 }
-
-# SpaTrio R package — download and install from GitHub release
+# SpaTrio Setup
 spatrio_tar <- "SpaTrio_1.0.0.tar.gz"
+spatrio_url <- "https://github.com/ZJUFanLab/SpaTrio/raw/main/SpaTrio_1.0.0.tar.gz"
+
+# 1. Download the source (used for BOTH R and Python)
+if (!file.exists(spatrio_tar)) {
+    message("Downloading SpaTrio source package...")
+    download.file(spatrio_url, destfile = spatrio_tar, mode = "wb")
+}
+
+# 2. Install the R package from the local file
 if (!requireNamespace("SpaTrio", quietly = TRUE)) {
-    download.file(
-        "https://github.com/ZJUFanLab/SpaTrio/raw/main/SpaTrio_1.0.0.tar.gz",
-        destfile = spatrio_tar,
-        mode = "wb"
-    )
+    message("Installing SpaTrio R package from local tarball...")
     install.packages(spatrio_tar, repos = NULL, type = "source")
 }
-stopifnot(requireNamespace("SpaTrio", quietly = TRUE))
+
+# 3. Extract for the Python discovery logic
+if (!dir.exists("spatrio_folder")) {
+    untar(spatrio_tar, exdir = "spatrio_folder")
+}
 
 ################################################
 ################################################
@@ -185,16 +193,31 @@ write.csv(spatial_meta,   "input/spatial_meta.csv")
 write.csv(emb,            "input/emb.csv")
 write.csv(pos,            "input/pos.csv")
 
+# --- SMART PYTHON PATH DISCOVERY ---
+spatrio_py_path <- ""
 
-spatrio_py_path <- system.file("python", package = "SpaTrio")
-# if that's empty, find it via pip
+# Try 1: Check if it's already in the Conda environment (installed via pip)
+try({
+    spatrio_py <- reticulate::import("spatrio")
+    spatrio_py_path <- dirname(spatrio_py[["__file__"]])
+    message("Found SpaTrio Python via Conda environment.")
+}, silent = TRUE)
+
+# Try 2: If Conda check failed, look in the extracted folder
 if (spatrio_py_path == "") {
-    spatrio_py_path <- trimws(system(
-        paste(Sys.which("python"), "-c 'import spatrio; import os; print(os.path.dirname(spatrio.__file__))'"),
-        intern = TRUE
-    ))
+    all_files <- list.files("spatrio_folder", recursive = TRUE, full.names = TRUE)
+    init_file <- all_files[endsWith(all_files, "spatrio/__init__.py")]
+    
+    if (length(init_file) > 0) {
+        spatrio_py_path <- dirname(dirname(init_file[1]))
+        message("Found SpaTrio Python via extracted folder.")
+    }
 }
 
+# Final Check
+if (spatrio_py_path == "" || is.null(spatrio_py_path)) {
+    stop("Could not find SpaTrio Python modules in Conda or extracted folder.")
+}
 for (run_idx in seq_along(random_seeds)) {
     seed <- random_seeds[run_idx]
     set.seed(seed)
