@@ -17,11 +17,24 @@ dependencies:
   - matplotlib=3.5.2
   - r-base=4.2
   - r-seurat
+  - r-rmisc
   - r-ggplot2
+  - r-ggpubr
+  - r-dosnow
+  - r-foreach
   - r-dplyr
   - r-readr
   - r-reshape2
+  - r-pheatmap
+  - r-signac
+  - r-doparallel
   - r-ggsci
+  - r-remotes
+  - r-devtools
   - bioconductor-consensusclusterplus
   - bioconductor-iranges
   - bioconductor-s4vectors
+  - bioconductor-genomeinfodb
+  - bioconductor-genomicranges
+  - bioconductor-rsamtools
+  - bioconductor-sparsematrixstats

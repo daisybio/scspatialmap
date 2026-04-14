@@ -8,6 +8,14 @@
 
 options(repos = c(CRAN = "https://cloud.r-project.org"))
 
+# Force clean stringi
+if (requireNamespace("stringi", quietly = TRUE)) remove.packages("stringi")
+install.packages("stringi",
+                 type = "source",
+                 repos = "https://cloud.r-project.org",
+                 configure.args = "--disable-pkg-config")
+stopifnot(requireNamespace("stringi", quietly = TRUE))
+
 # Install dependencies
 if (!requireNamespace("BiocManager", quietly = TRUE))
     install.packages("BiocManager")
@@ -18,8 +26,15 @@ install_if_missing <- function(pkg, installer = install.packages, ...) {
     if (!requireNamespace(pkg, quietly = TRUE)) installer(pkg, ...)
 }
 
-install_if_missing("Signac",
-    installer = function(pkg, ...) remotes::install_github("stuart-lab/signac", upgrade = "never"))
+# 1. Install SpaTalk (Required by SpaTrio)
+if (!requireNamespace("SpaTalk", quietly = TRUE)) {
+    remotes::install_github("ZJUFanLab/SpaTalk", upgrade = "never")
+}
+
+# 2. Install Signac (Try via remotes if not already in conda)
+if (!requireNamespace("Signac", quietly = TRUE)) {
+    remotes::install_github("stuart-lab/signac", upgrade = "never")
+}
 
 # SpaTrio R package — download and install from GitHub release
 spatrio_tar <- "SpaTrio_1.0.0.tar.gz"
