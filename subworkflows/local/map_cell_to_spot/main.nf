@@ -1,6 +1,6 @@
-include { TANGRAM       } from '../../../modules/local/tangram'
+include { TANGRAM                } from '../../../modules/local/tangram'
 include { CONVERT_TO_CATEGORICAL } from '../../../modules/local/convert_to_categorical'
-include { CATEGORICAL_METRICS } from '../../../modules/local/categorical_metrics'
+include { CATEGORICAL_METRICS    } from '../../../modules/local/categorical_metrics'
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -8,7 +8,13 @@ workflow MAP_CELL_TO_SPOT {
     tools           // list of tools to run spot resolution mapping
 
     main:
-    ch_tool_inputs = ch_samplesheet.map { meta, sc, sp, gt -> [ meta, sc, sp ] }
+    ch_tool_inputs = ch_samplesheet
+        .map { meta, sc, sp, gt -> [ meta, sc, sp ] }
+        .combine( Channel
+            .from( params.random_seeds.split(',').take(params.runs) )
+            .map { it as Integer }
+        )
+    ch_seeds = Channel.from( params.random_seeds.split(',').take(params.runs) ).map { it as Integer }
     ch_cell_x_spot = Channel.empty()
     ch_positions = Channel.empty()
     ch_versions = Channel.empty()
@@ -18,8 +24,12 @@ workflow MAP_CELL_TO_SPOT {
 
 
     if(tools.contains('tangram')) {
-        TANGRAM(ch_tool_inputs,params.random_seeds)
-        ch_cell_x_spot = ch_cell_x_spot.mix(TANGRAM.out.cell_x_spot.map { meta, cell_x_spot -> [ meta, "tangram", cell_x_spot ] })
+        TANGRAM(ch_tool_inputs)
+        ch_cell_x_spot = ch_cell_x_spot.mix(
+            TANGRAM.out.cell_x_spot
+            .groupTuple()
+            .map { meta, cell_x_spot -> [ meta, "tangram", cell_x_spot ] }
+        )
         ch_versions = ch_versions.mix(TANGRAM.out.versions)
     }
     if(tools.contains('graphst')) {
