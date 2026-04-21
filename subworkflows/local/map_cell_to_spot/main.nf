@@ -1,6 +1,7 @@
 include { TANGRAM                } from '../../../modules/local/tangram'
 include { CONVERT_TO_CATEGORICAL } from '../../../modules/local/convert_to_categorical'
 include { CATEGORICAL_METRICS    } from '../../../modules/local/categorical_metrics'
+include { CONTINUOUS_METRICS     } from '../../../modules/local/continuous_metrics'
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -21,6 +22,7 @@ workflow MAP_CELL_TO_SPOT {
     ch_categorical_metrics_individual = Channel.empty()
     ch_categorical_metrics_runs = Channel.empty()
     ch_categorical_metrics_summary = Channel.empty()
+    ch_continuous_metrics = Channel.empty()
 
 
     if(tools.contains('tangram')) {
@@ -36,9 +38,11 @@ workflow MAP_CELL_TO_SPOT {
         // TODO add all tools...
     }
 
-    // TODO
-    // CONTINUOUS_METRICS(ch_cell_x_spot)
-    // ch_metrics = ch_metrics.mix(CONTINUOUS_METRICS.out.metrics)
+    CONTINUOUS_METRICS(
+        ch_cell_x_spot.join(ch_samplesheet.map { meta, sc, sp, gt -> [ meta, gt ] }),
+        params.metrics_continuous
+    )
+    ch_continuous_metrics = ch_continuous_metrics.mix(CONTINUOUS_METRICS.out.results)
 
     CONVERT_TO_CATEGORICAL(ch_cell_x_spot, params.to_categorical_methods)
 
