@@ -29,7 +29,7 @@ class Arguments:
 
         self.sc_path = "${single_cell}"
         self.sp_path = "${spatial}"
-        self.random_seeds = "${random_seeds}"
+        self.seed = "${seed}"
 
         path_vars = {
             "sc_path",
@@ -37,7 +37,7 @@ class Arguments:
         }
 
         other_vars = {
-            "random_seeds",
+            "seed",
         }
 
         def _tranlate_to_python(input_str, value_str):
@@ -49,11 +49,8 @@ class Arguments:
                     if not path.exists():
                         raise FileNotFoundError(f"Path does not exist: {path}")
                     return path
-                elif input_str == "random_seeds":
-                    if value_str.strip() == "":
-                        return [42]
-                    else:
-                        return [int(x.strip()) for x in value_str.split(",") if x.strip().isdigit()]
+                elif input_str == "seed":
+                    return int(value_str)
 
         for var in path_vars.union(other_vars):
             raw_value = getattr(self, var)
@@ -62,13 +59,16 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "cell_x_spot": "_cell_x_spot.h5ad"
+            "cell_x_spot": "cell_x_spot.h5ad"
         }
 
         for output, directory in directories.items():
-            setattr(self, output, self.prefix + "_run{run}" + directory)
+            if self.seed is None:
+                setattr(self, output, f"{self.prefix}_{directory}")
+            else:
+                setattr(self, output, f"{self.prefix}_seed{self.seed}_{directory}")
 
-    def print_args(self) -> None:
+    def print(self) -> None:
         for attr in vars(self):
             print(f"{attr}: {getattr(self, attr)}")
 
@@ -102,25 +102,24 @@ else:
 
 
 tg.pp_adatas(ad_sc, ad_sp, genes=genes)
-for run, seed in enumerate(args.random_seeds):
-    ad_map = tg.map_cells_to_space(ad_sc, ad_sp,random_state=seed)
-    # only keep info from cell x spot matrix
-    ad_map = ad.AnnData(
-        X=ad_map.X.copy(),
-        obs=pd.DataFrame(index=ad_map.obs_names),
-        var=pd.DataFrame(index=ad_map.var_names),
-    )
+ad_map = tg.map_cells_to_space(ad_sc, ad_sp,random_state=args.seed)
+# only keep info from cell x spot matrix
+ad_map = ad.AnnData(
+    X=ad_map.X.copy(),
+    obs=pd.DataFrame(index=ad_map.obs_names),
+    var=pd.DataFrame(index=ad_map.var_names),
+)
 
-    coords = pd.DataFrame(
-        ad_sp.obsm["spatial"],
-        index=ad_sp.obs_names,
-        columns=["x", "y"]
-    )
+coords = pd.DataFrame(
+    ad_sp.obsm["spatial"],
+    index=ad_sp.obs_names,
+    columns=["x", "y"]
+)
 
-    ad_map.var["x"] = coords.loc[ad_map.var_names, "x"]
-    ad_map.var["y"] = coords.loc[ad_map.var_names, "y"]
+ad_map.var["x"] = coords.loc[ad_map.var_names, "x"]
+ad_map.var["y"] = coords.loc[ad_map.var_names, "y"]
 
-    ad_map.write_h5ad(args.cell_x_spot.format(run=run+1))
+ad_map.write_h5ad(args.cell_x_spot)
 
 # -------------------------------------- versions ----------------------------------
 

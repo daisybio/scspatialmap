@@ -33,6 +33,10 @@ input:
         pattern: "*.h5ad"
         ontologies:
           - edam: "http://edamontology.org/format_3590" # HDF5 format
+    - seed:
+        type: integer
+        description: Random seed for reproducibility. You can skip this parameters by leaving it empty with `[]`.
+
 output:
   cell_x_spot:
     - - meta:
@@ -42,7 +46,7 @@ output:
             e.g. `[ id:'sample1' ]`
       - "*.h5ad":
           type: file
-          description: Output file containing the cell × spot probability matrix in h5ad format
+          description: Output file containing the cell × spot (obs x vars) probability matrix in h5ad format. The coordinates of the spots are store in `.var["x"]` and `.var["y"]`.
           pattern: "*.h5ad"
           ontologies:
             - edam: "http://edamontology.org/format_3590" # HDF5 format

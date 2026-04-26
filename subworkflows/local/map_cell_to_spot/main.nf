@@ -1,6 +1,7 @@
-include { TANGRAM       } from '../../../modules/local/tangram'
+include { TANGRAM                } from '../../../modules/local/tangram'
 include { CONVERT_TO_CATEGORICAL } from '../../../modules/local/convert_to_categorical'
-include { CATEGORICAL_METRICS } from '../../../modules/local/categorical_metrics'
+include { CATEGORICAL_METRICS    } from '../../../modules/local/categorical_metrics'
+include { CONTINUOUS_METRICS     } from '../../../modules/local/continuous_metrics'
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -8,27 +9,40 @@ workflow MAP_CELL_TO_SPOT {
     tools           // list of tools to run spot resolution mapping
 
     main:
-    ch_tool_inputs = ch_samplesheet.map { meta, sc, sp, gt -> [ meta, sc, sp ] }
+    ch_tool_inputs = ch_samplesheet
+        .map { meta, sc, sp, gt -> [ meta, sc, sp ] }
+        .combine( Channel
+            .from( params.random_seeds.split(',').take(params.runs) )
+            .map { it as Integer }
+        )
+    ch_seeds = Channel.from( params.random_seeds.split(',').take(params.runs) ).map { it as Integer }
     ch_cell_x_spot = Channel.empty()
     ch_positions = Channel.empty()
     ch_versions = Channel.empty()
     ch_categorical_metrics_individual = Channel.empty()
     ch_categorical_metrics_runs = Channel.empty()
     ch_categorical_metrics_summary = Channel.empty()
+    ch_continuous_metrics = Channel.empty()
 
 
     if(tools.contains('tangram')) {
-        TANGRAM(ch_tool_inputs,params.random_seeds)
-        ch_cell_x_spot = ch_cell_x_spot.mix(TANGRAM.out.cell_x_spot.map { meta, cell_x_spot -> [ meta, "tangram", cell_x_spot ] })
+        TANGRAM(ch_tool_inputs)
+        ch_cell_x_spot = ch_cell_x_spot.mix(
+            TANGRAM.out.cell_x_spot
+            .groupTuple()
+            .map { meta, cell_x_spot -> [ meta, "tangram", cell_x_spot ] }
+        )
         ch_versions = ch_versions.mix(TANGRAM.out.versions)
     }
     if(tools.contains('graphst')) {
         // TODO add all tools...
     }
 
-    // TODO
-    // CONTINUOUS_METRICS(ch_cell_x_spot)
-    // ch_metrics = ch_metrics.mix(CONTINUOUS_METRICS.out.metrics)
+    CONTINUOUS_METRICS(
+        ch_cell_x_spot.join(ch_samplesheet.map { meta, sc, sp, gt -> [ meta, gt ] }),
+        params.metrics_continuous
+    )
+    ch_continuous_metrics = ch_continuous_metrics.mix(CONTINUOUS_METRICS.out.results)
 
     CONVERT_TO_CATEGORICAL(ch_cell_x_spot, params.to_categorical_methods)
 

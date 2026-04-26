@@ -8,8 +8,7 @@ process TANGRAM {
         'community.wave.seqera.io/library/pip_tangram-sc:dee12a9f674af21a' }"
 
     input:
-    tuple val(meta), path(single_cell), path(spatial)
-    val random_seeds
+    tuple val(meta), path(single_cell), path(spatial), val(seed)
 
     output:
     tuple val(meta), path("*_cell_x_spot.h5ad"), emit: cell_x_spot
