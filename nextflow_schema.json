@@ -62,7 +62,7 @@
                 },
                 "metrics_continuous": {
                     "type": "string",
-                    "default": "cross_entropy",
+                    "default": "rmse,w_euclidean,cross_entropy",
                     "description": "Metrics used for continuous data evaluation.",
                     "fa_icon": "fas fa-chart-line"
                 }
@@ -232,6 +232,44 @@
                     "description": "Display hidden parameters in the help message (only works when --help or --help_full are provided)."
                 }
             }
+        },
+        "stem_options": {
+            "title": "STEM options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marker-alt",
+            "description": "Options for the STEM cell mapping tool.",
+            "properties": {
+                "stem_epochs": {
+                    "type": "integer",
+                    "description": "Number of training epochs for STEM.",
+                    "help_text": "Defaults to 400 if not set."
+                },
+                "stem_lr": {
+                    "type": "number",
+                    "description": "Learning rate for STEM.",
+                    "help_text": "Defaults to 0.002 if not set."
+                },
+                "stem_sigma": {
+                    "type": "number",
+                    "description": "Sigma parameter for STEM.",
+                    "help_text": "Defaults to 3.0 if not set."
+                },
+                "stem_alpha": {
+                    "type": "number",
+                    "description": "Alpha parameter for STEM.",
+                    "help_text": "Defaults to 0.8 if not set."
+                },
+                "stem_mmdbatch": {
+                    "type": "integer",
+                    "description": "MMD batch size for STEM.",
+                    "help_text": "Defaults to 1000 if not set."
+                },
+                "stem_device": {
+                    "type": "string",
+                    "description": "Device for STEM.",
+                    "help_text": "Defaults to 'cpu' if not set. Set to 'cuda' for GPU."
+                }
+            }
         }
     },
     "allOf": [
@@ -246,6 +284,9 @@
         },
         {
             "$ref": "#/$defs/generic_options"
+        },
+        {
+            "$ref": "#/$defs/stem_options"
         }
     ]
 }

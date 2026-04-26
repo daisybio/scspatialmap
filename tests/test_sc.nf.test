@@ -19,6 +19,24 @@ nextflow_pipeline {
             def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
             // stable_path: All files in ${params.outdir}/ with stable content
             def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            // files produced by the stem cell mapping tool varies predicted coordinates across systems
+            def stem_files = getAllFilesFromDir(params.outdir, relative: false, include: ['stem/*'])
+
+            def stem_checks = stem_files.collect { file ->
+                if (file.name.endsWith(".csv")) {
+                    return [
+                        name: file.name,
+                        rows: file.readLines().size(),
+                        header: file.readLines()[0]
+                    ]
+                } else {
+                    return [
+                        name: file.name,
+                        size: file.length() > 0 // Just check that it's not empty
+                    ]
+                }
+            }.sort { it.name }
+
             assertAll(
                 { assert workflow.success},
                 { assert snapshot(
@@ -27,7 +45,9 @@ nextflow_pipeline {
                     // All stable path name, with a relative path
                     stable_name,
                     // All files with stable contents
-                    stable_path
+                    stable_path,
+                    // All stem output with unstable predicted coordinates across systems
+                    stem_checks
                 ).match() }
             )
         }

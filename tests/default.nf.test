@@ -15,29 +15,17 @@ nextflow_pipeline {
         then {
             // stable_name: All files + folders in ${params.outdir}/ with a stable name
             def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
-            // csv_check: All csv files in ${params.outdir}/ with a stable line count and header
-            def csv_check = []
-            new File(params.outdir).eachFileRecurse { file ->
-                if (file.name.endsWith('.csv')) {
-                    def lines = file.readLines()
-                    csv_check << [
-                        name: file.name,
-                        count: lines.size(),
-                        header: lines[0]
-                    ]
-                }
-            }
-            csv_check.sort { it.name } // Keep the snapshot order consistent
-
+            // stable_path: All files in ${params.outdir}/ with stable content
+            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
             assertAll(
-                { assert workflow.success },
+                { assert workflow.success},
                 { assert snapshot(
                     // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
                     removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
                     // All stable path name, with a relative path
                     stable_name,
-                    // The headers and line counts
-                    csv_check
+                    // All files with stable contents
+                    stable_path
                 ).match() }
             )
         }

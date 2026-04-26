@@ -1,0 +1,33 @@
+{
+    "-profile test_sc": {
+        "content": [
+            null,
+            [
+                "pipeline_info",
+                "pipeline_info/nf_core_scspatialmap_software_versions.yml",
+                "stem",
+                "stem/test1_run1_cell_coords.csv",
+                "stem/test1_run1_cell_coords.h5ad"
+            ],
+            [
+                
+            ],
+            [
+                {
+                    "name": "test1_run1_cell_coords.csv",
+                    "rows": 201,
+                    "header": "barcode,pred_x,pred_y,run"
+                },
+                {
+                    "name": "test1_run1_cell_coords.h5ad",
+                    "size": true
+                }
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.3",
+            "nextflow": "25.10.3"
+        },
+        "timestamp": "2026-04-26T20:55:15.204619881"
+    }
+}

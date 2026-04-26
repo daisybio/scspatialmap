@@ -45,7 +45,7 @@ class Arguments:
         self.sp_path = "${spatial}"
         self.random_seeds = "${random_seeds}"
 
-        self.epochs   = int("$task.ext.epochs")   if "$task.ext.epochs"   != "null" else 100
+        self.epochs   = int("$task.ext.epochs")   if "$task.ext.epochs"   != "null" else 400
         self.lr       = float("$task.ext.lr")     if "$task.ext.lr"       != "null" else 0.002
         self.sigma    = float("$task.ext.sigma")  if "$task.ext.sigma"    != "null" else 3.0
         self.alpha    = float("$task.ext.alpha")  if "$task.ext.alpha"    != "null" else 0.8
@@ -84,7 +84,8 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "cell_x_pos": "_cell_x_pos.csv"
+            "cell_coords": "_cell_coords.csv",
+            "adata": "_cell_coords.h5ad"
         }
 
         for output, directory in directories.items():
@@ -166,7 +167,13 @@ for run, seed in enumerate(args.random_seeds):
     )
     df_out['run'] = run + 1
     df_out.index.name = 'barcode'
-    df_out.to_csv(args.cell_x_pos.format(run = run + 1))
+    df_out.to_csv(args.cell_coords.format(run = run + 1))
+
+    ad_out = ad.AnnData(X=ad_sc.X, obs=ad_sc.obs.copy(), var=ad_sc.var.copy())
+    ad_out.obs['X'] = df_out['pred_x']
+    ad_out.obs['Y'] = df_out['pred_y']
+    ad_out.obs['run'] = run + 1
+    ad_out.write_h5ad(args.adata.format(run=run + 1))
 
 
 # -------------------------------------- versions ----------------------------------

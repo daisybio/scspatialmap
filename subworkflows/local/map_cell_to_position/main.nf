@@ -7,19 +7,19 @@ workflow MAP_CELL_TO_POSITION {
 
     main:
     ch_tool_inputs = ch_samplesheet.map { meta, sc, sp, gt -> [ meta, sc, sp ] }
-    ch_cell_x_pos = Channel.empty()
-    ch_positions = Channel.empty()
-    ch_versions = Channel.empty()
+    ch_cell_coords = Channel.empty()
+    ch_adata       = Channel.empty()
+    ch_versions    = Channel.empty()
 
     if (tools.contains('stem')) {
-        STEM(ch_tool_inputs,params.random_seeds)
-        ch_cell_x_pos = ch_cell_x_pos.mix(STEM.out.cell_x_pos.map { meta, cell_x_pos -> [ meta, "simo", cell_x_pos ] } )
-        ch_versions   = ch_versions.mix(STEM.out.versions)
+        STEM(ch_tool_inputs, params.random_seeds)
+        ch_cell_coords = ch_cell_coords.mix(STEM.out.csv.map   { meta, csv   -> [ meta, "stem", csv   ] })
+        ch_adata       = ch_adata.mix(STEM.out.adata.map       { meta, adata -> [ meta, "stem", adata ] })
+        ch_versions    = ch_versions.mix(STEM.out.versions)
     }
 
-    // TODO remove later: try to trigger CI
-
     emit:
-    cell_x_pos = ch_cell_x_pos // cell to position matrices from the different tools
-    versions = ch_versions
+    cell_coords = ch_cell_coords
+    adata       = ch_adata
+    versions    = ch_versions
 }
