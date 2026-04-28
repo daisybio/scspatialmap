@@ -38,11 +38,22 @@ workflow MAP_CELL_TO_SPOT {
         // TODO add all tools...
     }
 
+    ch_continuous_metrics_input = ch_cell_x_spot
+        .combine(ch_samplesheet.map { meta, sc, sp, gt -> [meta, gt, sc]})
+        .filter{meta1,_tool,_matrix,meta2,_gt,_sc -> meta1 == meta2}
+        .map{meta1,tool,matrix,_meta2,gt,sc -> [meta1,tool,matrix,gt,sc]}
+
     CONTINUOUS_METRICS(
-        ch_cell_x_spot.join(ch_samplesheet.map { meta, sc, sp, gt -> [ meta, gt ] }),
+        ch_continuous_metrics_input,
         params.metrics_continuous
     )
     ch_continuous_metrics = ch_continuous_metrics.mix(CONTINUOUS_METRICS.out.results)
+
+    // TODO next
+    // ch_continuous_benchmark_input = ch_continuous_metrics.groupTuple().view()
+    // CONTINUOUS_BENCHMARK(
+    //     ch_continuous_benchmark_input
+    // )
 
     CONVERT_TO_CATEGORICAL(ch_cell_x_spot, params.to_categorical_methods)
 
