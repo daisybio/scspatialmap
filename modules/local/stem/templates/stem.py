@@ -43,7 +43,7 @@ class Arguments:
 
         self.sc_path = "${single_cell}"
         self.sp_path = "${spatial}"
-        self.random_seeds = "${random_seeds}"
+        self.seed = "${seed}"
 
         self.epochs   = int("$task.ext.epochs")   if "$task.ext.epochs"   != "null" else 400
         self.lr       = float("$task.ext.lr")     if "$task.ext.lr"       != "null" else 0.002
@@ -58,7 +58,7 @@ class Arguments:
         }
 
         other_vars = {
-            "random_seeds",
+            "seed",
         }
 
         def _translate_to_python(input_str, value_str):
@@ -70,12 +70,8 @@ class Arguments:
                     if not path.exists():
                         raise FileNotFoundError(f"Path does not exist: {path}")
                     return path
-                elif input_str == "random_seeds":
-                    if value_str.strip() == "":
-                        return [42]
-                    else:
-                        return [int(x.strip()) for x in value_str.split(",") if x.strip().isdigit()]
-
+                elif input_str == "seed":
+                    return int(value_str)
 
         for var in path_vars.union(other_vars):
             raw_value = getattr(self, var)
@@ -84,12 +80,15 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "cell_coords": "_cell_coords.csv",
-            "adata": "_cell_coords.h5ad"
+            "positions_csv": "_positions.csv",
+            "positions_adata": "_positions.h5ad"
         }
 
         for output, directory in directories.items():
-            setattr(self, output, self.prefix + "_run{run}" + directory)
+            if self.seed is None:
+                setattr(self, output, f"{self.prefix}_{directory}")
+            else:
+                setattr(self, output, f"{self.prefix}_seed{self.seed}_{directory}")
 
     def print_args(self) -> None:
         for attr in vars(self):
@@ -99,81 +98,78 @@ class Arguments:
 
 args = Arguments()
 
-for run, seed in enumerate(args.random_seeds):
 
-    stem.seed_all(seed)
+stem.seed_all(args.seed)
 
-    ad_sc = ad.read_h5ad(args.sc_path)
-    ad_sp = ad.read_h5ad(args.sp_path)
+ad_sc = ad.read_h5ad(args.sc_path)
+ad_sp = ad.read_h5ad(args.sp_path)
 
-    # Convert to dataframes for STEM
-    scdata = ad_sc.to_df()
-    stdata = ad_sp.to_df()
-    spcoor = pd.DataFrame(
-        ad_sp.obsm['spatial'],
-        index=ad_sp.obs_names,
-        columns=['coord_x', 'coord_y']
-    )
-
-
-    # Calculate the dropout rate
-    sc.pp.calculate_qc_metrics(ad_sc, percent_top = None, log1p = False, inplace = True)
-    sc.pp.calculate_qc_metrics(ad_sp, percent_top = None, log1p = False, inplace = True)
-    dp = max(0, 1 - ad_sc.obs['n_genes_by_counts'].median() / ad_sp.obs['n_genes_by_counts'].median())
-
-    # Initialize the STEM model
-    opt = SimpleNamespace(
-        device   = args.device,
-        outf     = 'stem_model',
-        n_genes  = ad_sc.shape[1],
-        no_bn    = False,
-        lr       = args.lr,
-        sigma    = args.sigma,
-        alpha    = args.alpha,
-        verbose  = True,
-        mmdbatch = args.mmdbatch,
-        dp       = dp,
-    )
-
-    testmodel = stem.SOmodel(opt)
-    if args.device != "cpu":
-        testmodel.togpu()
-
-    loss_curve = testmodel.train_wholedata(
-        args.epochs,
-        torch.tensor(scdata.values).float(),
-        torch.tensor(stdata.values).float(),
-        torch.tensor(spcoor.values).float()
-    )
-
-    testmodel.modeleval()
-    scembedding = testmodel.netE(torch.tensor(scdata.values, dtype = torch.float32))
-    stembedding = testmodel.netE(torch.tensor(stdata.values, dtype = torch.float32))
-    netsc2st = F.softmax(scembedding.mm(stembedding.t()), dim = 1).detach().cpu().numpy()
+# Convert to dataframes for STEM
+scdata = ad_sc.to_df()
+stdata = ad_sp.to_df()
+spcoor = pd.DataFrame(
+    ad_sp.obsm['spatial'],
+    index=ad_sp.obs_names,
+    columns=['coord_x', 'coord_y']
+)
 
 
-    netsc2st_df = pd.DataFrame(
-        netsc2st,
-        index=ad_sc.obs_names,
-        columns=ad_sp.obs_names
-    )
+# Calculate the dropout rate
+sc.pp.calculate_qc_metrics(ad_sc, percent_top = None, log1p = False, inplace = True)
+sc.pp.calculate_qc_metrics(ad_sp, percent_top = None, log1p = False, inplace = True)
+dp = max(0, 1 - ad_sc.obs['n_genes_by_counts'].median() / ad_sp.obs['n_genes_by_counts'].median())
 
-    pred_coords = stem.all_coord(netsc2st_df, spcoor)
+# Initialize the STEM model
+opt = SimpleNamespace(
+    device   = args.device,
+    outf     = 'stem_model',
+    n_genes  = ad_sc.shape[1],
+    no_bn    = False,
+    lr       = args.lr,
+    sigma    = args.sigma,
+    alpha    = args.alpha,
+    verbose  = True,
+    mmdbatch = args.mmdbatch,
+    dp       = dp,
+)
 
-    df_out = pd.DataFrame(
-        pred_coords,
-        index=ad_sc.obs_names,
-        columns=['pred_x', 'pred_y']
-    )
-    df_out['run'] = run + 1
-    df_out.index.name = 'barcode'
-    df_out.to_csv(args.cell_coords.format(run = run + 1))
+testmodel = stem.SOmodel(opt)
+if args.device != "cpu":
+    testmodel.togpu()
 
-    ad_out = ad.AnnData(X=ad_sc.X, obs=ad_sc.obs.copy(), var=ad_sc.var.copy())
-    ad_out.obs['X'] = df_out['pred_x']
-    ad_out.obs['Y'] = df_out['pred_y']
-    ad_out.obs['run'] = run + 1
-    ad_out.write_h5ad(args.adata.format(run=run + 1))
+loss_curve = testmodel.train_wholedata(
+    args.epochs,
+    torch.tensor(scdata.values).float(),
+    torch.tensor(stdata.values).float(),
+    torch.tensor(spcoor.values).float()
+)
+
+testmodel.modeleval()
+scembedding = testmodel.netE(torch.tensor(scdata.values, dtype = torch.float32))
+stembedding = testmodel.netE(torch.tensor(stdata.values, dtype = torch.float32))
+netsc2st = F.softmax(scembedding.mm(stembedding.t()), dim = 1).detach().cpu().numpy()
+
+
+netsc2st_df = pd.DataFrame(
+    netsc2st,
+    index=ad_sc.obs_names,
+    columns=ad_sp.obs_names
+)
+
+pred_coords = stem.all_coord(netsc2st_df, spcoor)
+
+df_out = pd.DataFrame(
+    pred_coords,
+    index=ad_sc.obs_names,
+    columns=['pred_x', 'pred_y']
+)
+df_out.index.name = 'barcode'
+df_out.to_csv(args.positions_csv)
+
+ad_out = ad.AnnData(X=ad_sc.X, obs=ad_sc.obs.copy(), var=ad_sc.var.copy())
+ad_out.obs['X'] = df_out['pred_x']
+ad_out.obs['Y'] = df_out['pred_y']
+ad_out.write_h5ad(args.positions_adata)
 
 
 # -------------------------------------- versions ----------------------------------

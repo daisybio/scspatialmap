@@ -9,12 +9,11 @@ process STEM {
 
 
     input:
-    tuple val(meta), path(single_cell), path(spatial)
-    val random_seeds
+    tuple val(meta), path(single_cell), path(spatial), val(seed)
 
     output:
-    tuple val(meta), path("*_cell_coords.csv"), emit: csv
-    tuple val(meta), path("*_cell_coords.h5ad"), emit: adata
+    tuple val(meta), path("*_positions.csv"), emit: csv
+    tuple val(meta), path("*_positions.h5ad"), emit: adata
     path "versions.yml"                      , emit: versions
 
     when:
@@ -28,8 +27,8 @@ process STEM {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch ${prefix}_cell_coords.csv
-    touch ${prefix}_cell_coords.h5ad
+    touch ${prefix}_positions.csv
+    touch ${prefix}_positions.h5ad
 
 
     cat <<-END_VERSIONS > versions.yml
