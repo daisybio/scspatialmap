@@ -2,6 +2,7 @@ include { TANGRAM                } from '../../../modules/local/tangram'
 include { CONVERT_TO_CATEGORICAL } from '../../../modules/local/convert_to_categorical'
 include { CATEGORICAL_METRICS    } from '../../../modules/local/categorical_metrics'
 include { CONTINUOUS_METRICS     } from '../../../modules/local/continuous_metrics'
+include { BENCHMARK              } from '../../../modules/local/benchmark'
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -48,12 +49,7 @@ workflow MAP_CELL_TO_SPOT {
         params.metrics_continuous
     )
     ch_continuous_metrics = ch_continuous_metrics.mix(CONTINUOUS_METRICS.out.results)
-
-    // TODO next
-    // ch_continuous_benchmark_input = ch_continuous_metrics.groupTuple().view()
-    // CONTINUOUS_BENCHMARK(
-    //     ch_continuous_benchmark_input
-    // )
+    ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
 
     CONVERT_TO_CATEGORICAL(ch_cell_x_spot, params.to_categorical_methods)
 
@@ -76,9 +72,15 @@ workflow MAP_CELL_TO_SPOT {
     ch_categorical_metrics_runs = ch_categorical_metrics_runs.mix(CATEGORICAL_METRICS.out.runs)
     ch_categorical_metrics_summary = ch_categorical_metrics_summary.mix(CATEGORICAL_METRICS.out.summary)
 
-    // TODO
-    // final input format to compare/summarize tool metrics (see example input format [meta, tool_names, tool_results] with ch_positions.groupTuple().view())
-    // COMPARE_TOOlS(ch_metrics.groupTuple())
+
+    ch_continuous_benchmark_input = ch_continuous_metrics.groupTuple()
+
+    BENCHMARK(
+        ch_continuous_benchmark_input.map { meta, metrics -> [ meta, metrics, metrics, metrics] }.view(),
+    )
+    ch_versions = che_versions.mix(BENCHMARK.out.versions)
+
+
 
     emit:
     cell_x_spot = ch_cell_x_spot // cell to spot matrices from the different tools
