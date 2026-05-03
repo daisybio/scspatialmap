@@ -4,8 +4,8 @@ process CONVERT_TO_CATEGORICAL {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/ce/ceb03abc590a595ae09746a1ee91a9178e684a0ee7d6be268d1a953349a20ad2/data':
-        'community.wave.seqera.io/library/anndata_numpy_pandas:b29dac4e604af7ae' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/a2/a2ea088a19136574f3145e7e896e7baad61f582d1529d35ccb9d63ee867c592b/data':
+        'community.wave.seqera.io/library/anndata_numpy_pandas_python_pyyaml:f795a748e3ff7644' }"
 
     input:
     tuple val(meta), val(tool), path(cell_x_spot)
