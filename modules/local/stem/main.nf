@@ -12,7 +12,7 @@ process STEM {
     tuple val(meta), path(single_cell), path(spatial), val(seed)
 
     output:
-    tuple val(meta), path("*_positions.csv"), emit: csv
+    tuple val(meta), path("*_positions.csv") , emit: csv
     tuple val(meta), path("*_positions.h5ad"), emit: adata
     path "versions.yml"                      , emit: versions
 

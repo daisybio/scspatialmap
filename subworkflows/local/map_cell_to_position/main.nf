@@ -32,10 +32,6 @@ workflow MAP_CELL_TO_POSITION {
         ch_versions = ch_versions.mix(STEM.out.versions)
     }
 
-    ch_positions_csv.view()
-
-    ch_positions_adata.view()
-
 
     emit:
     positions_csv = ch_positions_csv
