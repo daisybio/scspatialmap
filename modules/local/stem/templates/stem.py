@@ -128,7 +128,7 @@ class Arguments:
 
 
         # Convert "null" values to default values
-        # convert true to True and false to False        
+        # convert true to True and false to False
         for attr in vars(args):
             value = getattr(args, attr)
             if value == "null":
