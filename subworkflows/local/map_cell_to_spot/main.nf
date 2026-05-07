@@ -78,7 +78,7 @@ workflow MAP_CELL_TO_SPOT {
     BENCHMARK(
         ch_continuous_benchmark_input.map { meta, metrics -> [ meta, metrics, metrics, metrics] }.view(),
     )
-    ch_versions = che_versions.mix(BENCHMARK.out.versions)
+    ch_versions = ch_versions.mix(BENCHMARK.out.versions)
 
 
 

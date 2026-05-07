@@ -8,6 +8,7 @@ include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pi
 include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_scspatialmap_pipeline'
 include { MAP_CELL_TO_SPOT       } from '../subworkflows/local/map_cell_to_spot'
 include { MAP_CELL_TO_POSITION   } from '../subworkflows/local/map_cell_to_position'
+include { CREATE_PSEUDOSPOTS     } from '../modules/local/create_pseudospots'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -20,6 +21,14 @@ workflow SCSPATIALMAP {
     take:
     ch_samplesheet // channel: samplesheet read in from --input
     main:
+
+    if(params.mode == 'pseudo'){
+        ch_input = ch_samplesheet.map { meta, _sc, sp, _gt -> [ meta, sp ] }
+        CREATE_PSEUDOSPOTS(
+            ch_input,
+            [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes]
+        )
+    }
 
     ch_versions = channel.empty()
     if(params.mode == 'spot') {
