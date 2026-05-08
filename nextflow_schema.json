@@ -102,6 +102,79 @@
                 }
             }
         },
+        "create_pseudospots": {
+            "title": "Create Pseudospots",
+            "type": "object",
+            "description": "Configure the settings to create pseudospots.",
+            "default": "",
+            "properties": {
+                "method": {
+                    "type": "string",
+                    "default": "chunk"
+                },
+                "x_chunk_size": {
+                    "type": "integer",
+                    "default": 2
+                },
+                "y_chunk_size": {
+                    "type": "integer",
+                    "default": 2
+                },
+                "min_barcodes": {
+                    "type": "integer",
+                    "default": 4
+                },
+                "max_barcodes": {
+                    "type": "integer",
+                    "default": 4
+                }
+            }
+        },
+        "stem_options": {
+            "title": "STEM options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marker-alt",
+            "description": "Options for the STEM cell mapping tool.",
+            "properties": {
+                "stem_epochs": {
+                    "type": "integer",
+                    "description": "Number of training epochs for STEM.",
+                    "help_text": "Defaults to 400 if not set.",
+                    "default": 400
+                },
+                "stem_lr": {
+                    "type": "number",
+                    "description": "Learning rate for STEM.",
+                    "help_text": "Defaults to 0.002 if not set.",
+                    "default": 0.002
+                },
+                "stem_sigma": {
+                    "type": "number",
+                    "description": "Sigma parameter for STEM.",
+                    "help_text": "Defaults to 3.0 if not set.",
+                    "default": 3
+                },
+                "stem_alpha": {
+                    "type": "number",
+                    "description": "Alpha parameter for STEM.",
+                    "help_text": "Defaults to 0.8 if not set.",
+                    "default": 0.8
+                },
+                "stem_mmdbatch": {
+                    "type": "integer",
+                    "description": "MMD batch size for STEM.",
+                    "help_text": "Defaults to 1000 if not set.",
+                    "default": 1000
+                },
+                "stem_device": {
+                    "type": "string",
+                    "description": "Device for STEM.",
+                    "help_text": "Defaults to 'cpu' if not set. Set to 'cuda' for GPU.",
+                    "default": "cpu",
+                    "enum": ["cpu", "cuda"]
+                }
+            }
+        },
         "institutional_config_options": {
             "title": "Institutional config options",
             "type": "object",
@@ -232,44 +305,6 @@
                     "description": "Display hidden parameters in the help message (only works when --help or --help_full are provided)."
                 }
             }
-        },
-        "stem_options": {
-            "title": "STEM options",
-            "type": "object",
-            "fa_icon": "fas fa-map-marker-alt",
-            "description": "Options for the STEM cell mapping tool.",
-            "properties": {
-                "stem_epochs": {
-                    "type": "integer",
-                    "description": "Number of training epochs for STEM.",
-                    "help_text": "Defaults to 400 if not set."
-                },
-                "stem_lr": {
-                    "type": "number",
-                    "description": "Learning rate for STEM.",
-                    "help_text": "Defaults to 0.002 if not set."
-                },
-                "stem_sigma": {
-                    "type": "number",
-                    "description": "Sigma parameter for STEM.",
-                    "help_text": "Defaults to 3.0 if not set."
-                },
-                "stem_alpha": {
-                    "type": "number",
-                    "description": "Alpha parameter for STEM.",
-                    "help_text": "Defaults to 0.8 if not set."
-                },
-                "stem_mmdbatch": {
-                    "type": "integer",
-                    "description": "MMD batch size for STEM.",
-                    "help_text": "Defaults to 1000 if not set."
-                },
-                "stem_device": {
-                    "type": "string",
-                    "description": "Device for STEM.",
-                    "help_text": "Defaults to 'cpu' if not set. Set to 'cuda' for GPU."
-                }
-            }
         }
     },
     "allOf": [
@@ -280,13 +315,16 @@
             "$ref": "#/$defs/input_output_options"
         },
         {
+            "$ref": "#/$defs/create_pseudospots"
+        },
+        {
+            "$ref": "#/$defs/stem_options"
+        },
+        {
             "$ref": "#/$defs/institutional_config_options"
         },
         {
             "$ref": "#/$defs/generic_options"
-        },
-        {
-            "$ref": "#/$defs/stem_options"
         }
     ]
 }
