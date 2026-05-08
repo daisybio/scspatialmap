@@ -17,7 +17,7 @@
                     "type": "string",
                     "default": "spot",
                     "description": "Mode of the pipeline",
-                    "enum": ["spot", "sc"],
+                    "enum": ["spot", "sc", "pseudo"],
                     "fa_icon": "fas fa-project-diagram"
                 },
                 "spot_tools": {

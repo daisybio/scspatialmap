@@ -1,0 +1,468 @@
+#!/usr/bin/env python3
+
+# versions
+import platform
+import yaml
+
+from importlib.metadata import version
+
+# arguments
+from pathlib import Path
+from pandas import DataFrame
+
+# main
+import anndata as ad
+import matplotlib
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import scipy
+
+from anndata import AnnData
+from scipy.sparse import csr_matrix
+from typing import Tuple
+
+# ------------------------------------- functions ----------------------------------
+
+class Arguments:
+    """Parses the input arguments coming from nextflow"""
+
+    def __init__(self) -> None:
+        self.parse_input_args()
+        self.creat_output_dirs()
+
+    def parse_input_args(self) -> None:
+        self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
+
+        self.adata = "${adata}"
+        self.method = "${method}"
+        self.x_chunk_size = "${x_chunk_size}"
+        self.y_chunk_size = "${y_chunk_size}"
+        self.min_barcodes = "${min_barcodes}"
+        self.max_barcodes = "${max_barcodes}"
+
+        self.path_vars ={
+            "adata",
+        }
+        self.int_vars = {
+            "x_chunk_size",
+            "y_chunk_size",
+            "max_barcodes",
+            "min_barcodes"
+        }
+
+        self.allowed_methods = {"chunk", "cluster"}
+        def _tranlate_to_python(input_str, value_str):
+            if value_str == "":
+                return None
+            else:
+                if input_str in self.path_vars:
+                    path = Path(value_str)
+                    if not path.exists():
+                        raise FileNotFoundError(f"Path does not exist: {path}")
+                    return path
+                elif input_str in self.int_vars:
+                    return int(value_str)
+                elif input_str == "method":
+                    if value_str not in self.allowed_methods:
+                        raise ValueError(f"Invalid method: {value_str}")
+                    return value_str
+                else:
+                    raise ValueError(f"Unknown input: {input_str}")
+
+        for var in self.path_vars.union(self.int_vars).union({"method"}):
+            raw_value = getattr(self, var).strip()
+            processed_value = _tranlate_to_python(var, raw_value)
+            setattr(self, var, processed_value)
+
+    def creat_output_dirs(self) -> None:
+        outputs = {
+            "sc_gt": "sc_gt.h5ad",
+            "spot_gt": "spot_gt.h5ad",
+            "sc": "sc.h5ad",
+            "sp": "sp.h5ad",
+        }
+
+        for var, file_name in outputs.items():
+            dir = f"{self.prefix}_{file_name}"
+            setattr(self, var, dir)
+
+    def print(self) -> None:
+        for attr in vars(self):
+            print(f"{attr}: {getattr(self, attr)}")
+
+def fill_spatial_position_grid(adata: AnnData, x_chunk_size: int, y_chunk_size: int) -> DataFrame:
+    """
+    Construct a complete spatial grid of spot positions.
+
+    This function expands the spatial coordinates stored in `adata.obsm['spatial']`
+    into a full rectangular grid and identifies missing positions that are not
+    present in the original dataset. It assumes that there is no contiguous gap
+    (vertically or horizontally) between the spots (e.g., :::|gap|:::). The grid is
+    extended so that the number of x and y coordinates is divisible by x_chunk_size
+    and y_chunk_size. Newly added positions are treated as non-tissue spots.
+
+    Args:
+        adata (AnnData):  AnnData object containing spatial coordinates [x, y]
+            in `adata.obsm['spatial']`.
+        x_chunk_size (int): The size of chunks along the x-axis.
+        y_chunk_size (int): The size of chunks along the y-axis.
+
+    Returns:
+        pandas.DataFrame: DataFrame containing the full spatial grid with columns:
+            - x (int/float): X-coordinate of the spot
+            - y (int/float): Y-coordinate of the spot
+            - in_tissue (int): 1 if the spot exists in the original data, 0 otherwise
+            - barcode (str): Spot identifier or generated placeholder for missing spots
+
+    Example:
+        Given an AnnData object with spatial transcriptomics spots,
+        this function reconstructs the full grid of size (n_x * n_y) and marks
+        missing grid locations as in_tissue = 0.
+    """
+
+    positions = pd.DataFrame(
+        adata.obsm['spatial'],
+        columns=['x', 'y'],
+    )
+    positions['in_tissue'] = 1
+    positions['barcode'] = adata.obs_names
+
+    x = np.unique(positions['x'])
+    y = np.unique(positions['y'])
+
+    while len(x) % x_chunk_size != 0:
+        x_dist = x[1] - x[0]
+        x = np.append(x, x[-1] + x_dist)
+
+    while len(y) % y_chunk_size != 0:
+        y_dist = y[1] - y[0]
+        y = np.append(y, y[-1] + y_dist)
+
+    all_positions = pd.DataFrame({
+        "x": np.tile(x, len(y)),
+        "y": np.repeat(y, len(x)),
+    })
+
+    positions = all_positions.merge(
+        positions,
+        on=["x", "y"],
+        how="left"
+    )
+
+    positions["in_tissue"] = positions["in_tissue"].fillna(0).astype(int)
+
+    missing_mask = positions["barcode"].isna()
+    n_missing = missing_mask.sum()
+
+    positions.loc[missing_mask, "barcode"] = [
+        f"missing_{i}" for i in range(1, n_missing + 1)
+    ]
+
+    return positions
+
+def group_spots_by_rectangles(positions: DataFrame, x_chunk_size: int, y_chunk_size: int) -> Tuple[DataFrame, int]:
+    """
+    The function partitions the unique x and y coordinates into contiguous chunks of size
+    `x_chunk_size` and `y_chunk_size`, respectively. It then constructs a Cartesian ordering
+    of these chunks so that each block of size (y_chunk_size × x_chunk_size) corresponds to a
+    pseudospot. The resulting DataFrame preserves the original spot information but enforces
+    a structured block-wise grouping.
+
+    Args:
+        positions (DataFrame):
+            DataFrame containing at least the columns:
+            - "x": x-coordinate values
+            - "y": y-coordinate values
+
+        x_chunk_size (int):
+            Number of spots in the chunk along the x-axis.
+
+        y_chunk_size (int):
+            Number of spots in the chunk along the y-axis.
+
+    Returns:
+        Tuple[DataFrame, int]:
+            - DataFrame: A reordered and grouped version of `positions` where rows are
+              arranged in block-wise Cartesian order and merged with the original data.
+            - int: The size of each pseudospot (x_chunk_size * y_chunk_size).
+
+    Raises:
+        ValueError:
+            If the x or y coordinate distributions are inconsistent (not uniform),
+            if duplicate (x, y) pairs exist, or if the ordered positions do not match
+            the size of the input data.
+    """
+
+    if positions["x"].value_counts().nunique() != 1 or positions["y"].value_counts().nunique() != 1:
+        raise ValueError("Not all positions have the same counts!")
+
+    if positions.duplicated(subset=["x", "y"]).any():
+        raise ValueError("Error: There are duplicate combinations of 'x' and 'y' in positions!")
+
+    x = np.sort(positions["x"].unique())
+    y = np.sort(positions["y"].unique())
+
+    if np.diff(x).any() > (x[1] - x[0]) * 1.5 or np.diff(y).any() > (y[1] - y[0]) * 1.5:
+        raise ValueError("Error: There are gaps in the x or y coordinates!")
+
+    x_chunks = [x[i:i+x_chunk_size] for i in range(0, len(x), x_chunk_size)]
+    y_chunks = [y[i:i+y_chunk_size] for i in range(0, len(y), y_chunk_size)]
+
+    sorted_coordinates = []
+    for x_chunk in x_chunks:
+        for y_chunk in y_chunks:
+            temp = pd.DataFrame({
+                "x": np.tile(x_chunk, len(y_chunk)),
+                "y": np.repeat(y_chunk, len(x_chunk))
+
+            })
+            sorted_coordinates.append(temp)
+
+    chunked_positions = pd.concat(sorted_coordinates, ignore_index=True)
+
+    if len(chunked_positions) != len(positions):
+        raise ValueError("Error: The number of chunked positions does not match the number of original positions!")
+
+    chunked_positions = chunked_positions.merge(positions, on=["x", "y"])
+
+    chunk_size = x_chunk_size * y_chunk_size
+
+    return chunked_positions, chunk_size
+
+def create_speudospot_positions(chunked_positions: DataFrame, chunk_size: int) -> DataFrame:
+    """
+    Aggregate spatial spots into pseudospots by grouping consecutive rows
+    and summarizing their information.
+
+    The function assumes that `chunked_positions` is already ordered such that every
+    consecutive block of size `chunk_size` corresponds to a single pseudospot. For each
+    block, it computes a representative spatial position (mean), aggregates
+    tissue-related metadata, and collects the original barcodes as ground truth.
+
+    Args:
+        chunked_positions (DataFrame):
+            DataFrame containing ordered spot-level data. Must include at least the columns:
+            - "x": x-coordinate values
+            - "y": y-coordinate values
+            - "in_tissue": binary indicator (1 if spot is in tissue, 0 otherwise)
+            - "barcode": unique identifier for each spot
+
+        chunk_size (int):
+            Number of consecutive rows corresponding to a single pseudospot.
+
+    Returns:
+        DataFrame:
+            A DataFrame where each row corresponds to a pseudospot with the following columns:
+            - "x": x-coordinate
+            - "y": y-coordinate
+            - "in_tissue": binary flag indicating whether any spot in the pseudospot is in tissue
+            - "n_in_tissue": number of spots within the pseudospot that are in tissue
+            - "ground_truth": list of original spot barcodes contained in the pseudospot
+    """
+
+    if len(chunked_positions) % chunk_size != 0:
+        raise ValueError("The number of rows in chunked_positions must be divisible by chunk_size!")
+
+    aggregated_rows = []
+    for cur_row in range(0, len(chunked_positions), chunk_size):
+        pseudospot_rows = chunked_positions.iloc[cur_row : cur_row + chunk_size]
+        aggregated_row = {
+            "x": (pseudospot_rows["x"].max() + pseudospot_rows["x"].min()) / 2,
+            "y": (pseudospot_rows["y"].max() + pseudospot_rows["y"].min()) / 2,
+            "in_tissue": 1 if pseudospot_rows["in_tissue"].any() else 0,
+            "n_in_tissue": sum(pseudospot_rows["in_tissue"]),
+            "ground_truth": list(pseudospot_rows["barcode"])
+        }
+        aggregated_rows.append(aggregated_row)
+    pseudospot_positions = pd.DataFrame(aggregated_rows)
+    pseudospot_positions['barcode'] = ['pseudospot_' + str(i+1) for i in range(len(pseudospot_positions))]
+    pseudospot_positions = pseudospot_positions.set_index('barcode')
+
+    return pseudospot_positions
+
+def create_anndata_objects(adata: AnnData, pseudospot_positions: DataFrame, min_barcodes: int, max_barcodes: int) -> Tuple[AnnData, AnnData, AnnData, AnnData]:
+    """
+    This function creates single-cell and spatial AnnData inputs for mapping tools,
+    along with ground-truth AnnData objects derived from pseudospots. It filters
+    cells based on pseudospot size constraints, assigns cells to pseudospots as well
+    as aggregates gene expression (sum) and cell-type composition per pseudospot.
+
+    Args:
+        adata (AnnData):
+            Input single-cell AnnData object containing gene expression data, spatial
+            coordinates ([x, y] in `.obsm["spatial"]`), and cell annotations (in `.obs["cell_type"]`).
+
+        pseudospot_positions (pd.DataFrame):
+            DataFrame containing pseudospot metadata. Must include:
+            - 'x', 'y': spatial coordinates of each pseudospot
+            - 'n_barcodes': number of cells/spots per pseudospot
+            - 'ground_truth': list of cell/spot barcodes assigned to each pseudospot
+
+        min_barcodes (int):
+            Minimum number of cells/spots required for a pseudospot.
+
+        max_barcodes (int):
+            Maximum number of cells/spots allowed for a pseudospot.
+
+    Returns:
+        Tuple[AnnData, AnnData, AnnData, AnnData]:
+            A tuple containing:
+            - adata_sc (AnnData): Single-cell count matrix for mapping tools.
+            - adata_sp (AnnData): Spatial count matrix for mapping tools with spatial coordinates in `.obsm["spatial"]`.
+            - adata_gt (AnnData): Ground truth at single-cell level.
+            - adata_ps_gt (AnnData): Ground truth at pseudospot level.
+    """
+
+    # cell/spot ground truth
+    spots_to_remove = pseudospot_positions.loc[(pseudospot_positions['n_barcodes'] < min_barcodes) | (pseudospot_positions['n_barcodes'] > max_barcodes), 'ground_truth'].explode().tolist()
+    adata_gt = adata[~adata.obs_names.isin(spots_to_remove)].copy()
+
+    for pseudospot_name, row in pseudospot_positions.iterrows():
+        if row['n_barcodes'] >= min_barcodes and row['n_barcodes'] <= max_barcodes:
+            for cell in row['ground_truth']:
+                if cell in adata_gt.obs_names:
+                    adata_gt.obs.loc[cell, 'pseudospot'] = pseudospot_name
+
+    if adata_gt.obs['pseudospot'].str.startswith('pseudospot').sum() != adata_gt.shape[0]:
+        raise ValueError("Not all cells have been assigned to a pseudospot!")
+
+    adata_gt.uns['pseudospot_positions'] = pseudospot_positions[['x', 'y', 'n_barcodes']]
+
+    # pseudospot ground truth
+    df = pd.concat([adata_gt.to_df(), adata_gt.obs], axis=1)
+
+    cell_type_props = df.groupby(['pseudospot', 'cell_type'], observed=False).size().unstack(fill_value=0)
+
+    gene_cols = df.columns.difference(['cell_type', 'pseudospot'])
+    gene_sums = df.groupby('pseudospot')[gene_cols].sum()
+
+    adata_ps_gt  = ad.AnnData(
+        X=csr_matrix(gene_sums.values),
+        obs=cell_type_props.loc[gene_sums.index]
+    )
+
+    adata_ps_gt.obsm['spatial'] = pseudospot_positions.loc[adata_ps_gt.obs_names, ['x', 'y']].values
+    adata_ps_gt.obs['list_of_barcodes'] = pseudospot_positions.loc[adata_ps_gt.obs_names, 'ground_truth'].apply(lambda x: ','.join(x))
+    adata_ps_gt.uns['barcode_positions'] = DataFrame(adata.obsm['spatial'], index=adata.obs_names, columns=['x', 'y'])
+    adata_ps_gt.uns['barcode_positions'].index.name = 'barcode'
+
+    # create single cell and spatial data
+    adata_sc = adata_gt.copy()
+    del adata_sc.obs
+    del adata_sc.uns
+    del adata_sc.obsm
+
+    adata_sp = adata_ps_gt.copy()
+    del adata_sp.uns
+    del adata_sp.obs
+
+    return adata_sc, adata_sp, adata_gt, adata_ps_gt
+
+def plot_pseudospots(adata: AnnData, x_chunk_size: int,  y_chunk_size: int, prefix: str) -> None:
+    """
+    Plot spatial pseudospot assignments in chunked regions.
+
+    Args:
+        adata (AnnData): AnnData object containing spatial coordinates in
+            `adata.obsm['spatial']` and pseudospot assignments in `adata.obs['pseudospot']`.
+        x_chunk_size (int):
+            Number of spots in the chunk/pseudospot along the x-axis.
+        y_chunk_size (int):
+            Number of spots in the chunk/pseudospot along the y-axis.
+        prefix (str):
+            Unique prefix for the data.
+
+    Returns:
+        None: The function produces and saves plots.
+    """
+
+    positions = DataFrame(
+        adata.obsm['spatial'],
+        index=adata.obs_names,
+        columns=['x', 'y']
+    )
+
+    positions['pseudospot'] = adata.obs['pseudospot']
+
+    x = np.sort(positions["x"].unique())
+    y = np.sort(positions["y"].unique())
+
+    x_slice = 50 + (50 % x_chunk_size)
+    y_slice = 50 + (50 % y_chunk_size)
+
+    for x_chunk in range(0, len(x), x_slice):
+        for y_chunk in range(0, len(y), y_slice):
+
+            subset = positions[
+                positions["x"].isin(x[x_chunk:x_chunk + x_slice]) &
+                positions["y"].isin(y[y_chunk:y_chunk + y_slice])
+            ]
+
+            plt.figure(figsize=(6, 6))
+
+            groups = list(subset.groupby("pseudospot", sort=False, observed=True))
+            np.random.shuffle(groups)
+
+            for pseudospot, group in groups:
+                plt.scatter(
+                    group["x"],
+                    group["y"],
+                    label=pseudospot,
+                    s=20,
+                )
+
+            plt.xlabel("x")
+            plt.ylabel("y")
+            plt.title(f"{x_chunk+1}ᵗʰ - {x_chunk + x_slice}ᵗʰ spot in x and "
+                    f"{y_chunk+1}ᵗʰ - {y_chunk + y_slice}ᵗʰ spot in y")
+            plt.gca().set_aspect("equal")
+
+            plt.savefig(f"{prefix}_{x_chunk+1}_{x_chunk + x_slice}_x_{y_chunk+1}_{y_chunk + y_slice}_y.png")
+
+# ---------------------------------------- main ------------------------------------
+
+args = Arguments()
+adata = ad.read_h5ad(args.adata)
+
+if args.method == "chunk":
+
+    if "spatial" in adata.obsm.keys():
+        positions = fill_spatial_position_grid(adata, x_chunk_size=args.x_chunk_size, y_chunk_size=args.y_chunk_size)
+    else:
+        positions = adata.uns['positions']
+
+    chunked_positions, chunk_size = group_spots_by_rectangles(positions, x_chunk_size=args.x_chunk_size, y_chunk_size=args.y_chunk_size)
+    pseudospot_positions = create_speudospot_positions(chunked_positions, chunk_size)
+
+    pseudospot_positions = pseudospot_positions[['x', 'y', 'n_in_tissue', 'ground_truth']].rename(
+        columns={'n_in_tissue': 'n_barcodes'}
+    )
+
+    adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
+
+    adata_gt.write_h5ad(args.sc_gt, compression="gzip")
+    adata_ps_gt.write_h5ad(args.spot_gt, compression="gzip")
+    adata_sc.write_h5ad(args.sc, compression="gzip")
+    adata_sp.write_h5ad(args.sp, compression="gzip")
+
+    plot_pseudospots(adata_gt,x_chunk_size=args.x_chunk_size,y_chunk_size=args.y_chunk_size,prefix=args.prefix)
+
+elif args.method == "cluster":
+    #TODO @askmadsen
+    raise NotImplementedError("The cluster method is not implemented yet!")
+
+# -------------------------------------- versions ----------------------------------
+
+versions = {
+    "${task.process}": {
+        "anndata": version("anndata"),
+        "matplotlib": matplotlib.__version__,
+        "numpy": np.__version__,
+        "pandas": pd.__version__,
+        "python": platform.python_version(),
+        "scipy": scipy.__version__,
+    }
+}
+with open("versions.yml", "w") as f:
+    yaml.dump(versions, f)

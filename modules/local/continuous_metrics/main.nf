@@ -8,11 +8,11 @@ process CONTINUOUS_METRICS {
         'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:3f20035e3a95f9e7' }"
 
     input:
-    tuple val(meta), val(tool), path(predictions), path(ground_truth)
+    tuple val(meta), val(tool), path(predictions), path(ground_truth), path(single_cell)
     val metrics
 
     output:
-    tuple val(meta), path("*_results.csv")    , emit: results
+    tuple val(meta), path("*_c_metrics.csv")    , emit: results
     tuple val(meta), path("versions.yml")     , emit: versions
 
     when:

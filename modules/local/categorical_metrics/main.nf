@@ -4,8 +4,8 @@ process CATEGORICAL_METRICS {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/3a/3ae65c5c9eeb8559a28625b649a1d3405c6c5d15874895b32efc3518c7dd1d1a/data':
-        'community.wave.seqera.io/library/numpy_pandas:214c4c91adad6cf2' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/f9/f90d9bd4142bfe65bd581a0fcd6730e20ac78cd6a54acdf9b4051a0934037f48/data':
+        'community.wave.seqera.io/library/numpy_pandas_python_pyyaml:e6372cf9a92d9b95' }"
 
     input:
     tuple val(meta), val(tool), path(prediction),path(ground_truth)
