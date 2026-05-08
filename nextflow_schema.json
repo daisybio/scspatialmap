@@ -62,7 +62,7 @@
                 },
                 "metrics_continuous": {
                     "type": "string",
-                    "default": "rmse,w_euclidean,cross_entropy",
+                    "default": "all",
                     "description": "Metrics used for continuous data evaluation.",
                     "fa_icon": "fas fa-chart-line"
                 }
