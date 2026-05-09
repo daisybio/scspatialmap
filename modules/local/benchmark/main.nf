@@ -26,16 +26,17 @@ process BENCHMARK {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    for layer in ['cell', 'cell_type', 'gene_expression']:
-        touch  ${prefix}_${layer}_summary.csv
-        touch  ${prefix}_${layer}_heatmap.png
+    for layer in cell cell_type gene_expression; do
+        touch ${prefix}_\${layer}_summary.csv
+        touch ${prefix}_\${layer}_heatmap.png
+    done
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":
         python: \$(python3 -c 'import platform; print(platform.python_version())')
         pandas: \$(python3 -c 'import pandas as pd; print(pd.__version__)')
         seaborn: \$(python3 -c 'import seaborn as sns; print(sns.__version__)')
-        matplotlib: \$(python3 -c 'import matplotlib; print(matplotlib.__version__)
+        matplotlib: \$(python3 -c 'import matplotlib; print(matplotlib.__version__)')
     END_VERSIONS
     """
 }
