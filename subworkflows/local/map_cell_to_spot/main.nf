@@ -4,6 +4,7 @@ include { CATEGORICAL_METRICS    } from '../../../modules/local/categorical_metr
 include { CONTINUOUS_METRICS     } from '../../../modules/local/continuous_metrics'
 include { BENCHMARK              } from '../../../modules/local/benchmark'
 include { POLYOMINO              } from '../../../modules/local/polyomino'
+include { GRAPHST                } from '../../../modules/local/graphst'
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -44,6 +45,15 @@ workflow MAP_CELL_TO_SPOT {
             .map { meta, cell_x_spot -> [ meta, "polyomino", cell_x_spot ] }
         )
         ch_versions = ch_versions.mix(POLYOMINO.out.versions)
+    }
+    if(tools.contains('polyomino')) {
+        GRAPHST(ch_tool_inputs)
+        ch_cell_x_spot = ch_cell_x_spot.mix(
+            GRAPHST.out.cell_x_spot
+            .groupTuple()
+            .map { meta, cell_x_spot -> [ meta, "graphst", cell_x_spot ] }
+        )
+        ch_versions = ch_versions.mix(GRAPHST.out.versions)
     }
 
     ch_continuous_metrics_input = ch_cell_x_spot
