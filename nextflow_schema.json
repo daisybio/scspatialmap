@@ -22,10 +22,10 @@
                 },
                 "spot_tools": {
                     "type": "string",
-                    "default": "come,cytospace,graphst,seutca,tangram,tangram+,zmap",
+                    "default": "come,cytospace,graphst,seutca,tangram,tangram+,polyomino",
                     "description": "Tools used for mapping at spot resolution.",
                     "fa_icon": "fas fa-th",
-                    "pattern": "^(come|cytospace|graphst|seutca|tangram|tangram\\+|zmap)(,(come|cytospace|graphst|seutca|tangram|tangram\\+|zmap))*$"
+                    "pattern": "^(come|cytospace|graphst|seutca|tangram|tangram\\+|polyomino)(,(come|cytospace|graphst|seutca|tangram|tangram\\+|polyomino))*$"
                 },
                 "sc_tools": {
                     "type": "string",

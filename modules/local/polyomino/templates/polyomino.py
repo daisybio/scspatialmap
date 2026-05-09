@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+
+# versions
+import platform
+import yaml
+import importlib.metadata as metadata
+
+# arguments
+from pathlib import Path
+
+# main
+import Polyomino as po
+import anndata as ad
+import random, numpy as np, torch
+import pandas as pd
+
+class Arguments:
+    """Parses the input arguments coming from nextflow"""
+
+    def __init__(self) -> None:
+        self.parse_input_args()
+        self.creat_output_dirs()
+
+    def parse_input_args(self) -> None:
+        self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
+
+        self.sc_path = "${single_cell}"
+        self.sp_path = "${spatial}"
+        self.seed = "${seed}"
+
+        path_vars = {
+            "sc_path",
+            "sp_path",
+        }
+
+        other_vars = {
+            "seed",
+        }
+
+        def _tranlate_to_python(input_str, value_str):
+            if value_str.strip() == "":
+                return None
+            else:
+                if input_str in path_vars:
+                    path = Path(value_str)
+                    if not path.exists():
+                        raise FileNotFoundError(f"Path does not exist: {path}")
+                    return path
+                elif input_str == "seed":
+                    return int(value_str)
+
+        for var in path_vars.union(other_vars):
+            raw_value = getattr(self, var)
+            processed_value = _tranlate_to_python(var, raw_value)
+            setattr(self, var, processed_value)
+
+    def creat_output_dirs(self) -> None:
+        directories = {
+            "cell_x_spot": "cell_x_spot.h5ad"
+        }
+
+        for output, directory in directories.items():
+            if self.seed is None:
+                setattr(self, output, f"{self.prefix}_{directory}")
+            else:
+                setattr(self, output, f"{self.prefix}_seed{self.seed}_{directory}")
+
+    def print(self) -> None:
+        for attr in vars(self):
+            print(f"{attr}: {getattr(self, attr)}")
+
+# ---------------------------------------- main ------------------------------------
+
+args = Arguments()
+
+if args.seed is not None:
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+
+adata_sc = ad.read_h5ad(args.sc_path)
+adata_sp = ad.read_h5ad(args.sp_path)
+
+adata_sp_grid = po.generate_grid(adata_sp,width=1)
+po_object = po.Polyomino(adata_sc,adata_sp_grid,cluster_time=1,device='cpu')
+po_object.allocate()
+
+# only keep info from cell x spot matrix
+adata_cell_x_spot = ad.AnnData(
+    X=po_object.spot_matrix,
+    obs=pd.DataFrame(index=adata_sc.obs_names),
+    var=pd.DataFrame(index=adata_sp.obs_names),
+)
+
+coords = pd.DataFrame(
+    adata_sp.obsm["spatial"],
+    index=adata_sp.obs_names,
+    columns=["x", "y"]
+)
+
+adata_cell_x_spot.var["x"] = coords.loc[adata_cell_x_spot.var_names, "x"]
+adata_cell_x_spot.var["y"] = coords.loc[adata_cell_x_spot.var_names, "y"]
+
+adata_cell_x_spot.write_h5ad(args.cell_x_spot)
+
+# -------------------------------------- versions ----------------------------------
+
+versions = {
+    "${task.process}": {
+        "python": platform.python_version(),
+        "polyomino-sc": po.__version__,
+    }
+}
+
+with open("versions.yml", "w") as f:
+    yaml.dump(versions, f)

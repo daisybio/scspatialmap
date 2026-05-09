@@ -32,7 +32,7 @@ class Arguments:
         self.allowed_metrics = {"euclidean", "pred_spot"}
 
         self.sc_tools = {"celltrek", "cmap", "simo", "spatrio", "stem"}
-        self.spot_tools = {"come", "cytospace", "graphst", "seutca", "tangram", "tangram+", "zmap"}
+        self.spot_tools = {"come", "cytospace", "graphst", "seutca", "tangram", "tangram+", "polyomino"}
 
         path_vars ={
             "ground_truth",

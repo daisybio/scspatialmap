@@ -3,6 +3,7 @@ include { CONVERT_TO_CATEGORICAL } from '../../../modules/local/convert_to_categ
 include { CATEGORICAL_METRICS    } from '../../../modules/local/categorical_metrics'
 include { CONTINUOUS_METRICS     } from '../../../modules/local/continuous_metrics'
 include { BENCHMARK              } from '../../../modules/local/benchmark'
+include { POLYOMINO              } from '../../../modules/local/polyomino'
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -35,8 +36,14 @@ workflow MAP_CELL_TO_SPOT {
         )
         ch_versions = ch_versions.mix(TANGRAM.out.versions)
     }
-    if(tools.contains('graphst')) {
-        // TODO add all tools...
+    if(tools.contains('polyomino')) {
+        POLYOMINO(ch_tool_inputs)
+        ch_cell_x_spot = ch_cell_x_spot.mix(
+            POLYOMINO.out.cell_x_spot
+            .groupTuple()
+            .map { meta, cell_x_spot -> [ meta, "polyomino", cell_x_spot ] }
+        )
+        ch_versions = ch_versions.mix(POLYOMINO.out.versions)
     }
 
     ch_continuous_metrics_input = ch_cell_x_spot
