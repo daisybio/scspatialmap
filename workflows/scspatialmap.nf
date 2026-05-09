@@ -36,6 +36,7 @@ workflow SCSPATIALMAP {
     }
     else if (params.mode == 'sc') {
         MAP_CELL_TO_POSITION(ch_samplesheet,params.sc_tools.split(','))
+        ch_versions = ch_versions.mix(MAP_CELL_TO_POSITION.out.versions)
     }
 
     //
