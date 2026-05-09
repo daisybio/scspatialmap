@@ -4,8 +4,8 @@ process CONTINUOUS_METRICS {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/e7/e70e321db6d515682bf5436489cdc57728f1cf389d7b621975e2035d8ad7091b/data':
-        'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:3f20035e3a95f9e7' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/d6/d64eeb022d7cb7278d2ac2e258b24479c0c8ff28850048c6e459696643a9f3d3/data':
+        'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:10f95f03c0ee440a' }"
 
     input:
     tuple val(meta), val(tool), path(predictions), path(ground_truth), path(single_cell)
