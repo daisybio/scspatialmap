@@ -1,12 +1,8 @@
 {
     "-profile test_spot": {
         "content": [
+            null,
             [
-                "benchmark",
-                "benchmark/test1_cell_heatmap.png",
-                "benchmark/test1_cell_summary.csv",
-                "benchmark/test1_cell_type_heatmap.png",
-                "benchmark/test1_gene_expression_heatmap.png",
                 "categorical",
                 "categorical/test1_polyomino_max_individual.csv",
                 "categorical/test1_polyomino_max_runs.csv",
@@ -38,28 +34,24 @@
                 "polyomino/test1_seed42_cell_x_spot.h5ad"
             ],
             [
-                "test1_cell_heatmap.png:md5,4361fc02367f8c1ebb2d8d8569fd355b",
-                "test1_cell_summary.csv:md5,fa2dc29aeac3165dc55413dfe058d818",
-                "test1_cell_type_heatmap.png:md5,c853410e233985bfd163e24d75a9a382",
-                "test1_gene_expression_heatmap.png:md5,08f2925467eeb79870834a9e5edc5012",
-                "test1_polyomino_max_individual.csv:md5,b382c462f4ab17575be9e957e0b28ab1",
+                "test1_polyomino_max_individual.csv:md5,ecf14a29945723db04aed412217cde6c",
                 "test1_polyomino_max_runs.csv:md5,6f6af7d7a9ec13919fb30919e212824f",
                 "test1_polyomino_max_summary.csv:md5,ac8cc16d6cfa84f333c43a92048a98a8",
-                "test1_polyomino_random_individual.csv:md5,dc65a39bb87ab44a6cf5865bec4b93b1",
-                "test1_polyomino_random_runs.csv:md5,7f767f418dfee9ab65e352e3d970db91",
-                "test1_polyomino_random_summary.csv:md5,075fa0ad4c172ca4acd32837cfcdf1b0",
-                "test1_polyomino_c_metrics.csv:md5,1acad273bf13c97afd69643beb2ee505",
+                "test1_polyomino_random_individual.csv:md5,06da1f25a9c03da003881dec8126111c",
+                "test1_polyomino_random_runs.csv:md5,40651aba672edfaa0b2479bff11d95b7",
+                "test1_polyomino_random_summary.csv:md5,5fb0e2ae5bcd9533b603ce5dbb97d0f1",
+                "test1_polyomino_c_metrics.csv:md5,8d939f8beb80a6cf2fd77cff062b1deb",
                 "test1_polyomino_to_categorical_max.csv:md5,7e4d139e5983590e6dc9072c0b8cd491",
-                "test1_polyomino_to_categorical_random.csv:md5,dcf3b47846f16dc65f5e5817281bab96",
-                "test1_seed1_cell_x_spot.h5ad:md5,843fe2f92c1e7aa1ec0ece2df339d432",
-                "test1_seed200_cell_x_spot.h5ad:md5,0d33985c6984466bcc5f9a6c181c0fc6",
-                "test1_seed42_cell_x_spot.h5ad:md5,d842ad01c7f66fee1270a09f540b1652"
+                "test1_polyomino_to_categorical_random.csv:md5,1a023ad27b888db135f10db1514d170b",
+                "test1_seed1_cell_x_spot.h5ad:md5,d4400161c09e5c3673e72014fd00396e",
+                "test1_seed200_cell_x_spot.h5ad:md5,b1204acee091b68622b2617227ed585c",
+                "test1_seed42_cell_x_spot.h5ad:md5,fe841818c723a75c4ea60199f1a68516"
             ]
         ],
         "meta": {
             "nf-test": "0.9.2",
             "nextflow": "25.10.2"
         },
-        "timestamp": "2026-05-09T13:52:13.402173"
+        "timestamp": "2026-05-09T16:33:26.121553"
     }
 }

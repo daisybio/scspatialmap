@@ -92,10 +92,11 @@ workflow MAP_CELL_TO_SPOT {
 
     ch_continuous_benchmark_input = ch_continuous_metrics.groupTuple()
 
-    BENCHMARK(
-        ch_continuous_benchmark_input.map { meta, metrics -> [ meta, metrics, metrics, metrics] }.view(),
-    )
-    ch_versions = ch_versions.mix(BENCHMARK.out.versions)
+    // TODO Luis
+    // BENCHMARK(
+    //     ch_continuous_benchmark_input.map { meta, metrics -> [ meta, metrics, metrics, metrics] }.view(),
+    // )
+    // ch_versions = ch_versions.mix(BENCHMARK.out.versions)
 
 
 
