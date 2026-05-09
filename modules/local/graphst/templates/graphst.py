@@ -1,5 +1,9 @@
 #!/usr/bin/env python
 
+import os
+os.environ["MPLCONFIGDIR"] = "./tmp/mpl"
+os.environ["NUMBA_CACHE_DIR"] = "./tmp/numba"
+
 # versions
 import platform
 import yaml
