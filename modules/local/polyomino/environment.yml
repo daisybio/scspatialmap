@@ -6,6 +6,7 @@ channels:
 dependencies:
   - conda-forge::python=3.13.13
   - conda-forge::pytorch=2.10.0
+  - conda-forge::pyyaml=6.0.3
   - pip
   - pip:
       - Polyomino-sc==1.0.1
