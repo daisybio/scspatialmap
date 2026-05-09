@@ -2,17 +2,64 @@
     "-profile test_spot": {
         "content": [
             [
+                "benchmark",
+                "benchmark/test1_cell_heatmap.png",
+                "benchmark/test1_cell_summary.csv",
+                "benchmark/test1_cell_type_heatmap.png",
+                "benchmark/test1_gene_expression_heatmap.png",
+                "categorical",
+                "categorical/test1_polyomino_max_individual.csv",
+                "categorical/test1_polyomino_max_runs.csv",
+                "categorical/test1_polyomino_max_summary.csv",
+                "categorical/test1_polyomino_random_individual.csv",
+                "categorical/test1_polyomino_random_runs.csv",
+                "categorical/test1_polyomino_random_summary.csv",
+                "continuous",
+                "continuous/test1_polyomino_c_metrics.csv",
+                "convert",
+                "convert/test1_polyomino_to_categorical_max.csv",
+                "convert/test1_polyomino_to_categorical_random.csv",
                 "pipeline_info",
-                "pipeline_info/nf_core_scspatialmap_software_versions.yml"
+                "pipeline_info/nf_core_scspatialmap_software_versions.yml",
+                [
+                    ".DS_Store:md5,54f143812023382d0b2f1de7547f698a",
+                    "environment.yml:md5,2986f6de22e70e0ff5a57ea8b68d76e8",
+                    "main.nf:md5,b010d2bc17bb9ff5e0cb68907764ba5b",
+                    "meta.yml:md5,a14c1c742a4ea0b6f8f82666b76d78d8",
+                    [
+                        "polyomino.py:md5,ae95e738bd893844931d09880bbd7a4a"
+                    ],
+                    [
+                        "main.nf.test:md5,068fe05fc9c1d49a06dc734113a6ebca"
+                    ]
+                ],
+                "polyomino/test1_seed1_cell_x_spot.h5ad",
+                "polyomino/test1_seed200_cell_x_spot.h5ad",
+                "polyomino/test1_seed42_cell_x_spot.h5ad"
             ],
             [
-                
+                "test1_cell_heatmap.png:md5,4361fc02367f8c1ebb2d8d8569fd355b",
+                "test1_cell_summary.csv:md5,fa2dc29aeac3165dc55413dfe058d818",
+                "test1_cell_type_heatmap.png:md5,c853410e233985bfd163e24d75a9a382",
+                "test1_gene_expression_heatmap.png:md5,08f2925467eeb79870834a9e5edc5012",
+                "test1_polyomino_max_individual.csv:md5,b382c462f4ab17575be9e957e0b28ab1",
+                "test1_polyomino_max_runs.csv:md5,6f6af7d7a9ec13919fb30919e212824f",
+                "test1_polyomino_max_summary.csv:md5,ac8cc16d6cfa84f333c43a92048a98a8",
+                "test1_polyomino_random_individual.csv:md5,dc65a39bb87ab44a6cf5865bec4b93b1",
+                "test1_polyomino_random_runs.csv:md5,7f767f418dfee9ab65e352e3d970db91",
+                "test1_polyomino_random_summary.csv:md5,075fa0ad4c172ca4acd32837cfcdf1b0",
+                "test1_polyomino_c_metrics.csv:md5,1acad273bf13c97afd69643beb2ee505",
+                "test1_polyomino_to_categorical_max.csv:md5,7e4d139e5983590e6dc9072c0b8cd491",
+                "test1_polyomino_to_categorical_random.csv:md5,dcf3b47846f16dc65f5e5817281bab96",
+                "test1_seed1_cell_x_spot.h5ad:md5,843fe2f92c1e7aa1ec0ece2df339d432",
+                "test1_seed200_cell_x_spot.h5ad:md5,0d33985c6984466bcc5f9a6c181c0fc6",
+                "test1_seed42_cell_x_spot.h5ad:md5,d842ad01c7f66fee1270a09f540b1652"
             ]
         ],
-        "timestamp": "2026-05-08T15:42:19.364132481",
         "meta": {
-            "nf-test": "0.9.5",
-            "nextflow": "26.04.0"
-        }
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-05-09T13:52:13.402173"
     }
 }
