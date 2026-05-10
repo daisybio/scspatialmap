@@ -3,12 +3,6 @@
         "content": [
             null,
             [
-                "categorical",
-                "categorical/test1_polyomino_max_individual.csv",
-                "categorical/test1_polyomino_max_runs.csv",
-                "categorical/test1_polyomino_max_summary.csv",
-                "continuous",
-                "continuous/test1_polyomino_c_metrics.csv",
                 "convert",
                 "convert/test1_polyomino_to_categorical_max.csv",
                 "pipeline_info",
@@ -18,16 +12,12 @@
                 "polyomino/test1_seed42_cell_x_spot.h5ad"
             ],
             [
-                "test1_polyomino_max_individual.csv:md5,9f40747ec3b96932ee58b75e3e820201",
-                "test1_polyomino_max_runs.csv:md5,0dc62536ab3c72b90eb7f2a544cfa4b6",
-                "test1_polyomino_max_summary.csv:md5,ac8cc16d6cfa84f333c43a92048a98a8",
-                "test1_polyomino_c_metrics.csv:md5,02732ba9c3f9e4a88b430ad884b44b62",
-                "test1_polyomino_to_categorical_max.csv:md5,25d84ac6efa52e47010b849ef90b0125",
+                "test1_polyomino_to_categorical_max.csv:md5,3c33fe5ad5810636f495901d7121e7ca",
                 "test1_seed1_cell_x_spot.h5ad:md5,746a77361b54ad2ae98f9fe153b259cc",
                 "test1_seed42_cell_x_spot.h5ad:md5,bd74a6610aceff70d8cdedd572dee1cf"
             ]
         ],
-        "timestamp": "2026-05-10T13:48:40.579719334",
+        "timestamp": "2026-05-10T14:39:34.530798214",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.0"
