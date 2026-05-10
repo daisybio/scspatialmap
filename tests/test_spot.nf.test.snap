@@ -3,17 +3,34 @@
         "content": [
             null,
             [
+                "categorical",
+                "categorical/test1_polyomino_max_individual.csv",
+                "categorical/test1_polyomino_max_runs.csv",
+                "categorical/test1_polyomino_max_summary.csv",
+                "continuous",
+                "continuous/test1_polyomino_c_metrics.csv",
+                "convert",
+                "convert/test1_polyomino_to_categorical_max.csv",
                 "pipeline_info",
-                "pipeline_info/nf_core_scspatialmap_software_versions.yml"
+                "pipeline_info/nf_core_scspatialmap_software_versions.yml",
+                "polyomino",
+                "polyomino/test1_seed1_cell_x_spot.h5ad",
+                "polyomino/test1_seed42_cell_x_spot.h5ad"
             ],
             [
-                
+                "test1_polyomino_max_individual.csv:md5,80144f6d2013a3416443ae72953440ed",
+                "test1_polyomino_max_runs.csv:md5,0dc62536ab3c72b90eb7f2a544cfa4b6",
+                "test1_polyomino_max_summary.csv:md5,ac8cc16d6cfa84f333c43a92048a98a8",
+                "test1_polyomino_c_metrics.csv:md5,f5d097fcaf0ba5ceaf55f28c80bf7ca8",
+                "test1_polyomino_to_categorical_max.csv:md5,25d84ac6efa52e47010b849ef90b0125",
+                "test1_seed1_cell_x_spot.h5ad:md5,b651c72a75b32e2049f43137b07e7cfc",
+                "test1_seed42_cell_x_spot.h5ad:md5,cc79f91610e28c9ee44046260911bf00"
             ]
         ],
+        "timestamp": "2026-05-10T09:51:33.087314206",
         "meta": {
-            "nf-test": "0.9.2",
-            "nextflow": "25.10.2"
-        },
-        "timestamp": "2026-05-09T18:32:43.355153"
+            "nf-test": "0.9.5",
+            "nextflow": "26.04.0"
+        }
     }
 }
