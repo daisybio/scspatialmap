@@ -13,11 +13,11 @@
             ],
             [
                 "test1_polyomino_to_categorical_max.csv:md5,c1e4aef0bf11b514e200b748f5ddaf34",
-                "test1_seed2_cell_x_spot.h5ad:md5,88b2cb7eefa1f8385592d44f59bc6b3d",
-                "test1_seed42_cell_x_spot.h5ad:md5,afb43c0fd0a3a5bcadeec30d545f38f0"
+                "test1_seed2_cell_x_spot.h5ad:md5,53e5af0a406424139a0fc915bd150393",
+                "test1_seed42_cell_x_spot.h5ad:md5,704930d7c0e5f32d27378a9265fe4892"
             ]
         ],
-        "timestamp": "2026-05-10T19:32:49.073561329",
+        "timestamp": "2026-05-10T20:29:14.241111437",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.0"
