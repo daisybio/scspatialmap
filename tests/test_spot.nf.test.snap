@@ -8,16 +8,16 @@
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml",
                 "polyomino",
-                "polyomino/test1_seed1_cell_x_spot.h5ad",
-                "polyomino/test1_seed2_cell_x_spot.h5ad"
+                "polyomino/test1_seed2_cell_x_spot.h5ad",
+                "polyomino/test1_seed42_cell_x_spot.h5ad"
             ],
             [
-                "test1_polyomino_to_categorical_max.csv:md5,3c33fe5ad5810636f495901d7121e7ca",
-                "test1_seed1_cell_x_spot.h5ad:md5,82b40cdc6f49da97e4e077f96396e746",
-                "test1_seed2_cell_x_spot.h5ad:md5,88b2cb7eefa1f8385592d44f59bc6b3d"
+                "test1_polyomino_to_categorical_max.csv:md5,c1e4aef0bf11b514e200b748f5ddaf34",
+                "test1_seed2_cell_x_spot.h5ad:md5,88b2cb7eefa1f8385592d44f59bc6b3d",
+                "test1_seed42_cell_x_spot.h5ad:md5,afb43c0fd0a3a5bcadeec30d545f38f0"
             ]
         ],
-        "timestamp": "2026-05-10T18:26:29.802970717",
+        "timestamp": "2026-05-10T19:32:49.073561329",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.0"
