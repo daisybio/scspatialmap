@@ -37,7 +37,9 @@ workflow MAP_CELL_TO_SPOT {
         ch_versions = ch_versions.mix(TANGRAM.out.versions)
     }
     if(tools.contains('polyomino')) {
-        POLYOMINO(ch_tool_inputs,params.round_digits)
+        POLYOMINO(
+            ch_tool_inputs,
+            params.round_digits ? params.round_digits : "")
         ch_cell_x_spot = ch_cell_x_spot.mix(
             POLYOMINO.out.cell_x_spot
             .groupTuple()
