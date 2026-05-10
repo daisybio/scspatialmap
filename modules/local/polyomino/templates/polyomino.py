@@ -31,14 +31,16 @@ class Arguments:
         self.sc_path = "${single_cell}"
         self.sp_path = "${spatial}"
         self.seed = "${seed}"
+        self.round_digits = "${round_digits}"
 
         path_vars = {
             "sc_path",
             "sp_path",
         }
 
-        other_vars = {
+        int_vars = {
             "seed",
+            "round_digits"
         }
 
         def _tranlate_to_python(input_str, value_str):
@@ -50,10 +52,10 @@ class Arguments:
                     if not path.exists():
                         raise FileNotFoundError(f"Path does not exist: {path}")
                     return path
-                elif input_str == "seed":
+                elif input_str in int_vars:
                     return int(value_str)
 
-        for var in path_vars.union(other_vars):
+        for var in path_vars.union(int_vars):
             raw_value = getattr(self, var)
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
@@ -95,6 +97,9 @@ adata_cell_x_spot = ad.AnnData(
     obs=pd.DataFrame(index=adata_sc.obs_names),
     var=pd.DataFrame(index=adata_sp.obs_names),
 )
+
+if args.round_digits is not None:
+    adata_cell_x_spot.X = np.round(adata_cell_x_spot.X, args.round_digits)
 
 coords = pd.DataFrame(
     adata_sp.obsm["spatial"],

@@ -65,6 +65,11 @@
                     "default": "all",
                     "description": "Metrics used for continuous data evaluation.",
                     "fa_icon": "fas fa-chart-line"
+                },
+                "round_digits": {
+                    "type": "integer",
+                    "default": 4,
+                    "description": "The number of decimal places to which the output values of all inconsistent modules should be rounded."
                 }
             },
             "required": ["mode"]
