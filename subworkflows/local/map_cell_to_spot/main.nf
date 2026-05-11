@@ -8,12 +8,11 @@ include { GRAPHST                } from '../../../modules/local/graphst'
 
 workflow MAP_CELL_TO_SPOT {
     take:
-    ch_samplesheet  // channel: samplesheet read in from --input
-    tools           // list of tools to run spot resolution mapping
+    ch_tools // channel: inputs for the mapping tools
+    tools    // list of tools to run spot resolution mapping
 
     main:
-    ch_tool_inputs = ch_samplesheet
-        .map { meta, sc, sp, gt -> [ meta, sc, sp ] }
+    ch_tool_inputs = ch_tools
         .combine( Channel
             .from( params.random_seeds.split(',').take(params.runs) )
             .map { it as Integer }
@@ -58,10 +57,10 @@ workflow MAP_CELL_TO_SPOT {
         ch_versions = ch_versions.mix(GRAPHST.out.versions)
     }
 
-    ch_continuous_metrics_input = ch_cell_x_spot
-        .combine(ch_samplesheet.map { meta, sc, sp, gt -> [meta, gt, sc]})
-        .filter{meta1,_tool,_matrix,meta2,_gt,_sc -> meta1 == meta2}
-        .map{meta1,tool,matrix,_meta2,gt,sc -> [meta1,tool,matrix,gt,sc]}
+    // ch_continuous_metrics_input = ch_cell_x_spot
+    //     .combine(ch_samplesheet.map { meta, sc, sp, gt -> [meta, gt, sc]})
+    //     .filter{meta1,_tool,_matrix,meta2,_gt,_sc -> meta1 == meta2}
+    //     .map{meta1,tool,matrix,_meta2,gt,sc -> [meta1,tool,matrix,gt,sc]}
 
     // TODO Luis
     // CONTINUOUS_METRICS(
@@ -73,20 +72,20 @@ workflow MAP_CELL_TO_SPOT {
 
     CONVERT_TO_CATEGORICAL(ch_cell_x_spot, params.to_categorical_methods)
 
-    def method_map = [
-        'max'    : CONVERT_TO_CATEGORICAL.out.max,
-        'lap'    : CONVERT_TO_CATEGORICAL.out.lap,
-        'random' : CONVERT_TO_CATEGORICAL.out.random
-    ]
+    // def method_map = [
+    //     'max'    : CONVERT_TO_CATEGORICAL.out.max,
+    //     'lap'    : CONVERT_TO_CATEGORICAL.out.lap,
+    //     'random' : CONVERT_TO_CATEGORICAL.out.random
+    // ]
 
-    params.to_categorical_methods.split(',').each { method ->
-        ch_positions = ch_positions.mix(method_map[method])
-    }
+    // params.to_categorical_methods.split(',').each { method ->
+    //     ch_positions = ch_positions.mix(method_map[method])
+    // }
 
-    ch_positions = ch_positions.combine(
-        ch_samplesheet.map { meta, sc, sp, gt -> [ meta, gt ] },
-        by: 0
-    )
+    // ch_positions = ch_positions.combine(
+    //     ch_samplesheet.map { meta, sc, sp, gt -> [ meta, gt ] },
+    //     by: 0
+    // )
     // TODO Luis
     // CATEGORICAL_METRICS(ch_positions, params.metrics_categorical)
     // ch_categorical_metrics_individual = ch_categorical_metrics_individual.mix(CATEGORICAL_METRICS.out.individual)
@@ -94,7 +93,7 @@ workflow MAP_CELL_TO_SPOT {
     // ch_categorical_metrics_summary = ch_categorical_metrics_summary.mix(CATEGORICAL_METRICS.out.summary)
 
 
-    ch_continuous_benchmark_input = ch_continuous_metrics.groupTuple()
+    // ch_continuous_benchmark_input = ch_continuous_metrics.groupTuple()
 
     // TODO Luis
     // BENCHMARK(

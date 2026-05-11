@@ -15,10 +15,17 @@
             "properties": {
                 "mode": {
                     "type": "string",
-                    "default": "spot",
+                    "default": "map",
                     "description": "Mode of the pipeline",
-                    "enum": ["spot", "sc", "pseudo"],
+                    "enum": ["map", "bench", "pseudo"],
                     "fa_icon": "fas fa-project-diagram"
+                },
+                "tool": {
+                    "type": "string",
+                    "default": "spot",
+                    "description": "Mapping cells with spot or single cell tools.",
+                    "enum": ["spot", "sc"],
+                    "fa_icon": "fas fa-toolbox"
                 },
                 "spot_tools": {
                     "type": "string",
@@ -34,19 +41,6 @@
                     "fa_icon": "fas fa-circle",
                     "pattern": "^(celltrek|cmap|simo|spatrio|stem)(,(celltrek|cmap|simo|spatrio|stem))*$"
                 },
-                "runs": {
-                    "type": "integer",
-                    "default": 3,
-                    "description": "Number of iterations to run the pipeline.",
-                    "fa_icon": "fas fa-redo"
-                },
-                "random_seeds": {
-                    "type": "string",
-                    "default": "42,1,200",
-                    "description": "Comma-separated list of seeds for reproducibility.",
-                    "fa_icon": "fas fa-seedling",
-                    "pattern": "^[0-9]+(,[0-9]+)*$"
-                },
                 "to_categorical_methods": {
                     "type": "string",
                     "default": "max,random",
@@ -54,22 +48,11 @@
                     "fa_icon": "fas fa-tags",
                     "pattern": "^(max|random)(,(max|random))*$"
                 },
-                "metrics_categorical": {
-                    "type": "string",
-                    "default": "euclidean,pred_spot",
-                    "description": "Metrics used for categorical data evaluation.",
-                    "fa_icon": "fas fa-chart-bar"
-                },
-                "metrics_continuous": {
-                    "type": "string",
-                    "default": "all",
-                    "description": "Metrics used for continuous data evaluation.",
-                    "fa_icon": "fas fa-chart-line"
-                },
                 "round_digits": {
                     "type": "integer",
                     "default": -1,
-                    "description": "The number of decimal places to which the output values of all inconsistent modules should be rounded. If set to a negative value rounding digits will be skipped."
+                    "description": "The number of decimal places to which the output values of all inconsistent modules should be rounded. If set to a negative value rounding digits will be skipped.",
+                    "fa_icon": "fas fa-less-than-equal"
                 }
             },
             "required": ["mode"]
@@ -110,28 +93,68 @@
         "create_pseudospots": {
             "title": "Create Pseudospots",
             "type": "object",
-            "description": "Configure the settings to create pseudospots.",
+            "description": "Configure the settings to create pseudospots (for mode `pseudo` and `bench`).",
             "default": "",
             "properties": {
                 "method": {
                     "type": "string",
-                    "default": "chunk"
+                    "default": "chunk",
+                    "fa_icon": "fas fa-tools"
                 },
                 "x_chunk_size": {
                     "type": "integer",
-                    "default": 2
+                    "default": 2,
+                    "fa_icon": "fas fa-arrows-alt-h"
                 },
                 "y_chunk_size": {
                     "type": "integer",
-                    "default": 2
+                    "default": 2,
+                    "fa_icon": "fas fa-arrows-alt-v"
                 },
                 "min_barcodes": {
                     "type": "integer",
-                    "default": 4
+                    "default": 4,
+                    "fa_icon": "fas fa-greater-than-equal"
                 },
                 "max_barcodes": {
                     "type": "integer",
-                    "default": 4
+                    "default": 4,
+                    "fa_icon": "fas fa-less-than-equal"
+                }
+            },
+            "fa_icon": "fas fa-border-all"
+        },
+        "benchmark": {
+            "title": "Benchmark",
+            "type": "object",
+            "description": "Configure the settings to benchmark the tools (for mode  `bench`).",
+            "default": "",
+            "fa_icon": "fas fa-trophy",
+            "properties": {
+                "runs": {
+                    "type": "integer",
+                    "default": 3,
+                    "description": "Number of iterations to run the pipeline.",
+                    "fa_icon": "fas fa-redo"
+                },
+                "random_seeds": {
+                    "type": "string",
+                    "default": "42,1,200",
+                    "description": "Comma-separated list of seeds for reproducibility.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "metrics_categorical": {
+                    "type": "string",
+                    "default": "euclidean,pred_spot",
+                    "description": "Metrics used for categorical data evaluation.",
+                    "fa_icon": "fas fa-chart-bar"
+                },
+                "metrics_continuous": {
+                    "type": "string",
+                    "default": "all",
+                    "description": "Metrics used for continuous data evaluation.",
+                    "fa_icon": "fas fa-chart-line"
                 }
             }
         },
@@ -157,7 +180,7 @@
                     "type": "number",
                     "description": "Sigma parameter for STEM.",
                     "help_text": "Defaults to 3.0 if not set.",
-                    "default": 3.0
+                    "default": 3
                 },
                 "stem_alpha": {
                     "type": "number",
@@ -323,6 +346,9 @@
             "$ref": "#/$defs/create_pseudospots"
         },
         {
+            "$ref": "#/$defs/benchmark"
+        },
+        {
             "$ref": "#/$defs/stem_options"
         },
         {
@@ -331,5 +357,10 @@
         {
             "$ref": "#/$defs/generic_options"
         }
-    ]
+    ],
+    "properties": {
+        "new_param_1": {
+            "type": "string"
+        }
+    }
 }

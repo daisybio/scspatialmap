@@ -22,22 +22,48 @@ workflow SCSPATIALMAP {
     ch_samplesheet // channel: samplesheet read in from --input
     main:
 
-    if(params.mode == 'pseudo'){
-        ch_input = ch_samplesheet.map { meta, _sc, sp, _gt -> [ meta, sp ] }
+    ch_versions = Channel.empty()
+    ch_metrics = Channel.empty()
+    ch_tools = Channel.empty()
+
+    if(params.mode == 'pseudo' | params.mode == 'bench'){
         CREATE_PSEUDOSPOTS(
-            ch_input,
+            ch_samplesheet,
             [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes]
         )
+
+        ch_metrics = ch_metrics.mix(
+            CREATE_PSEUDOSPOTS.out.sc_gt.join(CREATE_PSEUDOSPOTS.out.spot_gt)
+        )
+        ch_tools = ch_tools.mix(
+            CREATE_PSEUDOSPOTS.out.sc.join(CREATE_PSEUDOSPOTS.out.sp)
+        )
+        ch_versions = ch_versions.mix(CREATE_PSEUDOSPOTS.out.versions)
     }
 
-    ch_versions = channel.empty()
-    if(params.mode == 'spot') {
-        MAP_CELL_TO_SPOT(ch_samplesheet,params.spot_tools.split(','))
+    if(params.mode == 'map'){
+        ch_tools = ch_samplesheet.map{ meta, sc, sp, gt -> [ meta, sc, sp ] }
     }
-    else if (params.mode == 'sc') {
-        MAP_CELL_TO_POSITION(ch_samplesheet,params.sc_tools.split(','))
-        ch_versions = ch_versions.mix(MAP_CELL_TO_POSITION.out.versions)
+
+    if(params.mode == 'map' | params.mode == 'bench'){
+        if(params.tool == 'spot') {
+            MAP_CELL_TO_SPOT(ch_tools,params.spot_tools.split(','))
+            ch_versions = ch_versions.mix(MAP_CELL_TO_SPOT.out.versions)
+        }
+        else if (params.tool == 'sc') {
+            MAP_CELL_TO_POSITION(ch_tools,params.sc_tools.split(','))
+            ch_versions = ch_versions.mix(MAP_CELL_TO_POSITION.out.versions)
+        }
     }
+
+    if(params.mode == 'map' | params.mode == 'bench'){
+        // TODO metrics
+    }
+
+
+
+
+
 
     //
     // Collate and save software versions

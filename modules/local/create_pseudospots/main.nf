@@ -8,7 +8,7 @@ process CREATE_PSEUDOSPOTS {
         'community.wave.seqera.io/library/anndata_matplotlib_numpy_pandas_pruned:f09e596e6de82ebb' }"
 
     input:
-    tuple val(meta), path(adata)
+    tuple val(meta), path(single_cell), path(spatial), path(ground_truth)
     tuple val(method), val(x_chunk_size), val(y_chunk_size), val(min_barcodes), val(max_barcodes)
 
     output:
@@ -17,7 +17,7 @@ process CREATE_PSEUDOSPOTS {
     tuple val(meta), path("*_sc.h5ad"),      emit: sc
     tuple val(meta), path("*_sp.h5ad"),      emit: sp
     tuple val(meta), path("*.png"),          emit: png
-    tuple val(meta), path("versions.yml"),   emit: versions
+    path("versions.yml"),   emit: versions
 
     when:
     task.ext.when == null || task.ext.when

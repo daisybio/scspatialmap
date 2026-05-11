@@ -19,7 +19,7 @@ import pandas as pd
 import scipy
 
 from anndata import AnnData
-from scipy.sparse import csr_matrix
+from scipy.sparse import issparse, csr_matrix
 from typing import Tuple
 
 # ------------------------------------- functions ----------------------------------
@@ -34,7 +34,10 @@ class Arguments:
     def parse_input_args(self) -> None:
         self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
 
-        self.adata = "${adata}"
+        self.single_cell = "${single_cell}"
+        self.spatial = "${spatial}"
+        self.ground_truth = "${ground_truth}"
+
         self.method = "${method}"
         self.x_chunk_size = "${x_chunk_size}"
         self.y_chunk_size = "${y_chunk_size}"
@@ -42,8 +45,11 @@ class Arguments:
         self.max_barcodes = "${max_barcodes}"
 
         self.path_vars ={
-            "adata",
+            "single_cell",
+            "spatial",
+            "ground_truth"
         }
+
         self.int_vars = {
             "x_chunk_size",
             "y_chunk_size",
@@ -423,34 +429,45 @@ def plot_pseudospots(adata: AnnData, x_chunk_size: int,  y_chunk_size: int, pref
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
-adata = ad.read_h5ad(args.adata)
 
-if args.method == "chunk":
 
-    if "spatial" in adata.obsm.keys():
-        positions = fill_spatial_position_grid(adata, x_chunk_size=args.x_chunk_size, y_chunk_size=args.y_chunk_size)
-    else:
-        positions = adata.uns['positions']
+if args.ground_truth is not None:
+    #TODO
+    raise NotImplementedError("Inferring ground truth from the user's input is not yet implemented.")
+else:
+    adata = ad.read_h5ad(args.spatial)
+    if not issparse(adata.X):
+        adata.X = csr_matrix(adata.X)
 
-    chunked_positions, chunk_size = group_spots_by_rectangles(positions, x_chunk_size=args.x_chunk_size, y_chunk_size=args.y_chunk_size)
-    pseudospot_positions = create_speudospot_positions(chunked_positions, chunk_size)
+    if args.method == "chunk":
 
-    pseudospot_positions = pseudospot_positions[['x', 'y', 'n_in_tissue', 'ground_truth']].rename(
-        columns={'n_in_tissue': 'n_barcodes'}
-    )
+        if "spatial" in adata.obsm.keys():
+            positions = fill_spatial_position_grid(adata, x_chunk_size=args.x_chunk_size, y_chunk_size=args.y_chunk_size)
+        else:
+            positions = adata.uns['positions']
 
-    adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
+        chunked_positions, chunk_size = group_spots_by_rectangles(positions, x_chunk_size=args.x_chunk_size, y_chunk_size=args.y_chunk_size)
+        pseudospot_positions = create_speudospot_positions(chunked_positions, chunk_size)
 
-    adata_gt.write_h5ad(args.sc_gt, compression="gzip")
-    adata_ps_gt.write_h5ad(args.spot_gt, compression="gzip")
-    adata_sc.write_h5ad(args.sc, compression="gzip")
-    adata_sp.write_h5ad(args.sp, compression="gzip")
+        pseudospot_positions = pseudospot_positions[['x', 'y', 'n_in_tissue', 'ground_truth']].rename(
+            columns={'n_in_tissue': 'n_barcodes'}
+        )
 
-    plot_pseudospots(adata_gt,x_chunk_size=args.x_chunk_size,y_chunk_size=args.y_chunk_size,prefix=args.prefix)
+        adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
 
-elif args.method == "cluster":
-    #TODO @askmadsen
-    raise NotImplementedError("The cluster method is not implemented yet!")
+        adata_gt.write_h5ad(args.sc_gt, compression="gzip")
+        adata_ps_gt.write_h5ad(args.spot_gt, compression="gzip")
+        adata_sc.write_h5ad(args.sc, compression="gzip")
+        adata_sp.write_h5ad(args.sp, compression="gzip")
+
+        plot_pseudospots(adata_gt,x_chunk_size=args.x_chunk_size,y_chunk_size=args.y_chunk_size,prefix=args.prefix)
+
+    elif args.method == "cluster":
+        #TODO @askmadsen
+        raise NotImplementedError("The cluster method is not implemented yet!")
+    elif args.method == "grid":
+        #TODO @askmadsen
+        raise NotImplementedError("The refined tangram method is not implemented yet!")
 
 # -------------------------------------- versions ----------------------------------
 
