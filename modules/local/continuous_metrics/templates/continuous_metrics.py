@@ -389,7 +389,7 @@ adata_sc = ad.read_h5ad(args.single_cell)[cell_names]
 
 # TODO remove dummy cell types after testing (START)
 celltypes = ["A","B","C","D","E"]
-rng = np.random.default_rng(0) 
+rng = np.random.default_rng(0)
 adata_sc.obs["celltype"] = rng.choice(celltypes, size=adata_sc.n_obs)
 # TODO remove dummy cell types after testing (END)
 
@@ -499,10 +499,3 @@ versions = {
 
 with open("versions.yml", "w") as f:
     yaml.dump(versions, f)
-
-
-
-
-
-
-
