@@ -115,11 +115,6 @@ args = Arguments()
 
 configure_determinism(args.seed)
 
-if args.seed is not None:
-    random.seed(args.seed)
-    np.random.seed(args.seed)
-    torch.manual_seed(args.seed)
-
 adata_sc = ad.read_h5ad(args.sc_path)
 adata_sp = ad.read_h5ad(args.sp_path)
 
