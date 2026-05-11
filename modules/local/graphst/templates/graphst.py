@@ -63,7 +63,8 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "cell_x_spot": "cell_x_spot.h5ad"
+            "h5ad": "cell_x_spot.h5ad",
+            "csv": "cell_x_spot.csv"
         }
 
         for output, directory in directories.items():
@@ -138,6 +139,8 @@ adata_cell_x_spot.var["x"] = coords.loc[adata_cell_x_spot.var_names, "x"]
 adata_cell_x_spot.var["y"] = coords.loc[adata_cell_x_spot.var_names, "y"]
 
 adata_cell_x_spot.write_h5ad(args.cell_x_spot)
+
+adata_cell_x_spot.to_df().to_csv("test3.csv")
 
 # -------------------------------------- versions ----------------------------------
 
