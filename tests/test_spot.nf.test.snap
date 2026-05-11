@@ -13,17 +13,17 @@
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml"
             ],
             [
-                "test1_graphst_to_categorical_max.csv:md5,c6202cb3b67b1f37067b3e6ce70d0de6",
-                "test1_seed2_cell_x_spot.csv:md5,2968cb4ea8c9aab150286031e1f6d1ff",
-                "test1_seed2_cell_x_spot.h5ad:md5,1d9245fcb02473db4987f214b22c2bc6",
-                "test1_seed42_cell_x_spot.csv:md5,2968cb4ea8c9aab150286031e1f6d1ff",
-                "test1_seed42_cell_x_spot.h5ad:md5,a393ccce291a0bb63b7a442bb66173f4"
+                "test1_graphst_to_categorical_max.csv:md5,7abbf053402a04c3aec8d4aecfb87ff6",
+                "test1_seed2_cell_x_spot.csv:md5,d24500b0f3239cf6082c91c6c1c51729",
+                "test1_seed2_cell_x_spot.h5ad:md5,08b6e79f57f0dbc21cd559f08d619bed",
+                "test1_seed42_cell_x_spot.csv:md5,d24500b0f3239cf6082c91c6c1c51729",
+                "test1_seed42_cell_x_spot.h5ad:md5,08b6e79f57f0dbc21cd559f08d619bed"
             ]
         ],
+        "timestamp": "2026-05-11T14:45:33.029492751",
         "meta": {
-            "nf-test": "0.9.2",
-            "nextflow": "25.10.2"
-        },
-        "timestamp": "2026-05-11T15:03:08.662473"
+            "nf-test": "0.9.5",
+            "nextflow": "26.04.0"
+        }
     }
 }
