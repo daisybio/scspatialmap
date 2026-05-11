@@ -4,6 +4,16 @@ import os
 os.environ["MPLCONFIGDIR"] = "./tmp/mpl"
 os.environ["NUMBA_CACHE_DIR"] = "./tmp/numba"
 
+if "${seed}" != "":
+    for _k, _v in (
+        ("OMP_NUM_THREADS", "1"),
+        ("MKL_NUM_THREADS", "1"),
+        ("OPENBLAS_NUM_THREADS", "1"),
+        ("VECLIB_MAXIMUM_THREADS", "1"),
+        ("NUMEXPR_NUM_THREADS", "1"),
+    ):
+        os.environ.setdefault(_k, _v)
+
 # versions
 import platform
 import yaml
@@ -12,10 +22,14 @@ import importlib.metadata as metadata
 # arguments
 from pathlib import Path
 
+# determinism
+import random
+import numpy as np
+import torch
+
 # main
 import Polyomino as po
 import anndata as ad
-import random, numpy as np, torch
 import pandas as pd
 
 class Arguments:
@@ -31,14 +45,16 @@ class Arguments:
         self.sc_path = "${single_cell}"
         self.sp_path = "${spatial}"
         self.seed = "${seed}"
+        self.round_digits = "${round_digits}"
 
         path_vars = {
             "sc_path",
             "sp_path",
         }
 
-        other_vars = {
+        int_vars = {
             "seed",
+            "round_digits"
         }
 
         def _tranlate_to_python(input_str, value_str):
@@ -50,10 +66,10 @@ class Arguments:
                     if not path.exists():
                         raise FileNotFoundError(f"Path does not exist: {path}")
                     return path
-                elif input_str == "seed":
+                elif input_str in int_vars:
                     return int(value_str)
 
-        for var in path_vars.union(other_vars):
+        for var in path_vars.union(int_vars):
             raw_value = getattr(self, var)
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
@@ -73,14 +89,31 @@ class Arguments:
         for attr in vars(self):
             print(f"{attr}: {getattr(self, attr)}")
 
+def configure_determinism(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.set_num_threads(1)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+    # TODO Luis: this depends on pytorch version (make it less verbose)
+    try:
+        torch.use_deterministic_algorithms(True, warn_only=True)
+    except TypeError:
+        try:
+            torch.use_deterministic_algorithms(True)
+        except Exception:
+            pass
+    except Exception:
+        pass
+
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
 
-if args.seed is not None:
-    random.seed(args.seed)
-    np.random.seed(args.seed)
-    torch.manual_seed(args.seed)
+configure_determinism(args.seed)
 
 adata_sc = ad.read_h5ad(args.sc_path)
 adata_sp = ad.read_h5ad(args.sp_path)
@@ -95,6 +128,9 @@ adata_cell_x_spot = ad.AnnData(
     obs=pd.DataFrame(index=adata_sc.obs_names),
     var=pd.DataFrame(index=adata_sp.obs_names),
 )
+
+if args.round_digits is not None:
+    adata_cell_x_spot.X = np.round(adata_cell_x_spot.X, args.round_digits)
 
 coords = pd.DataFrame(
     adata_sp.obsm["spatial"],
