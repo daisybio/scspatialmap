@@ -39,7 +39,7 @@ workflow MAP_CELL_TO_SPOT {
     if(tools.contains('polyomino')) {
         POLYOMINO(
             ch_tool_inputs,
-            params.round_digits ? params.round_digits : "")
+            params.round_digits >= 0 ? params.round_digits : "")
         ch_cell_x_spot = ch_cell_x_spot.mix(
             POLYOMINO.out.cell_x_spot
             .groupTuple()

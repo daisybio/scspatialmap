@@ -68,8 +68,8 @@
                 },
                 "round_digits": {
                     "type": "integer",
-                    "default": 4,
-                    "description": "The number of decimal places to which the output values of all inconsistent modules should be rounded."
+                    "default": -1,
+                    "description": "The number of decimal places to which the output values of all inconsistent modules should be rounded. If set to a negative value rounding digits will be skipped."
                 }
             },
             "required": ["mode"]
@@ -157,7 +157,7 @@
                     "type": "number",
                     "description": "Sigma parameter for STEM.",
                     "help_text": "Defaults to 3.0 if not set.",
-                    "default": 3
+                    "default": 3.0
                 },
                 "stem_alpha": {
                     "type": "number",
