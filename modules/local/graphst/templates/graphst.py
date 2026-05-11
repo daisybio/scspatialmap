@@ -77,10 +77,10 @@ class Arguments:
         for attr in vars(self):
             print(f"{attr}: {getattr(self, attr)}")
 
-# Calling `GraphST.preprocess(adata_sp)` with the default `seurat_v3` flavor 
-# fails on Python 3.8 because it requires the `skmisc` package, which cannot 
-# be installed on Python 3.8. Attempts to install `scikit-misc` fail due to 
-# Python version incompatibility and build dependencies. The workaround is to 
+# Calling `GraphST.preprocess(adata_sp)` with the default `seurat_v3` flavor
+# fails on Python 3.8 because it requires the `skmisc` package, which cannot
+# be installed on Python 3.8. Attempts to install `scikit-misc` fail due to
+# Python version incompatibility and build dependencies. The workaround is to
 # use a different HVG flavor, such as `"cell_ranger"`, which does not require `skmisc`.
 
 def preprocess(adata):
@@ -138,9 +138,8 @@ coords = pd.DataFrame(
 adata_cell_x_spot.var["x"] = coords.loc[adata_cell_x_spot.var_names, "x"]
 adata_cell_x_spot.var["y"] = coords.loc[adata_cell_x_spot.var_names, "y"]
 
-adata_cell_x_spot.write_h5ad(args.cell_x_spot)
-
-adata_cell_x_spot.to_df().to_csv("test3.csv")
+adata_cell_x_spot.write_h5ad(args.h5ad)
+adata_cell_x_spot.to_df().to_csv(args.csv)
 
 # -------------------------------------- versions ----------------------------------
 

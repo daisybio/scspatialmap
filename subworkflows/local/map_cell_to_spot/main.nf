@@ -48,7 +48,7 @@ workflow MAP_CELL_TO_SPOT {
         )
         ch_versions = ch_versions.mix(POLYOMINO.out.versions)
     }
-    if(tools.contains('polyomino')) {
+    if(tools.contains('graphst')) {
         GRAPHST(ch_tool_inputs)
         ch_cell_x_spot = ch_cell_x_spot.mix(
             GRAPHST.out.cell_x_spot
