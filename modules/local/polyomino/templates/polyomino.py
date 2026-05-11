@@ -1,43 +1,18 @@
 #!/usr/bin/env python3
 
-print("halllllooooo")
-
-
-
-
 import os
 os.environ["MPLCONFIGDIR"] = "./tmp/mpl"
 os.environ["NUMBA_CACHE_DIR"] = "./tmp/numba"
 
-for _k, _v in (
-    ("OMP_NUM_THREADS", "1"),
-    ("MKL_NUM_THREADS", "1"),
-    ("OPENBLAS_NUM_THREADS", "1"),
-    ("VECLIB_MAXIMUM_THREADS", "1"),
-    ("NUMEXPR_NUM_THREADS", "1"),
-):
-    os.environ.setdefault(_k, _v)
-
-def configure_determinism(seed: int) -> None:
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.set_num_threads(1)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
-        torch.backends.cudnn.deterministic = True
-        torch.backends.cudnn.benchmark = False
-    try:
-        torch.use_deterministic_algorithms(True, warn_only=True)
-    except TypeError:
-        try:
-            torch.use_deterministic_algorithms(True)
-        except Exception:
-            pass
-    except Exception:
-        pass
-
-import sys
+if "${seed}" != "":
+    for _k, _v in (
+        ("OMP_NUM_THREADS", "1"),
+        ("MKL_NUM_THREADS", "1"),
+        ("OPENBLAS_NUM_THREADS", "1"),
+        ("VECLIB_MAXIMUM_THREADS", "1"),
+        ("NUMEXPR_NUM_THREADS", "1"),
+    ):
+        os.environ.setdefault(_k, _v)
 
 # versions
 import platform
@@ -47,10 +22,14 @@ import importlib.metadata as metadata
 # arguments
 from pathlib import Path
 
+# determinism
+import random
+import numpy as np
+import torch
+
 # main
 import Polyomino as po
 import anndata as ad
-import random, numpy as np, torch
 import pandas as pd
 
 class Arguments:
@@ -109,6 +88,26 @@ class Arguments:
     def print(self) -> None:
         for attr in vars(self):
             print(f"{attr}: {getattr(self, attr)}")
+
+def configure_determinism(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.set_num_threads(1)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+    # TODO Luis: this depends on pytorch version (make it less verbose)
+    try:
+        torch.use_deterministic_algorithms(True, warn_only=True)
+    except TypeError:
+        try:
+            torch.use_deterministic_algorithms(True)
+        except Exception:
+            pass
+    except Exception:
+        pass
 
 # ---------------------------------------- main ------------------------------------
 
