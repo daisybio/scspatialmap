@@ -57,30 +57,17 @@ workflow MAP_CELL_TO_SPOT {
         ch_versions = ch_versions.mix(GRAPHST.out.versions)
     }
 
-    // ch_continuous_metrics_input = ch_cell_x_spot
-    //     .combine(ch_samplesheet.map { meta, sc, sp, gt -> [meta, gt, sc]})
-    //     .filter{meta1,_tool,_matrix,meta2,_gt,_sc -> meta1 == meta2}
-    //     .map{meta1,tool,matrix,_meta2,gt,sc -> [meta1,tool,matrix,gt,sc]}
-
-    // TODO Luis
-    // CONTINUOUS_METRICS(
-    //     ch_continuous_metrics_input,
-    //     params.metrics_continuous
-    // )
-    // ch_continuous_metrics = ch_continuous_metrics.mix(CONTINUOUS_METRICS.out.results)
-    // ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
-
     CONVERT_TO_CATEGORICAL(ch_cell_x_spot, params.to_categorical_methods)
 
-    // def method_map = [
-    //     'max'    : CONVERT_TO_CATEGORICAL.out.max,
-    //     'lap'    : CONVERT_TO_CATEGORICAL.out.lap,
-    //     'random' : CONVERT_TO_CATEGORICAL.out.random
-    // ]
+    def method_map = [
+        'max'    : CONVERT_TO_CATEGORICAL.out.max,
+        'lap'    : CONVERT_TO_CATEGORICAL.out.lap,
+        'random' : CONVERT_TO_CATEGORICAL.out.random
+    ]
 
-    // params.to_categorical_methods.split(',').each { method ->
-    //     ch_positions = ch_positions.mix(method_map[method])
-    // }
+    params.to_categorical_methods.split(',').each { method ->
+        ch_positions = ch_positions.mix(method_map[method])
+    }
 
     // ch_positions = ch_positions.combine(
     //     ch_samplesheet.map { meta, sc, sp, gt -> [ meta, gt ] },
@@ -104,6 +91,7 @@ workflow MAP_CELL_TO_SPOT {
 
 
     emit:
-    cell_x_spot = ch_cell_x_spot // cell to spot matrices from the different tools
-    versions = ch_versions
+    cell_x_spot = ch_cell_x_spot // cell x spot matrices from the different tools
+    positions = ch_positions     // positions derived from the cell x spot matrices
+    versions = ch_versions       // versions of the used tools
 }

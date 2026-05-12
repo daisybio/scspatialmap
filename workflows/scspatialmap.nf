@@ -3,12 +3,14 @@
     IMPORT MODULES / SUBWORKFLOWS / FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
-include { paramsSummaryMap       } from 'plugin/nf-schema'
-include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pipeline'
-include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_scspatialmap_pipeline'
-include { MAP_CELL_TO_SPOT       } from '../subworkflows/local/map_cell_to_spot'
-include { MAP_CELL_TO_POSITION   } from '../subworkflows/local/map_cell_to_position'
-include { CREATE_PSEUDOSPOTS     } from '../modules/local/create_pseudospots'
+include { paramsSummaryMap              } from 'plugin/nf-schema'
+include { softwareVersionsToYAML        } from '../subworkflows/nf-core/utils_nfcore_pipeline'
+include { methodsDescriptionText        } from '../subworkflows/local/utils_nfcore_scspatialmap_pipeline'
+include { MAP_CELL_TO_SPOT              } from '../subworkflows/local/map_cell_to_spot'
+include { MAP_CELL_TO_POSITION          } from '../subworkflows/local/map_cell_to_position'
+include { CREATE_PSEUDOSPOTS            } from '../modules/local/create_pseudospots'
+include { METRICS as CONTINUOUS_METRICS } from '../modules/local/metrics'
+include { METRICS as CATEGORIAL_METRICS } from '../modules/local/metrics'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -23,8 +25,11 @@ workflow SCSPATIALMAP {
     main:
 
     ch_versions = Channel.empty()
+    ch_input_metrics = Channel.empty()
     ch_metrics = Channel.empty()
     ch_tools = Channel.empty()
+    ch_positions = Channel.empty()
+    ch_cell_x_spot = Channel.empty()
 
     if(params.mode == 'pseudo' | params.mode == 'bench'){
         CREATE_PSEUDOSPOTS(
@@ -32,7 +37,7 @@ workflow SCSPATIALMAP {
             [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes]
         )
 
-        ch_metrics = ch_metrics.mix(
+        ch_input_metrics = ch_metrics.mix(
             CREATE_PSEUDOSPOTS.out.sc_gt.join(CREATE_PSEUDOSPOTS.out.spot_gt)
         )
         ch_tools = ch_tools.mix(
@@ -48,22 +53,49 @@ workflow SCSPATIALMAP {
     if(params.mode == 'map' | params.mode == 'bench'){
         if(params.tool == 'spot') {
             MAP_CELL_TO_SPOT(ch_tools,params.spot_tools.split(','))
+            ch_cell_x_spot = ch_cell_x_spot.mix(MAP_CELL_TO_SPOT.out.cell_x_spot)
+            ch_positions = ch_positions.mix(MAP_CELL_TO_SPOT.out.positions)
             ch_versions = ch_versions.mix(MAP_CELL_TO_SPOT.out.versions)
         }
         else if (params.tool == 'sc') {
             MAP_CELL_TO_POSITION(ch_tools,params.sc_tools.split(','))
+            ch_positions = ch_positions.mix(MAP_CELL_TO_POSITION.out.positions)
             ch_versions = ch_versions.mix(MAP_CELL_TO_POSITION.out.versions)
         }
     }
 
     if(params.mode == 'map' | params.mode == 'bench'){
-        // TODO metrics
+        if(params.tool == 'spot') {
+
+            ch_input_metrics = ch_cell_x_spot
+                .combine(ch_input_metrics)
+                .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
+                .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
+
+            CONTINUOUS_METRICS(
+                ch_input_metrics,
+                [true, params.metrics_continuous]
+            )
+            ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
+        }
+        else if (params.tool == 'sc') {
+            // TODO @askmadsen
+            ch_input_metrics = ch_positions
+                .combine(ch_input_metrics)
+                .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
+                .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
+
+            CATEGORIAL_METRICS(
+                ch_input_metrics,
+                [false, params.metrics_categorial]
+            )
+            ch_versions = ch_versions.mix(CATEGORIAL_METRICS.out.versions)
+        }
     }
 
-
-
-
-
+    if( params.mode == 'bench'){
+        // BENCHMARK ...
+    }
 
     //
     // Collate and save software versions

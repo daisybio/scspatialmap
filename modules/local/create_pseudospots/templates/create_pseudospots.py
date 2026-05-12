@@ -348,6 +348,8 @@ def create_anndata_objects(adata: AnnData, pseudospot_positions: DataFrame, min_
         obs=cell_type_props.loc[gene_sums.index]
     )
 
+    adata_ps_gt.var_names = gene_sums.columns
+
     adata_ps_gt.obsm['spatial'] = pseudospot_positions.loc[adata_ps_gt.obs_names, ['x', 'y']].values
     adata_ps_gt.obs['list_of_barcodes'] = pseudospot_positions.loc[adata_ps_gt.obs_names, 'ground_truth'].apply(lambda x: ','.join(x))
     adata_ps_gt.uns['barcode_positions'] = DataFrame(adata.obsm['spatial'], index=adata.obs_names, columns=['x', 'y'])
