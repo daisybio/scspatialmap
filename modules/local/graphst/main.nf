@@ -18,7 +18,7 @@ process GRAPHST {
     tuple val(meta), path(single_cell), path(spatial), val(seed)
 
     output:
-    tuple val(meta), path("*_cell_x_spot.h5ad"), emit: cell_x_spot
+    tuple val(meta), path("*_cell_x_spot.h5ad"), emit: h5ad
     tuple val(meta), path("*_cell_x_spot.csv") , emit: csv
     path "versions.yml"                        , emit: versions
 
