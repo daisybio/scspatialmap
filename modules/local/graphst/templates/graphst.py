@@ -63,8 +63,8 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "h5ad": "cell_x_spot.h5ad",
-            "csv": "cell_x_spot.csv"
+            "h5ad": "graphst_cell_x_spot.h5ad",
+            "csv": "graphst_cell_x_spot.csv"
         }
 
         for output, directory in directories.items():
