@@ -1,15 +1,23 @@
 {
     "-profile test_spot": {
         "content": [
+            null,
             [
+                "convert",
+                "convert/test1_polyomino_to_categorical_max.csv",
                 "pipeline_info",
-                "pipeline_info/nf_core_scspatialmap_software_versions.yml"
+                "pipeline_info/nf_core_scspatialmap_software_versions.yml",
+                "polyomino",
+                "polyomino/test1_seed2_cell_x_spot.h5ad",
+                "polyomino/test1_seed42_cell_x_spot.h5ad"
             ],
             [
-                
+                "test1_polyomino_to_categorical_max.csv:md5,c1e4aef0bf11b514e200b748f5ddaf34",
+                "test1_seed2_cell_x_spot.h5ad:md5,53e5af0a406424139a0fc915bd150393",
+                "test1_seed42_cell_x_spot.h5ad:md5,704930d7c0e5f32d27378a9265fe4892"
             ]
         ],
-        "timestamp": "2026-05-08T15:42:19.364132481",
+        "timestamp": "2026-05-10T20:29:14.241111437",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.0"

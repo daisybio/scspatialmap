@@ -22,10 +22,10 @@
                 },
                 "spot_tools": {
                     "type": "string",
-                    "default": "come,cytospace,graphst,seutca,tangram,tangram+,zmap",
+                    "default": "come,cytospace,graphst,seutca,tangram,tangram+,polyomino",
                     "description": "Tools used for mapping at spot resolution.",
                     "fa_icon": "fas fa-th",
-                    "pattern": "^(come|cytospace|graphst|seutca|tangram|tangram\\+|zmap)(,(come|cytospace|graphst|seutca|tangram|tangram\\+|zmap))*$"
+                    "pattern": "^(come|cytospace|graphst|seutca|tangram|tangram\\+|polyomino)(,(come|cytospace|graphst|seutca|tangram|tangram\\+|polyomino))*$"
                 },
                 "sc_tools": {
                     "type": "string",
@@ -65,6 +65,11 @@
                     "default": "all",
                     "description": "Metrics used for continuous data evaluation.",
                     "fa_icon": "fas fa-chart-line"
+                },
+                "round_digits": {
+                    "type": "integer",
+                    "default": -1,
+                    "description": "The number of decimal places to which the output values of all inconsistent modules should be rounded. If set to a negative value rounding digits will be skipped."
                 }
             },
             "required": ["mode"]
@@ -152,7 +157,7 @@
                     "type": "number",
                     "description": "Sigma parameter for STEM.",
                     "help_text": "Defaults to 3.0 if not set.",
-                    "default": 3
+                    "default": 3.0
                 },
                 "stem_alpha": {
                     "type": "number",
