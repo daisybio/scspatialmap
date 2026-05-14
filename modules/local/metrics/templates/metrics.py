@@ -9,6 +9,7 @@ from pathlib import Path
 from pandas import DataFrame
 
 # main
+from typing import Literal
 import pandas as pd
 import anndata as ad
 import numpy as np
@@ -16,13 +17,15 @@ import scipy
 import torch
 import sklearn
 from sklearn.metrics import log_loss
+import scipy.sparse as sp
 
 # ------------------------------------- functions ----------------------------------
 
 class Arguments:
     """Parses the input arguments coming from nextflow"""
 
-    def __init__(self) -> None:
+    def __init__(self, allowed_metrics) -> None:
+        self.allowed_metrics = allowed_metrics
         self.parse_input_args()
         self.creat_output_dirs()
 
@@ -31,32 +34,15 @@ class Arguments:
 
         self.tool = "${tool}"
         self.predictions = "${predictions}"
-        self.sc_gt = "${sc_ground_truth}"
-        self.spot_gt = "${spot_ground_truth}"
+        self.sc_gt = "${sc_gt}"
+        self.spot_gt = "${spot_gt}"
         self.is_continuous = "${is_continuous}"
         self.metrics = "${metrics}"
 
-
-        self.allowed_metrics = {
-            "con_ge_corr",
-            "con_c_corr",
-            "con_ct_corr",
-            "con_ge_cons",
-            "con_c_cons",
-            "con_ct_cons",
-            "con_c_agre",
-            "con_ct_agre",
-            "con_c_cert",
-            "con_ct_cert",
-            "con_ge_rmse",
-            "con_c_rmse",
-            "con_ct_rmse",
-        }
-
         path_vars ={
             "predictions",
-            "sc_ground_truth",
-            "spot_ground_truth"
+            "sc_gt",
+            "spot_gt"
         }
 
         other_vars = {
@@ -106,7 +92,10 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "results": "results.csv"
+            "c": "c_metrics.csv",
+            "s": "s_metrics.csv",
+            "g": "g_metrics.csv",
+            "ct": "ct_metrics.csv",
         }
 
         for output, directory in directories.items():
@@ -116,59 +105,6 @@ class Arguments:
         for attr in vars(self):
             print(f"{attr}: {getattr(self, attr)}")
 
-class Metrics_old:
-
-    def w_euclidean(list_df_pred: DataFrame, df_gt_matrix: DataFrame, args: Arguments) -> DataFrame:
-        df_dist_matrix = Metrics.get_dist_matrix(pd.read_csv(args.ground_truth, index_col=0), metric="euclidean")
-        return Metrics.weighted_spatial_distance(list_df_pred, df_gt_matrix, df_dist_matrix)
-
-    def cross_entropy(list_df_pred: DataFrame, df_gt_matrix: DataFrame, args: Arguments) -> DataFrame:
-        results = {}
-        for i, df_pred in enumerate(list_df_pred):
-            tmp = {}
-            for barcode in df_pred.index:
-                tmp[barcode] = log_loss(
-                    [df_gt_matrix.loc[barcode].values.argmax()],
-                    [df_pred.loc[barcode].values],
-                    labels=range(df_gt_matrix.shape[1]),
-                    normalize=False
-                )
-            results[i] = tmp
-
-        df_results = pd.DataFrame(results)
-        df_results.columns.name = "Run"
-        df_results.index.name = "Barcode"
-
-        return df_results / np.array(df_results).mean(axis=1).max()
-
-    def weighted_spatial_distance(list_df_pred: DataFrame, df_gt_matrix: DataFrame, df_dist_matrix: DataFrame) -> DataFrame:
-        gt_spots = df_gt_matrix.idxmax(axis=1)
-        results = {}
-        for run_idx, df in enumerate(list_df_pred):
-            # Distance from each cell's gt_spot to all spots: shape (n_cells, n_spots)
-            dist_rows = df_dist_matrix.loc[gt_spots.loc[df.index].values, df.columns].values
-
-            # Weight distances by predicted probabilities, average across spots
-            weighted_means = (dist_rows * df.values).mean(axis=1)
-
-            results[run_idx] = pd.Series(weighted_means, index=df.index)
-
-        results = pd.DataFrame(results)
-        results.columns.name = "Run"
-        results.index.name = "Barcode"
-
-        return results
-
-    def get_dist_matrix(df_gt_long:DataFrame, metric: str = "euclidean") -> DataFrame:
-        df_coords = df_gt_long[["spot", "x", "y"]].drop_duplicates().set_index("spot")
-
-        df_dist_matrix = pd.DataFrame(
-            scipy.spatial.distance.cdist(df_coords.values, df_coords.values, metric=metric),
-            index=df_coords.index,
-            columns=df_coords.index
-        )
-        return df_dist_matrix
-
 def extract_seed_number(path: Path) -> int:
     # TODO try to solve with regex later
     return int(path.name.split("_")[1][4:])
@@ -176,50 +112,166 @@ def extract_seed_number(path: Path) -> int:
 class Metrics:
     def __init__(self) -> None:
         self.c_metrics = {}
-        self.ge_metrics = {}
+        self.s_metrics = {}
+        self.g_metrics = {}
         self.ct_metrics = {}
         self.metric_to_layer = {}
+
         self.layer_to_dict = {
             "c": self.c_metrics,
-            "ge": self.ge_metrics,
+            "s": self.s_metrics,
+            "g": self.g_metrics,
             "ct": self.ct_metrics,
         }
-        self.layer = {
-            "c": [
+
+        self.layers = {
+            "c": {
                 "con_c_corr",
                 "con_c_cons",
                 "con_c_agre",
                 "con_c_cert",
+
                 "con_c_rmse",
-            ],
-            "ge": [
-                "con_ge_corr",
-                "con_ge_cons",
-                "con_ge_rmse",
-            ],
-            "ct": [
+                "con_c_hits",
+                "con_c_euc",
+            },
+            "s": {
+                "con_s_rmse_c",
+                "con_s_rmse_g",
+                "con_s_rmse_ct",
+                "con_s_euc",
+                "con_s_hits",
+            },
+            "g": {
+                "con_g_corr",
+                "con_g_cons",
+
+                "con_g_rmse",
+            },
+            "ct": {
                 "con_ct_corr",
                 "con_ct_cons",
                 "con_ct_agre",
                 "con_ct_cert",
+
                 "con_ct_rmse",
-            ]
+            }
         }
-        for layer_name, metric_list in self.layer.items():
-            for metric in metric_list:
+
+        for layer_name, metric_list in self.layers.items():
+            for metric in list(metric_list):
                 self.metric_to_layer[metric] = layer_name
+
+        self.test_pred = np.array([
+            [
+                [0.85, 0.05, 0.05, 0.05],
+                [0.70, 0.10, 0.10, 0.10],
+                [0.15, 0.05, 0.70, 0.10],
+                [0.05, 0.80, 0.10, 0.05],
+                [0.10, 0.15, 0.65, 0.10],
+                [0.05, 0.10, 0.75, 0.10],
+                [0.10, 0.10, 0.05, 0.75],
+                [0.05, 0.05, 0.80, 0.10]
+            ],
+            [
+                [0.85, 0.05, 0.05, 0.05],
+                [0.70, 0.10, 0.10, 0.10],
+                [0.15, 0.05, 0.70, 0.10],
+                [0.05, 0.80, 0.10, 0.05],
+                [0.10, 0.15, 0.65, 0.10],
+                [0.05, 0.10, 0.75, 0.10],
+                [0.10, 0.10, 0.05, 0.75],
+                [0.05, 0.05, 0.80, 0.10]
+            ]
+        ])
+
+        self.test_gt = np.array([
+            [1, 0, 0, 0],
+            [1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1],
+            [0, 0, 0, 1]
+        ])
+
+        self.test_dist = np.array([
+            [0, 2, 5, 1],
+            [2, 0, 3, 4],
+            [5, 3, 0, 6],
+            [1, 4, 6, 0]
+        ])
 
     def assign_to_layer(self,metric_name,res):
         layer = self.metric_to_layer.get(metric_name)
         self.layer_to_dict.get(layer)[metric_name] = res
 
-    #TODO add w_euclidean from metrics old
+    def euclidean_spot(c_cube: np.array, c_gt: np.array, dist_matrix: np.array, axis: Literal[1, 2] = 2) -> np.array:
+        """
+        Computes the Euclidean distance between cell’s mapped and true postion. This metric only is
+        useful for spot tools because they make their predictions to a reference (spot).
+        Args:
+            c_cube (Array): One hot encoded or propability values of the predictions (r,i,j).
+            c_gt (Array): One hot encoded ground truth values (i,j).
+            dist_matrix: Distance matrix of every spot to every other spot.
+            axis (int): Axis to sum up the distances. Must be 1 (sum over cells) or 2 (sum over spots).
+        Returns:
+            Array: Euclidean distance (r,i,j).
+        Example:
+            c_gt: cell x spot, c_cube: run x cell x spot, dist_matrix: spot x spot,
+            axis = 1 => run x spot
+            axis = 2 => run x cell
+        """
 
-    def rmse(true, pred_cube):
-        results = []
-        for run in range(pred_cube.shape[0]):
-            results.append(np.sqrt(np.mean((true - pred_cube[run])**2, axis=1)))
-        return np.array(results)
+        idx = np.argmax(c_gt, axis=1).ravel()
+        tmp = []
+        for run in range(0, c_cube.shape[0]):
+            tmp.append((c_cube[run] * dist_matrix[idx,:]).squeeze())
+
+        return np.array(tmp).sum(axis=axis)
+
+    def hits(c_cube: np.array, c_gt: np.array, axis: Literal[0, 1]) -> np.array:
+        """
+        Compute cells that have been correctly predicted to a spot.
+        Args:
+            c_cube (Array): One hot encoded or propability values of the predictions (r,i,j).
+            c_gt (Array): One hot encoded ground truth values (i,j).
+            axis (int): Must be 0 (spot hits) or 1 (cell hits).
+        Returns:
+            Array: Percentage (points) correctly predicted to spot/cells.
+        Example:
+            c_gt: cell x spot, c_cube: run x cell x spot
+            axis = 0 => run x spot
+            axis = 1 => run x cell
+        """
+
+        tmp = []
+        for run in range(0, len(c_cube)):
+            tmp.append(np.sum(c_cube[run] * c_gt, axis=axis) / np.sum(c_gt, axis=axis))
+
+        return np.array(tmp)
+
+    def rmse(cube: np.array, gt: np.array, axis: Literal[0, 1]) -> np.array:
+        """
+        Compute RMSE for every spot/cell.
+        Args:
+            cube (Array): One hot encoded or propability values of the predictions (r,i,j).
+            gt (Array): One hot encoded ground truth values (i,j).
+            axis (int): Axis to take the mean from.
+        Returns:
+            Array: RMSE for a given axis.
+        Example:
+            gt: cell x spot, cube: run x cell x spot, axis = 0 => run x spot
+            gt: cell x spot, cube: run x cell x spot, axis = 1 => run x cell
+            gt: gene x spot, cube: run x gene x spot, axis = 1 => run x gene
+        """
+
+        tmp = []
+        for run in range(cube.shape[0]):
+            tmp.append(np.sqrt(np.mean((gt - cube[run])**2, axis=axis)))
+
+        return np.array(tmp)
 
     # copied from https://github.com/daisybio/Tangram_Refinement_Strategies/blob/5e9eae39cace605d0563563c6df1a49c11651abf/benchmarking/metrics.py
     # METRICS FOR GROUND TRUTH COMPARISONS
@@ -380,80 +432,141 @@ class Metrics:
 
 # ---------------------------------------- main ------------------------------------
 
-## TODO reduce to genes that are only in both datasets
-args = Arguments()
 m = Metrics()
-args.print()
+allowed_metrics = set()
+for layer in m.layers:
+    allowed_metrics.update(m.layers[layer])
+args = Arguments(allowed_metrics)
 
-# ---------------------------------------- buils inputs (predictions) ------------------------------------
+# Definitions
+# c_gt     (mapping ground truth)         : cell × spot
+# g_gt    (gene expression ground truth) : gene × spot
+# ct_gt    (cell type ground truth)       : cell type × spot
+# c_cube   (predicted mapping)            : run × cell × spot
+# g_cube  (predicted gene expression)    : run × gene × spot
+# ct_cube  (predicted cell types)         : run × cell type × spot
+#
+# After creation, all matrices need to follow the same order
+# for cells, spots, genes and cell types (use idx variables)!
+
+# --- create ground truth and cubes ---
+sc_gt = ad.read_h5ad(args.sc_gt)
+spot_gt = ad.read_h5ad(args.spot_gt)
+
+if not sp.issparse(spot_gt.X):
+    spot_gt.X = sp.csr_matrix(spot_gt.X)
+
+if not sp.issparse(sc_gt.X):
+    sc_gt.X = sp.csr_matrix(sc_gt.X)
+
+# order of the cells, spots, genes and cell types
+c_idx = sc_gt.obs_names
+s_idx = spot_gt.obs_names
+g_idx = spot_gt.var_names
+ct_idx = spot_gt.obs.columns.drop('list_of_barcodes')
+
+layer_to_idx = {
+    'c': c_idx,
+    's': s_idx,
+    'g': g_idx,
+    'ct': ct_idx,
+}
+
+cell_x_ct = pd.crosstab(sc_gt.obs_names, sc_gt.obs["cell_type"]).loc[c_idx,ct_idx].values
+cell_x_gene = sp.csr_matrix(sc_gt[c_idx,g_idx].X)
+if not sp.issparse(cell_x_ct):
+    cell_x_ct = sp.csr_matrix(cell_x_ct)
+if not sp.issparse(cell_x_gene):
+    cell_x_gene = sp.csr_matrix(cell_x_gene)
+
+dist_mtx_cell = scipy.spatial.distance.cdist(sc_gt[c_idx].obsm['spatial'], sc_gt[c_idx].obsm['spatial'], metric='euclidean')
+dist_mtx_spot = scipy.spatial.distance.cdist(spot_gt[s_idx].obsm['spatial'], spot_gt[s_idx].obsm['spatial'], metric='euclidean')
+
+if args.is_continuous:
+
+    # ground truth
+    df = (
+        spot_gt.obs['list_of_barcodes']
+            .str
+            .split(',')
+            .explode()
+            .reset_index()
+            .rename(columns={'index': 'pseudospot', 'list_of_barcodes': 'barcode'})
+    )
+    df['value'] = 1
+
+    c_gt = df.pivot_table(
+        index='pseudospot',
+        columns='barcode',
+        values='value',
+        fill_value=0,
+        aggfunc='max'
+    ).astype(int).loc[s_idx,c_idx].values.T
+    c_gt = sp.csr_matrix(c_gt)
+
+    g_gt = (c_gt.T @ cell_x_gene).T
+
+    ct_gt = (spot_gt[s_idx].obs[ct_idx].T).values
+
+    # TODO @LuisHeinzlmeier maybe remove later
+    if not np.array_equal(ct_gt, (c_gt.T @ cell_x_ct).T.toarray()):
+        raise ValueError("Sanity check failed")
+
+    vmin = ct_gt.min()
+    vmax = ct_gt.max()
+    ct_gt = (ct_gt - vmin) / (vmax - vmin)
+
+    c_gt = c_gt.toarray()
+    g_gt = g_gt.toarray()
+
+    # cubes
+    sorted_preds = sorted(args.predictions, key=extract_seed_number)
+    c_cube = np.empty((len(sorted_preds), len(c_idx), len(s_idx)))
+    g_cube = np.empty((len(sorted_preds), len(g_idx), len(s_idx)))
+    ct_cube = np.empty((len(sorted_preds), len(ct_idx), len(s_idx)))
+
+    for i, pred in enumerate(sorted_preds):
+        #TODO Luis also provide csv as input
+        cell_x_spot = ad.read_h5ad(pred)[c_idx, s_idx].X
+        c_cube[i] = cell_x_spot
+        g_cube[i] = (cell_x_spot.T @ cell_x_gene).T
+        ct_cube[i] = (cell_x_spot.T @ cell_x_ct).T
+        vmin = ct_cube[i].min()
+        vmax = ct_cube[i].max()
+        ct_cube[i] = (ct_cube[i] - vmin) / (vmax - vmin)
+
+else:
+    #TODO @askmadsen
+    raise NotImplementedError("Categorial metrics are not implemented yet!")
 
 
-# create array and list of DataFrames of predictions and ground truth matrix with same order of obs and var names
-sorted_preds = sorted(args.predictions, key=extract_seed_number)
-
-adata_pred = ad.read_h5ad(sorted_preds[0])
-cell_names = adata_pred.obs_names
-spot_names = adata_pred.var_names
-
-adata_sc = ad.read_h5ad(args.single_cell)[cell_names]
-
-# TODO remove dummy cell types after testing (START)
-celltypes = ["A","B","C","D","E"]
-rng = np.random.default_rng(0)
-adata_sc.obs["celltype"] = rng.choice(celltypes, size=adata_sc.n_obs)
-# TODO remove dummy cell types after testing (END)
-
-cell_x_ct = pd.crosstab(adata_sc.obs_names, adata_sc.obs["celltype"])
-ct_names = cell_x_ct.columns
-
-cell_x_gene = adata_sc.X
-gene_names = adata_sc.var_names
-
-c_cube = np.empty((len(sorted_preds), len(cell_names), len(spot_names)))
-ge_cube = np.empty((len(sorted_preds), len(gene_names), len(spot_names)))
-ct_cube = np.empty((len(sorted_preds), len(ct_names), len(spot_names)))
-
-list_df_pred = []
-
-for i, pred in enumerate(sorted_preds):
-    cell_x_spot = ad.read_h5ad(pred)[cell_names, spot_names].X
-    c_cube[i] = cell_x_spot
-    ge_cube[i] = (cell_x_spot.T @ cell_x_gene).T
-    ct_cube[i] = (cell_x_spot.T @ cell_x_ct).T
-    vmin = ct_cube[i].min()
-    vmax = ct_cube[i].max()
-    ct_cube[i] = (ct_cube[i] - vmin) / (vmax - vmin)
-
-    df = pd.DataFrame(cell_x_spot, index=cell_names, columns=spot_names)
-    list_df_pred.append(df)
-
-# ---------------------------------------- buils inputs (ground truth) ------------------------------------
-
-df_gt_long = pd.read_csv(args.ground_truth, index_col=0)
-c_gt = pd.crosstab(df_gt_long.index, df_gt_long["spot"]) # cell x spot
-c_gt = c_gt.reindex(index=cell_names, columns=spot_names, fill_value=0).values
-ge_gt = (c_gt.T @ cell_x_gene).T
-ct_gt = (c_gt.T @ cell_x_ct.values).T
-vmin = ct_gt.min()
-vmax = ct_gt .max()
-ct_gt  = (ct_gt  - vmin) / (vmax - vmin)
-
-# ---------------------------------------- calculate metrics ------------------------------------
-
+# --- compute metrics ---
 tasks = {
-    "con_ge_corr": (Metrics.cosine_similarity, (ge_gt, ge_cube, 2)),
+    # TODO @LuisHeinzlmeier check again
+    "con_g_corr": (Metrics.cosine_similarity, (g_gt, g_cube, 2)),
     "con_c_corr": (Metrics.categorical_cross_entropy, (c_gt, c_cube)),
     "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, ct_cube)),
-    "con_ge_cons": (Metrics.pearson_corr_over_axis, (ge_cube, 1)),
+    "con_g_cons": (Metrics.pearson_corr_over_axis, (g_cube, 1)),
     "con_c_cons": (Metrics.pearson_corr_over_axis, (c_cube, 1)),
     "con_ct_cons": (Metrics.pearson_corr_over_axis, (ct_cube, 1)),
     "con_c_agre": (Metrics.vote_entropy, (c_cube,)),
     "con_ct_agre": (Metrics.multi_label_vote_entropy, (ct_cube,)),
     "con_c_cert": (Metrics.consensus_entropy, (c_cube,)),
     "con_ct_cert": (Metrics.multi_label_consensus_entropy, (ct_cube,)),
-    "con_c_rmse": (Metrics.rmse, (c_gt, c_cube)),
-    "con_ct_rmse": (Metrics.rmse, (ct_gt, ct_cube)),
-    "con_ge_rmse": (Metrics.rmse, (ge_gt, ge_cube)),
+
+    # checked
+    "con_c_rmse"   : (Metrics.rmse, (c_cube , c_gt , 1)),
+    "con_s_rmse_c" : (Metrics.rmse, (c_cube , c_gt , 0)),
+    "con_s_rmse_g" : (Metrics.rmse, (g_cube , g_gt , 0)),
+    "con_s_rmse_ct": (Metrics.rmse, (ct_cube, ct_gt, 0)),
+    "con_g_rmse"   : (Metrics.rmse, (g_cube , g_gt , 1)),
+    "con_ct_rmse"  : (Metrics.rmse, (ct_cube, ct_gt, 1)),
+
+    "con_c_euc": (Metrics.euclidean_spot, (c_cube, c_gt, dist_mtx_spot, 2)),
+    "con_s_euc": (Metrics.euclidean_spot, (c_cube, c_gt, dist_mtx_spot, 1)),
+
+    "con_c_hits": (Metrics.hits, (c_cube, c_gt, 1)),
+    "con_s_hits": (Metrics.hits, (c_cube, c_gt, 0)),
 }
 
 for name, (func, inputs) in tasks.items():
@@ -461,38 +574,22 @@ for name, (func, inputs) in tasks.items():
         result = func(*inputs)
         m.assign_to_layer(name,result)
 
-# ---------------------------------------- safe c_metrics as test ------------------------------------
-
-rows = []
-for key in m.c_metrics.keys():
-    arr = m.c_metrics[key]
-
-    # case 1: (3, 3540)
-    if arr.ndim == 2 and arr.shape[0] == len(sorted_preds):
-        for run_idx in range(arr.shape[0]):
-            for cell_idx in range(arr.shape[1]):
-                rows.append({
-                    "barcode": cell_names[cell_idx],
-                    "metric": key,
-                    "run": run_idx + 1,
-                    "values": arr[run_idx, cell_idx]
-                })
-
-    # case 2: (3540,)
-    elif arr.ndim == 1 and arr.shape[0] == len(cell_names):
-        for cell_idx in range(arr.shape[0]):
-            rows.append({
-                "barcode": cell_names[cell_idx],
-                "metric": key,
-                "run": np.nan,
-                "values": arr[cell_idx]
-            })
-
-    else:
-        raise ValueError(f"Unexpected shape for {key}: {arr.shape}")
-
-df = pd.DataFrame(rows)
-df.to_csv(f"{args.prefix}_{args.tool}_c_metrics.csv", index=False)
+# --- save metrics ---
+for layer in list(m.layer_to_dict.keys()):
+    df = DataFrame()
+    for metric in m.layer_to_dict[layer]:
+        res = m.layer_to_dict[layer][metric]
+        idx = layer_to_idx[layer]
+        print(f"Res shape {res.shape}")
+        if res.shape[0] == len(sorted_preds) and res.shape[1] == len(idx):
+            tmp = DataFrame(res, columns=idx)
+            tmp = tmp.reset_index(names="run").melt(id_vars="run", var_name="index", value_name="value")
+            tmp['metric'] = metric
+            df = pd.concat([df,tmp])
+        elif res.shape[1] == len(layer_to_idx[layer]):
+            #TODO @LuisHeinzlmeier
+            raise NotImplementedError("Not implemented yet!")
+    df.to_csv(getattr(args, layer), index=False)
 
 # -------------------------------------- versions ----------------------------------
 

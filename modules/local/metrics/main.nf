@@ -8,12 +8,15 @@ process METRICS {
         'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:10f95f03c0ee440a' }"
 
     input:
-    tuple val(meta), val(tool), path(predictions), path(sc_ground_truth), path(spot_ground_truth)
+    tuple val(meta), val(tool), path(predictions), path(sc_gt), path(spot_gt)
     tuple val(is_continuous), val(metrics)
 
     output:
-    tuple val(meta), path("*_c_metrics.csv")    , emit: results
-    tuple val(meta), path("versions.yml")     , emit: versions
+    tuple val(meta), path("*_c_metrics.csv") , emit: cell
+    tuple val(meta), path("*_s_metrics.csv") , emit: spot
+    tuple val(meta), path("*_g_metrics.csv") , emit: gene
+    tuple val(meta), path("*_ct_metrics.csv"), emit: cell_type
+    path("versions.yml")                     , emit: versions
 
     when:
     task.ext.when == null || task.ext.when

@@ -11,6 +11,7 @@ include { MAP_CELL_TO_POSITION          } from '../subworkflows/local/map_cell_t
 include { CREATE_PSEUDOSPOTS            } from '../modules/local/create_pseudospots'
 include { METRICS as CONTINUOUS_METRICS } from '../modules/local/metrics'
 include { METRICS as CATEGORIAL_METRICS } from '../modules/local/metrics'
+include { BENCHMARK                     } from '../modules/local/benchmark'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -26,10 +27,10 @@ workflow SCSPATIALMAP {
 
     ch_versions = Channel.empty()
     ch_input_metrics = Channel.empty()
-    ch_metrics = Channel.empty()
     ch_tools = Channel.empty()
     ch_positions = Channel.empty()
     ch_cell_x_spot = Channel.empty()
+    ch_metrics = Channel.empty()
 
     if(params.mode == 'pseudo' | params.mode == 'bench'){
         CREATE_PSEUDOSPOTS(
@@ -37,9 +38,8 @@ workflow SCSPATIALMAP {
             [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes]
         )
 
-        ch_input_metrics = ch_metrics.mix(
-            CREATE_PSEUDOSPOTS.out.sc_gt.join(CREATE_PSEUDOSPOTS.out.spot_gt)
-        )
+        ch_input_metrics = CREATE_PSEUDOSPOTS.out.sc_gt.join(CREATE_PSEUDOSPOTS.out.spot_gt)
+
         ch_tools = ch_tools.mix(
             CREATE_PSEUDOSPOTS.out.sc.join(CREATE_PSEUDOSPOTS.out.sp)
         )
@@ -76,6 +76,11 @@ workflow SCSPATIALMAP {
                 ch_input_metrics,
                 [true, params.metrics_continuous]
             )
+            ch_metrics = CONTINUOUS_METRICS.out.cell
+                .join(CONTINUOUS_METRICS.out.spot)
+                .join(CONTINUOUS_METRICS.out.gene)
+                .join(CONTINUOUS_METRICS.out.cell_type)
+
             ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
         }
         else if (params.tool == 'sc') {
@@ -94,6 +99,8 @@ workflow SCSPATIALMAP {
     }
 
     if( params.mode == 'bench'){
+
+        BENCHMARK(ch_metrics)
         // BENCHMARK ...
     }
 
