@@ -1,7 +1,6 @@
 {
     "-profile test_sc": {
         "content": [
-            null,
             [
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml",
@@ -231,7 +230,7 @@
                 }
             ]
         ],
-        "timestamp": "2026-05-04T20:13:50.626162519",
+        "timestamp": "2026-05-14T20:06:02.446876555",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.0"
