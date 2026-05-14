@@ -76,10 +76,10 @@ workflow SCSPATIALMAP {
                 ch_input_metrics,
                 [true, params.metrics_continuous]
             )
-            ch_metrics = CONTINUOUS_METRICS.out.cell
-                .join(CONTINUOUS_METRICS.out.spot)
-                .join(CONTINUOUS_METRICS.out.gene)
-                .join(CONTINUOUS_METRICS.out.cell_type)
+            ch_metrics = CONTINUOUS_METRICS.out.cell.groupTuple()
+                .join(CONTINUOUS_METRICS.out.spot.groupTuple())
+                .join(CONTINUOUS_METRICS.out.gene.groupTuple())
+                .join(CONTINUOUS_METRICS.out.cell_type.groupTuple())
 
             ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
         }
@@ -99,9 +99,7 @@ workflow SCSPATIALMAP {
     }
 
     if( params.mode == 'bench'){
-
         BENCHMARK(ch_metrics)
-        // BENCHMARK ...
     }
 
     //

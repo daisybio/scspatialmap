@@ -46,7 +46,7 @@ class Arguments:
                 return None
             else:
                 if input_str in self.layers:
-                    paths = [Path(p.strip()) for p in value_str.strip('[] ').split(',')]
+                    paths = [Path(p.strip()) for p in value_str.strip('[] ').split(' ')]
                     for path in paths:
                         if not path.exists():
                             raise FileNotFoundError(f"Path does not exist: {path}")
