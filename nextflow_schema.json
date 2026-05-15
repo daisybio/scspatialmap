@@ -120,6 +120,16 @@
                     "type": "integer",
                     "default": 4,
                     "fa_icon": "fas fa-less-than-equal"
+                },
+                "avg_cells_per_spot": {
+                    "type": "integer",
+                    "default": 10,
+                    "fa_icon": "fas fa-less-than-equal"
+                },
+                "grid_diameter": {
+                    "type": "integer",
+                    "default": 55,
+                    "fa_icon": "fas fa-less-than-equal"
                 }
             },
             "fa_icon": "fas fa-border-all"

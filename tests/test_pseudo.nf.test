@@ -6,11 +6,13 @@ nextflow_pipeline {
     tag "test_pseudo"
     profile "test_pseudo"
 
-    test("-profile test_pseudo") {
+    test("-profile test_pseudo grid") {
 
         when {
             params {
                 outdir = "$outputDir"
+                method = "grid"
+                grid_diameter = 1000
             }
         }
 
@@ -19,6 +21,17 @@ nextflow_pipeline {
             def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
             // stable_path: All files in ${params.outdir}/ with stable content
             def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            // h5ad_files: All anndata files in ${params.outdir}/
+            def h5ad_files = getAllFilesFromDir(params.outdir, relative: false, include: ['create/*.h5ad'])
+            def h5ad_checks = h5ad_files.collect { file ->
+                [
+                    name      : file.name,
+                    exists    : file.exists(),
+                    non_empty : file.length() > 0,
+                    is_hdf5   : file.bytes[0..3] == [-119, 72, 68, 70]
+                ]
+            }.sort { it.name }
+
             assertAll(
                 { assert workflow.success},
                 { assert snapshot(
@@ -27,7 +40,47 @@ nextflow_pipeline {
                     // All stable path name, with a relative path
                     stable_name,
                     // All files with stable contents
-                    stable_path
+                    stable_path,
+                    h5ad_checks
+                ).match() }
+            )
+        }
+    }
+    test("-profile test_pseudo cluster") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+                method = "cluster"
+                avg_cells_per_spot = 10
+            }
+        }
+
+        then {
+            // stable_name: All files + folders in ${params.outdir}/ with a stable name
+            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            // stable_path: All files in ${params.outdir}/ with stable content
+            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            def h5ad_files = getAllFilesFromDir(params.outdir, relative: false, include: ['create/*.h5ad'])
+
+            def h5ad_checks = h5ad_files.collect { file ->
+                [
+                    name      : file.name,
+                    exists    : file.exists(),
+                    non_empty : file.length() > 0,
+                    is_hdf5   : file.bytes[0..3] == [-119, 72, 68, 70]
+                ]
+            }.sort { it.name }
+            assertAll(
+                { assert workflow.success},
+                { assert snapshot(
+                    // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
+                    removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
+                    // All stable path name, with a relative path
+                    stable_name,
+                    // All files with stable contents
+                    stable_path,
+                    h5ad_checks
                 ).match() }
             )
         }
