@@ -19,22 +19,18 @@
                 "polyomino/test1_seed42_polyomino_cell_x_spot.h5ad"
             ],
             [
-                "test1_graphst_to_categorical_max.csv:md5,7abbf053402a04c3aec8d4aecfb87ff6",
+                "test1_graphst_to_categorical_max.csv:md5,d6986b93a86df5095e5ade17371278e5",
                 "test1_polyomino_to_categorical_max.csv:md5,c1e4aef0bf11b514e200b748f5ddaf34",
-                "test1_seed2_graphst_cell_x_spot.csv:md5,d24500b0f3239cf6082c91c6c1c51729",
-                "test1_seed2_graphst_cell_x_spot.h5ad:md5,21dcf8a9a4c093bd1e056c5ed2760454",
-                "test1_seed42_graphst_cell_x_spot.csv:md5,d24500b0f3239cf6082c91c6c1c51729",
-                "test1_seed42_graphst_cell_x_spot.h5ad:md5,85c097682c69da084cd1789061c387d7",
-                "test1_seed2_polyomino_cell_x_spot.csv:md5,cb3f6de82b28d523b9fe8298b351d755",
-                "test1_seed2_polyomino_cell_x_spot.h5ad:md5,00db60946bd464f306cc3ad9bd17549d",
-                "test1_seed42_polyomino_cell_x_spot.csv:md5,08047c5efd9bd824f7f95ab9e80612a8",
-                "test1_seed42_polyomino_cell_x_spot.h5ad:md5,fc37bb5bbc5a046e3803a3b8d71b6097"
+                "test1_seed2_graphst_cell_x_spot.csv:md5,d75cfe2ddb8e0d0aafbf8d5811359d61",
+                "test1_seed42_graphst_cell_x_spot.csv:md5,d75cfe2ddb8e0d0aafbf8d5811359d61",
+                "test1_seed2_polyomino_cell_x_spot.csv:md5,4deca382ded796b11a57445f04e217fc",
+                "test1_seed42_polyomino_cell_x_spot.csv:md5,df21ff316c6224ccafe90d5c09ef198c"
             ]
         ],
-        "timestamp": "2026-05-15T04:51:09.837118947",
+        "timestamp": "2026-05-16T17:34:45.840648948",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.0"
+            "nextflow": "26.04.1"
         }
     }
 }
