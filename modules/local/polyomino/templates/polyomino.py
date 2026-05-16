@@ -123,7 +123,7 @@ adata_sp_grid = po.generate_grid(adata_sp,width=1)
 po_object = po.Polyomino(adata_sc,adata_sp_grid,cluster_time=1,device='cpu')
 po_object.allocate()
 
-po_object.spot_matrix.to_csv(args.csv)
+df_cell_x_spot = pd.DataFrame(po_object.spot_matrix, index=adata_sc.obs_names, columns=adata_sp.obs_names)
 
 # only keep info from cell x spot matrix
 adata_cell_x_spot = ad.AnnData(
@@ -134,6 +134,7 @@ adata_cell_x_spot = ad.AnnData(
 
 if args.round_digits is not None:
     adata_cell_x_spot.X = np.round(adata_cell_x_spot.X, args.round_digits)
+    df_cell_x_spot = df_cell_x_spot.round(args.round_digits)
 
 coords = pd.DataFrame(
     adata_sp.obsm["spatial"],
@@ -145,6 +146,7 @@ adata_cell_x_spot.var["x"] = coords.loc[adata_cell_x_spot.var_names, "x"]
 adata_cell_x_spot.var["y"] = coords.loc[adata_cell_x_spot.var_names, "y"]
 
 adata_cell_x_spot.write_h5ad(args.h5ad)
+df_cell_x_spot.to_csv(args.csv)
 
 # -------------------------------------- versions ----------------------------------
 
