@@ -126,9 +126,14 @@
                     "default": 10,
                     "fa_icon": "fas fa-less-than-equal"
                 },
-                "grid_diameter": {
+                "x_num": {
                     "type": "integer",
-                    "default": 55,
+                    "default": 25,
+                    "fa_icon": "fas fa-less-than-equal"
+                },
+                "y_num": {
+                    "type": "integer",
+                    "default": 25,
                     "fa_icon": "fas fa-less-than-equal"
                 }
             },

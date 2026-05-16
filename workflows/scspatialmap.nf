@@ -35,7 +35,7 @@ workflow SCSPATIALMAP {
     if(params.mode == 'pseudo' | params.mode == 'bench'){
         CREATE_PSEUDOSPOTS(
             ch_samplesheet,
-            [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes, params.avg_cells_per_spot, params.grid_diameter]
+            [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes, params.avg_cells_per_spot, params.x_num, params.y_num]
         )
 
         ch_input_metrics = CREATE_PSEUDOSPOTS.out.sc_gt.join(CREATE_PSEUDOSPOTS.out.spot_gt)

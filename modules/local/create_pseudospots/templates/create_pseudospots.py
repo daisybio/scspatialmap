@@ -22,6 +22,8 @@ from anndata import AnnData
 from sklearn.cluster import KMeans
 from scipy.sparse import issparse, csr_matrix
 from scipy.spatial import cKDTree
+from matplotlib.patches import Rectangle, Circle
+from matplotlib.collections import PatchCollection
 from typing import Tuple
 
 # ------------------------------------- functions ----------------------------------
@@ -46,7 +48,8 @@ class Arguments:
         self.min_barcodes = "${min_barcodes}"
         self.max_barcodes = "${max_barcodes}"
         self.avg_cells_per_spot = "${avg_cells_per_spot}"
-        self.grid_diameter = "${grid_diameter}"
+        self.x_num = "${x_num}"
+        self.y_num = "${y_num}"
 
         self.path_vars ={
             "single_cell",
@@ -60,7 +63,8 @@ class Arguments:
             "max_barcodes",
             "min_barcodes",
             "avg_cells_per_spot",
-            "grid_diameter"
+            "x_num",
+            "y_num"
         }
 
         self.allowed_methods = {"chunk", "cluster", "grid"}
@@ -335,21 +339,18 @@ def create_kmeans_pseudospot_positions(adata: AnnData, avg_cells_per_cluster: in
 
     return pseudospot_positions
 
-def create_grid_pseudospot_positions(adata: AnnData, diameter: float = 55.0, spacing: float = None) -> DataFrame:
+def create_grid_pseudospot_positions(adata: AnnData, x_num: int = 25, y_num: int = 25) -> DataFrame:
     """
-    Voxelize single cells into pseudospots by placing a hexagonal grid of
-    circular spots over the spatial extent of the tissue. Each cell is assigned
-    to its nearest spot center, guaranteeing full cell coverage.
+    Voxelize single cells into pseudospots using a regular rectangular grid,
+    following the approach of Stahl et al. (2025). Grid centers are evenly
+    distributed over the tissue bounding box, and each cell is assigned to
+    its nearest grid center.
 
     Args:
         adata (AnnData): AnnData object containing spatial coordinates [x, y]
             in `adata.obsm['spatial']`.
-        diameter (float): Spot diameter in micrometers. Defaults to 55.0 µm
-            (standard Visium spot size). Controls the spacing of the grid.
-        spacing (float): Center-to-center distance between spots in micrometers.
-            Defaults to `diameter` (spots touch but do not overlap, full tissue
-            coverage). Set to 100.0 with diameter=55.0 to replicate exact Visium
-            geometry (gaps between spots).
+        x_num (int): Number of grid points along the x axis. Defaults to 25.
+        y_num (int): Number of grid points along the y axis. Defaults to 25.
 
     Returns:
         DataFrame:
@@ -358,31 +359,18 @@ def create_grid_pseudospot_positions(adata: AnnData, diameter: float = 55.0, spa
             - 'n_barcodes': number of cells assigned to each pseudospot
             - 'ground_truth': list of cell barcodes assigned to each pseudospot
     """
-    if spacing is None:
-        spacing = diameter
-
     coords = adata.obsm['spatial']
     barcodes = np.array(adata.obs_names)
 
     x_min, y_min = coords.min(axis=0)
     x_max, y_max = coords.max(axis=0)
 
-    # Build hexagonal grid of spot centers
-    row_height = spacing * np.sqrt(3) / 2
-    centers = []
-    row = 0
-    cy = y_min
-    while cy <= y_max + row_height:
-        x_offset = (spacing / 2) if (row % 2 == 1) else 0.0
-        cx = x_min + x_offset
-        while cx <= x_max + spacing:
-            centers.append((cx, cy))
-            cx += spacing
-        cy += row_height
-        row += 1
-    centers = np.array(centers)
+    xgrid, ygrid = np.meshgrid(
+        np.linspace(x_min, x_max, x_num),
+        np.linspace(y_min, y_max, y_num)
+    )
+    centers = np.column_stack([xgrid.ravel(), ygrid.ravel()])
 
-    # Assign every cell to its nearest spot center
     tree = cKDTree(centers)
     _, assignments = tree.query(coords, k=1)
 
@@ -391,10 +379,9 @@ def create_grid_pseudospot_positions(adata: AnnData, diameter: float = 55.0, spa
         mask = assignments == spot_idx
         if mask.sum() == 0:
             continue
-        cx, cy = centers[spot_idx]
         rows.append({
-            'x': cx,
-            'y': cy,
+            'x': centers[spot_idx, 0],
+            'y': centers[spot_idx, 1],
             'ground_truth': list(barcodes[mask]),
             'n_barcodes': int(mask.sum()),
         })
@@ -546,48 +533,65 @@ def plot_pseudospots(adata: AnnData, x_chunk_size: int,  y_chunk_size: int, pref
             plt.savefig(f"{prefix}_{x_chunk+1}_{x_chunk + x_slice}_x_{y_chunk+1}_{y_chunk + y_slice}_y.png")
 
 
-def plot_pseudospots_2(adata: AnnData, method: str, prefix: str):
+def plot_pseudospots_sc(adata: AnnData, method: str, prefix: str, x_num: int = None, y_num: int = None):
     """
-    Plot spatial pseudospot assignments in clusters or grids.
+    Plot spatial pseudospot assignments with an overlay of pseudospot boundaries.
 
     Args:
         adata (AnnData): AnnData object containing spatial coordinates in
-            `adata.obsm['spatial']` and pseudospot assignments in `adata.obs['pseudospot']`.
-        method (str): The method used to generate the pseudospot assignments.
-        prefix (str):
-            Unique prefix for the data.
+            `adata.obsm['spatial']`, pseudospot assignments in
+            `adata.obs['pseudospot']`, and pseudospot positions in
+            `adata.uns['pseudospot_positions']`.
+        method (str): The method used to generate pseudospot assignments.
+            One of 'cluster' or 'grid'.
+        prefix (str): Unique prefix for the data.
+        x_num (int, optional): Number of grid points along x. Required for method='grid'.
+        y_num (int, optional): Number of grid points along y. Required for method='grid'.
 
     Returns:
         None: The function produces and saves plots.
     """
-
-    x_range = adata.obsm['spatial'][:, 0].max() - adata.obsm['spatial'][:, 0].min()
-    y_range = adata.obsm['spatial'][:, 1].max() - adata.obsm['spatial'][:, 1].min()
-
-    total_area = x_range * y_range
-    num_cells = adata.shape[0]
-
-    calculated_s = (total_area / num_cells) * (0.5)
-
-    dot_size = np.clip(calculated_s, 0.1, 20.0)
-
-    plt.figure(figsize=(10, 10))
+    coords = adata.obsm['spatial']
+    x_range = coords[:, 0].max() - coords[:, 0].min()
+    y_range = coords[:, 1].max() - coords[:, 1].min()
+    dot_size = np.clip((x_range * y_range / adata.shape[0]) * 0.5, 0.1, 20.0)
 
     codes = pd.Categorical(adata.obs['pseudospot']).codes
     shuffled_codes = np.argsort(np.random.permutation(codes.max() + 1))[codes]
 
-    plt.scatter(
-        adata.obsm['spatial'][:, 0],
-        adata.obsm['spatial'][:, 1],
-        c=shuffled_codes,
-        cmap='tab20b',
-        s=dot_size,
-        edgecolors='none'
+    fig, ax = plt.subplots(figsize=(10, 10))
+    ax.scatter(
+        coords[:, 0], coords[:, 1],
+        c=shuffled_codes, cmap='tab20b',
+        s=dot_size, edgecolors='none'
     )
-    plt.gca().set_aspect('equal')
-    plt.title("K-Means Cluster Distribution")
+
+    if 'pseudospot_positions' in adata.uns:
+        positions = adata.uns['pseudospot_positions']
+        xs = positions['x'].astype(float).values
+        ys = positions['y'].astype(float).values
+
+        if method == "grid":
+            dx = x_range / (x_num - 1) if x_num else x_range / np.sqrt(len(positions))
+            dy = y_range / (y_num - 1) if y_num else y_range / np.sqrt(len(positions))
+            patches = [Rectangle((x - dx / 2, y - dy / 2), dx, dy) for x, y in zip(xs, ys)]
+        else:  # cluster
+            radii = [
+                np.linalg.norm(coords[adata.obs['pseudospot'] == bc] - [x, y], axis=1).max()
+                if np.any(adata.obs['pseudospot'] == bc) else 1.0
+                for bc, x, y in zip(positions.index, xs, ys)
+            ]
+            patches = [Circle((x, y), radius=r) for x, y, r in zip(xs, ys, radii)]
+
+        ax.add_collection(PatchCollection(
+            patches, facecolors='none', edgecolors='black', linewidths=0.3, alpha=0.5
+        ))
+
+    ax.set_aspect('equal')
+    ax.set_title(f"{method} pseudospot distribution")
     plt.savefig(f"{prefix}_{method}.png", dpi=300, bbox_inches='tight')
     plt.close()
+
 
 # ---------------------------------------- main ------------------------------------
 
@@ -635,10 +639,10 @@ else:
         adata_sc.write_h5ad(args.sc, compression="gzip")
         adata_sp.write_h5ad(args.sp, compression="gzip")
 
-        plot_pseudospots_2(adata_gt,method=args.method,prefix=args.prefix)
+        plot_pseudospots_sc(adata_gt,method=args.method,prefix=args.prefix)
 
     elif args.method == "grid":
-        pseudospot_positions = create_grid_pseudospot_positions(adata, args.grid_diameter)
+        pseudospot_positions = create_grid_pseudospot_positions(adata, args.x_num, args.y_num)
 
         adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
 
@@ -647,7 +651,7 @@ else:
         adata_sc.write_h5ad(args.sc, compression="gzip")
         adata_sp.write_h5ad(args.sp, compression="gzip")
 
-        plot_pseudospots_2(adata_gt,method=args.method,prefix=args.prefix)
+        plot_pseudospots_sc(adata_gt,method=args.method,prefix=args.prefix, x_num=args.x_num, y_num=args.y_num)
 
 # -------------------------------------- versions ----------------------------------
 
