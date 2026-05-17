@@ -3,3 +3,4 @@ pipeline_info/*.{html,json,txt,yml}
 stem/*
 polyomino/*.h5ad
 graphst/*.h5ad
+**/*.png
