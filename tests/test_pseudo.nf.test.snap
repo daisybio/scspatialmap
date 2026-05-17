@@ -1,0 +1,38 @@
+{
+    "-profile test_pseudo chunk": {
+        "content": [
+            [
+                "create",
+                "create/test1_1_50_x_1_50_y.png",
+                "create/test1_sc.h5ad",
+                "create/test1_sc_gt.h5ad",
+                "create/test1_sp.h5ad",
+                "create/test1_spot_gt.h5ad",
+                "create/test2_1_50_x_1_50_y.png",
+                "create/test2_sc.h5ad",
+                "create/test2_sc_gt.h5ad",
+                "create/test2_sp.h5ad",
+                "create/test2_spot_gt.h5ad",
+                "pipeline_info",
+                "pipeline_info/nf_core_scspatialmap_software_versions.yml"
+            ],
+            [
+                "test1_1_50_x_1_50_y.png:md5,d95e93f57de6614d34ea16f2741d5c71",
+                "test1_sc.h5ad:md5,7a7dcecc0b17d4b41eef68ff5bcd944a",
+                "test1_sc_gt.h5ad:md5,e978f20a94d7f8e29bbb726b4eceb6d7",
+                "test1_sp.h5ad:md5,e41583bfb6f787700725377615b687eb",
+                "test1_spot_gt.h5ad:md5,65c4ac0c58df16aa356440fc3811b5e1",
+                "test2_1_50_x_1_50_y.png:md5,c008f8ce4557049baa089c3e0d690a63",
+                "test2_sc.h5ad:md5,7a7dcecc0b17d4b41eef68ff5bcd944a",
+                "test2_sc_gt.h5ad:md5,e978f20a94d7f8e29bbb726b4eceb6d7",
+                "test2_sp.h5ad:md5,e41583bfb6f787700725377615b687eb",
+                "test2_spot_gt.h5ad:md5,65c4ac0c58df16aa356440fc3811b5e1"
+            ]
+        ],
+        "meta": {
+            "nf-test": "0.9.2",
+            "nextflow": "25.10.2"
+        },
+        "timestamp": "2026-05-17T13:27:40.478335"
+    }
+}
