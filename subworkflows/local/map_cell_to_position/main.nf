@@ -33,7 +33,7 @@ workflow MAP_CELL_TO_POSITION {
 
 
     emit:
-    positions_csv = ch_positions_csv
+    positions = ch_positions_csv
     positions_adata = ch_positions_adata
     versions    = ch_versions
 }
