@@ -113,23 +113,44 @@ def configure_determinism(seed: int) -> None:
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
+width = 1
+
 
 configure_determinism(args.seed)
 
 adata_sc = ad.read_h5ad(args.sc_path)
 adata_sp = ad.read_h5ad(args.sp_path)
 
-adata_sp_grid = po.generate_grid(adata_sp,width=1)
+adata_sp_grid = po.generate_grid(adata_sp,width=width)
 po_object = po.Polyomino(adata_sc,adata_sp_grid,cluster_time=1,device='cpu')
 po_object.allocate()
 
-df_cell_x_spot = pd.DataFrame(po_object.spot_matrix, index=adata_sc.obs_names, columns=adata_sp.obs_names)
+# reconstruct the same spot_index used in the generate_grid
+coords = adata_sp.obsm["spatial"]
+x = coords[:, 0] - coords[:, 0].min()
+y = coords[:, 1] - coords[:, 1].min()
+nx = int((x.max() - x.min()) // width) + 1
+
+adata_sp.obs["spot_index"] = (
+    np.floor(x / width) + np.floor(y / width) * nx
+).astype(int).astype(str)
+
+grouped = adata_sp.obs.groupby("spot_index").apply(lambda df: df.index.tolist()).to_dict()
+
+grid_to_name = {
+    gid: grouped[gid][0] if gid in grouped else gid
+    for gid in adata_sp_grid.obs_names
+}
+
+spot_names = [grid_to_name[gid] for gid in adata_sp_grid.obs_names]
+
+df_cell_x_spot = pd.DataFrame(po_object.spot_matrix, index=adata_sc.obs_names, columns=spot_names)
 
 # only keep info from cell x spot matrix
 adata_cell_x_spot = ad.AnnData(
     X=po_object.spot_matrix,
     obs=pd.DataFrame(index=adata_sc.obs_names),
-    var=pd.DataFrame(index=adata_sp.obs_names),
+    var=pd.DataFrame(index=spot_names),
 )
 
 if args.round_digits is not None:
