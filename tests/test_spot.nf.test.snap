@@ -6,28 +6,28 @@
                 "convert/test1_graphst_to_categorical_max.csv",
                 "convert/test1_polyomino_to_categorical_max.csv",
                 "graphst",
+                "graphst/test1_seed1_graphst_cell_x_spot.csv",
+                "graphst/test1_seed1_graphst_cell_x_spot.h5ad",
                 "graphst/test1_seed2_graphst_cell_x_spot.csv",
                 "graphst/test1_seed2_graphst_cell_x_spot.h5ad",
-                "graphst/test1_seed42_graphst_cell_x_spot.csv",
-                "graphst/test1_seed42_graphst_cell_x_spot.h5ad",
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml",
                 "polyomino",
+                "polyomino/test1_seed1_polyomino_cell_x_spot.csv",
+                "polyomino/test1_seed1_polyomino_cell_x_spot.h5ad",
                 "polyomino/test1_seed2_polyomino_cell_x_spot.csv",
-                "polyomino/test1_seed2_polyomino_cell_x_spot.h5ad",
-                "polyomino/test1_seed42_polyomino_cell_x_spot.csv",
-                "polyomino/test1_seed42_polyomino_cell_x_spot.h5ad"
+                "polyomino/test1_seed2_polyomino_cell_x_spot.h5ad"
             ],
             [
-                "test1_graphst_to_categorical_max.csv:md5,7abbf053402a04c3aec8d4aecfb87ff6",
-                "test1_polyomino_to_categorical_max.csv:md5,c1e4aef0bf11b514e200b748f5ddaf34",
+                "test1_graphst_to_categorical_max.csv:md5,166286d6eb65a7af927b57a01502ad0b",
+                "test1_polyomino_to_categorical_max.csv:md5,25d84ac6efa52e47010b849ef90b0125",
+                "test1_seed1_graphst_cell_x_spot.csv:md5,d24500b0f3239cf6082c91c6c1c51729",
                 "test1_seed2_graphst_cell_x_spot.csv:md5,d24500b0f3239cf6082c91c6c1c51729",
-                "test1_seed42_graphst_cell_x_spot.csv:md5,d24500b0f3239cf6082c91c6c1c51729",
-                "test1_seed2_polyomino_cell_x_spot.csv:md5,96350d530b9fdc79ecf320c8e64ff32f",
-                "test1_seed42_polyomino_cell_x_spot.csv:md5,859c504549e7daaa9c31bf86f97b64c7"
+                "test1_seed1_polyomino_cell_x_spot.csv:md5,23976a247876bf81929ef679059f4ac0",
+                "test1_seed2_polyomino_cell_x_spot.csv:md5,96350d530b9fdc79ecf320c8e64ff32f"
             ]
         ],
-        "timestamp": "2026-05-17T09:23:54.334062505",
+        "timestamp": "2026-05-17T11:00:43.358916377",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.0"
