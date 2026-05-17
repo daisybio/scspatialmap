@@ -428,6 +428,8 @@ def plot_pseudospots(adata: AnnData, x_chunk_size: int,  y_chunk_size: int, pref
 
             plt.savefig(f"{prefix}_{x_chunk+1}_{x_chunk + x_slice}_x_{y_chunk+1}_{y_chunk + y_slice}_y.png")
 
+            plt.close()
+
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
