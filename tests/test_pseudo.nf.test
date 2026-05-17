@@ -1,16 +1,22 @@
 nextflow_pipeline {
 
-    name "Test pipeline with conf/test_pseudo.config"
+    name "Test pipeline with mode pseudo"
     script "../main.nf"
-    tag "pipeline"
-    tag "test_pseudo"
-    profile "test_pseudo"
 
-    test("-profile test_pseudo") {
+    test("-profile test_pseudo chunk") {
+
+        tag 'chunk'
 
         when {
             params {
-                outdir = "$outputDir"
+                outdir       = "$outputDir"
+                mode         = 'pseudo'
+                input        =  params.pipelines_testdata_base_path + 'scspatialmap/samplesheets/samplesheet_spot_new.csv'
+                method       = 'chunk'
+                x_chunk_size = 2
+                y_chunk_size = 2
+                min_barcodes = 4
+                max_barcodes = 4
             }
         }
 
@@ -23,7 +29,8 @@ nextflow_pipeline {
                 { assert workflow.success},
                 { assert snapshot(
                     // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
-                    removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
+                    // TODO add if we will use mqc
+                    // removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
                     // All stable path name, with a relative path
                     stable_name,
                     // All files with stable contents
