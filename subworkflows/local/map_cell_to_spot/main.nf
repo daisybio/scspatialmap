@@ -30,7 +30,7 @@ workflow MAP_CELL_TO_SPOT {
     if(tools.contains('tangram')) {
         TANGRAM(ch_tool_inputs)
         ch_cell_x_spot = ch_cell_x_spot.mix(
-            TANGRAM.out.cell_x_spot
+            TANGRAM.out.h5ad
             .groupTuple()
             .map { meta, cell_x_spot -> [ meta, "tangram", cell_x_spot ] }
         )
@@ -41,7 +41,7 @@ workflow MAP_CELL_TO_SPOT {
             ch_tool_inputs,
             params.round_digits >= 0 ? params.round_digits : "")
         ch_cell_x_spot = ch_cell_x_spot.mix(
-            POLYOMINO.out.cell_x_spot
+            POLYOMINO.out.h5ad
             .groupTuple()
             .map { meta, cell_x_spot -> [ meta, "polyomino", cell_x_spot ] }
         )
@@ -50,7 +50,7 @@ workflow MAP_CELL_TO_SPOT {
     if(tools.contains('graphst')) {
         GRAPHST(ch_tool_inputs)
         ch_cell_x_spot = ch_cell_x_spot.mix(
-            GRAPHST.out.cell_x_spot
+            GRAPHST.out.h5ad
             .groupTuple()
             .map { meta, cell_x_spot -> [ meta, "graphst", cell_x_spot ] }
         )
