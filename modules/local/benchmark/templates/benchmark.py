@@ -73,7 +73,7 @@ class Arguments:
 
 def extract_tool_name(path: Path) -> int:
     # TODO try to solve with regex later
-    return path.name.split("_")[1]
+    return path.name.split("_")[-3]
 
 def plot_heatmap(heatmap_data: DataFrame, layer: str, args: Arguments) -> None:
     plt.figure(figsize=(6, 4))

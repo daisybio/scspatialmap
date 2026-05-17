@@ -107,7 +107,7 @@ class Arguments:
 
 def extract_seed_number(path: Path) -> int:
     # TODO try to solve with regex later
-    return int(path.name.split("_")[1][4:])
+    return int(path.name.split("_")[-5][4:])
 
 class Metrics:
     def __init__(self) -> None:
