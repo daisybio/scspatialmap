@@ -357,10 +357,5 @@
         {
             "$ref": "#/$defs/generic_options"
         }
-    ],
-    "properties": {
-        "new_param_1": {
-            "type": "string"
-        }
-    }
+    ]
 }
