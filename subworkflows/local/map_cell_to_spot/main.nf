@@ -1,10 +1,11 @@
-include { TANGRAM                } from '../../../modules/local/tangram'
-include { CONVERT_TO_CATEGORICAL } from '../../../modules/local/convert_to_categorical'
-include { CATEGORICAL_METRICS    } from '../../../modules/local/categorical_metrics'
-include { CONTINUOUS_METRICS     } from '../../../modules/local/continuous_metrics'
-include { BENCHMARK              } from '../../../modules/local/benchmark'
-include { POLYOMINO              } from '../../../modules/local/polyomino'
-include { GRAPHST                } from '../../../modules/local/graphst'
+include { TANGRAM                    } from '../../../modules/local/tangram'
+include { TANGRAM as TANGRAM_REFINED } from '../../../modules/local/tangram'
+include { CONVERT_TO_CATEGORICAL     } from '../../../modules/local/convert_to_categorical'
+include { CATEGORICAL_METRICS        } from '../../../modules/local/categorical_metrics'
+include { CONTINUOUS_METRICS         } from '../../../modules/local/continuous_metrics'
+include { BENCHMARK                  } from '../../../modules/local/benchmark'
+include { POLYOMINO                  } from '../../../modules/local/polyomino'
+include { GRAPHST                    } from '../../../modules/local/graphst'
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -28,13 +29,22 @@ workflow MAP_CELL_TO_SPOT {
 
 
     if(tools.contains('tangram')) {
-        TANGRAM(ch_tool_inputs)
+        TANGRAM(ch_tool_inputs,false)
         ch_cell_x_spot = ch_cell_x_spot.mix(
             TANGRAM.out.h5ad
             .groupTuple()
             .map { meta, cell_x_spot -> [ meta, "tangram", cell_x_spot ] }
         )
         ch_versions = ch_versions.mix(TANGRAM.out.versions)
+    }
+    if(tools.contains('tangram+')) {
+        TANGRAM_REFINED(ch_tool_inputs,true)
+        ch_cell_x_spot = ch_cell_x_spot.mix(
+             TANGRAM_REFINED.out.h5ad
+            .groupTuple()
+            .map { meta, cell_x_spot -> [ meta, "tangram+", cell_x_spot ] }
+        )
+        ch_versions = ch_versions.mix(TANGRAM_REFINED.out.versions)
     }
     if(tools.contains('polyomino')) {
         POLYOMINO(

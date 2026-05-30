@@ -8,4 +8,6 @@ dependencies:
   - conda-forge::pyyaml=6.0.3
   - pip
   - pip:
-      - tangram-sc==1.0.4
+      - git+https://github.com/broadinstitute/Tangram.git
+      - squidpy==1.8.1
+      - libpysal==4.14.1

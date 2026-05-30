@@ -9,6 +9,7 @@ process TANGRAM {
 
     input:
     tuple val(meta), path(single_cell), path(spatial), val(seed)
+    val(refined)
 
     output:
     tuple val(meta), path("*_cell_x_spot.h5ad"), emit: h5ad
