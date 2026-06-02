@@ -8,11 +8,12 @@ process BENCHMARK {
         'community.wave.seqera.io/library/matplotlib_pandas_python_pyyaml_seaborn:ac3ddb4f67f85898' }"
 
     input:
-    tuple val(meta), path(cell), path(spot), path(gene), path(cell_type)
+    tuple val(meta), path(cell), path(spot), path(gene), path(cell_type), path(cat_cell)
 
     output:
     tuple val(meta), path("*_summary.csv"), emit: csv
     tuple val(meta), path("*_heatmap.png"), emit: heatmap
+    tuple val(meta), path("*_plot.png"), emit: plot
     tuple val(meta), path("versions.yml") , emit: versions
 
     when:

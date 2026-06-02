@@ -9,7 +9,7 @@ process METRICS {
 
     input:
     tuple val(meta), val(tool), path(predictions), path(sc_gt), path(spot_gt)
-    tuple val(is_continuous), val(metrics)
+    tuple val(is_continuous), val(metrics), val(k_values)
 
     output:
     tuple val(meta), path("*_c_metrics.csv") , emit: cell

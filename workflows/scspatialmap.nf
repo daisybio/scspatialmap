@@ -74,7 +74,7 @@ workflow SCSPATIALMAP {
 
             CONTINUOUS_METRICS(
                 ch_input_metrics,
-                [true, params.metrics_continuous]
+                [true, params.metrics_continuous, ""]
             )
             ch_metrics = CONTINUOUS_METRICS.out.cell.groupTuple()
                 .join(CONTINUOUS_METRICS.out.spot.groupTuple())
@@ -84,16 +84,30 @@ workflow SCSPATIALMAP {
             ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
         }
         else if (params.tool == 'sc') {
-            // TODO @askmadsen
             ch_input_metrics = ch_positions
                 .combine(ch_input_metrics)
                 .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
                 .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
 
+            CONTINUOUS_METRICS(
+                ch_input_metrics,
+                [true, params.metrics_continuous, ""]
+            )
+
+            ch_metrics = CONTINUOUS_METRICS.out.cell.groupTuple()
+                .join(CONTINUOUS_METRICS.out.spot.groupTuple())
+                .join(CONTINUOUS_METRICS.out.gene.groupTuple())
+                .join(CONTINUOUS_METRICS.out.cell_type.groupTuple())
+
+            ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
+
             CATEGORIAL_METRICS(
                 ch_input_metrics,
-                [false, params.metrics_categorial]
+                [false, params.metrics_categorial, params.k_values]
             )
+
+            ch_metrics = ch_metrics.join(CATEGORIAL_METRICS.out.cell.groupTuple())
+
             ch_versions = ch_versions.mix(CATEGORIAL_METRICS.out.versions)
         }
     }
