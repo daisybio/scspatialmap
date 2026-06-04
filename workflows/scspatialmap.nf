@@ -64,7 +64,7 @@ workflow SCSPATIALMAP {
         }
     }
 
-    if(params.mode == 'map' | params.mode == 'bench'){
+    if(params.mode == 'bench'){
         if(params.tool == 'spot') {
 
             ch_input_metrics = ch_cell_x_spot
