@@ -95,8 +95,6 @@ for layer in args.layers:
     for path in getattr(args, layer):
         df = pd.read_csv(path)
         df['tool'] = extract_tool_name(path)
-        print("test")
-        print(df)
         if layer in list(dict.keys()):
             dict[layer] = pd.concat([dict[layer], df], axis=0)
         else:
