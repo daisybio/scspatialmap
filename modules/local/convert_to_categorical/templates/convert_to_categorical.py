@@ -107,7 +107,7 @@ class Methods:
 
 def extract_run_number(path: Path | str) -> int:
     # TODO try to solve with regex later
-    return int(str(path).split("/")[-1].split("_")[-4][-1])
+    return int(str(path).split("/")[-1].split("_")[-5][-1])
 
 # ---------------------------------------- main ------------------------------------
 

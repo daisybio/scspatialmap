@@ -59,7 +59,8 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "cell_x_spot": "cell_x_spot.h5ad"
+            "h5ad": "tangram_cell_x_spot.h5ad",
+            "csv": "tangram_cell_x_spot.csv"
         }
 
         for output, directory in directories.items():
@@ -103,6 +104,8 @@ else:
 
 tg.pp_adatas(ad_sc, ad_sp, genes=genes)
 ad_map = tg.map_cells_to_space(ad_sc, ad_sp,random_state=args.seed)
+ad_map.to_df().to_csv(args.csv)
+
 # only keep info from cell x spot matrix
 ad_map = ad.AnnData(
     X=ad_map.X.copy(),
@@ -119,7 +122,7 @@ coords = pd.DataFrame(
 ad_map.var["x"] = coords.loc[ad_map.var_names, "x"]
 ad_map.var["y"] = coords.loc[ad_map.var_names, "y"]
 
-ad_map.write_h5ad(args.cell_x_spot)
+ad_map.write_h5ad(args.h5ad)
 
 # -------------------------------------- versions ----------------------------------
 

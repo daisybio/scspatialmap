@@ -1,23 +1,33 @@
 {
     "-profile test_spot": {
         "content": [
-            null,
             [
                 "convert",
+                "convert/test1_graphst_to_categorical_max.csv",
                 "convert/test1_polyomino_to_categorical_max.csv",
+                "graphst",
+                "graphst/test1_seed1_graphst_cell_x_spot.csv",
+                "graphst/test1_seed1_graphst_cell_x_spot.h5ad",
+                "graphst/test1_seed2_graphst_cell_x_spot.csv",
+                "graphst/test1_seed2_graphst_cell_x_spot.h5ad",
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml",
                 "polyomino",
-                "polyomino/test1_seed2_cell_x_spot.h5ad",
-                "polyomino/test1_seed42_cell_x_spot.h5ad"
+                "polyomino/test1_seed1_polyomino_cell_x_spot.csv",
+                "polyomino/test1_seed1_polyomino_cell_x_spot.h5ad",
+                "polyomino/test1_seed2_polyomino_cell_x_spot.csv",
+                "polyomino/test1_seed2_polyomino_cell_x_spot.h5ad"
             ],
             [
-                "test1_polyomino_to_categorical_max.csv:md5,c1e4aef0bf11b514e200b748f5ddaf34",
-                "test1_seed2_cell_x_spot.h5ad:md5,53e5af0a406424139a0fc915bd150393",
-                "test1_seed42_cell_x_spot.h5ad:md5,704930d7c0e5f32d27378a9265fe4892"
+                "test1_graphst_to_categorical_max.csv:md5,166286d6eb65a7af927b57a01502ad0b",
+                "test1_polyomino_to_categorical_max.csv:md5,25d84ac6efa52e47010b849ef90b0125",
+                "test1_seed1_graphst_cell_x_spot.csv:md5,d24500b0f3239cf6082c91c6c1c51729",
+                "test1_seed2_graphst_cell_x_spot.csv:md5,d24500b0f3239cf6082c91c6c1c51729",
+                "test1_seed1_polyomino_cell_x_spot.csv:md5,ec6245f9e7033b12ca0eb459cccb4b92",
+                "test1_seed2_polyomino_cell_x_spot.csv:md5,ea69ca03ae29de44ddb0beb2cc7c93b7"
             ]
         ],
-        "timestamp": "2026-05-10T20:29:14.241111437",
+        "timestamp": "2026-05-17T12:07:12.468299926",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.0"
