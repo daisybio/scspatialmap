@@ -84,9 +84,9 @@ class Arguments:
 # use a different HVG flavor, such as `"cell_ranger"`, which does not require `skmisc`.
 
 def preprocess(adata):
-    sc.pp.highly_variable_genes(adata, flavor="cell_ranger", n_top_genes=3000)
     sc.pp.normalize_total(adata, target_sum=1e4)
     sc.pp.log1p(adata)
+    sc.pp.highly_variable_genes(adata, flavor="cell_ranger", n_top_genes=500)
     sc.pp.scale(adata, zero_center=False, max_value=10)
 
 # ---------------------------------------- main ------------------------------------
