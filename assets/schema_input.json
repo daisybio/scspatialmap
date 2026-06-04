@@ -35,6 +35,6 @@
                 "errorMessage": "Ground truth file must be provided (see docs/usage.md for details) and must be a .csv."
             }
         },
-        "required": ["sample", "single_cell", "spatial"]
+        "required": ["sample", "spatial"]
     }
 }

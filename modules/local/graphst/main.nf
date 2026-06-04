@@ -16,6 +16,7 @@ process GRAPHST {
 
     input:
     tuple val(meta), path(single_cell), path(spatial), val(seed)
+    val(round_digits)
 
     output:
     tuple val(meta), path("*_cell_x_spot.h5ad"), emit: h5ad

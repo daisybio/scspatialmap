@@ -2,12 +2,11 @@ include { STEM       } from '../../../modules/local/stem'
 
 workflow MAP_CELL_TO_POSITION {
     take:
-    ch_samplesheet  // channel: samplesheet read in from --input
-    tools           // list of tools to run spot resolution mapping
+    ch_tools // channel: inputs for the mapping tools
+    tools    // list of tools to run spot resolution mapping
 
     main:
-    ch_tool_inputs = ch_samplesheet
-        .map { meta, sc, sp, gt -> [ meta, sc, sp ] }
+    ch_tool_inputs = ch_tools
         .combine( Channel
             .from( params.random_seeds.split(',').take(params.runs) )
             .map { it as Integer }
@@ -34,7 +33,7 @@ workflow MAP_CELL_TO_POSITION {
 
 
     emit:
-    positions_csv = ch_positions_csv
+    positions = ch_positions_csv
     positions_adata = ch_positions_adata
     versions    = ch_versions
 }

@@ -3,12 +3,15 @@
     IMPORT MODULES / SUBWORKFLOWS / FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
-include { paramsSummaryMap       } from 'plugin/nf-schema'
-include { softwareVersionsToYAML } from '../subworkflows/nf-core/utils_nfcore_pipeline'
-include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_scspatialmap_pipeline'
-include { MAP_CELL_TO_SPOT       } from '../subworkflows/local/map_cell_to_spot'
-include { MAP_CELL_TO_POSITION   } from '../subworkflows/local/map_cell_to_position'
-include { CREATE_PSEUDOSPOTS     } from '../modules/local/create_pseudospots'
+include { paramsSummaryMap              } from 'plugin/nf-schema'
+include { softwareVersionsToYAML        } from '../subworkflows/nf-core/utils_nfcore_pipeline'
+include { methodsDescriptionText        } from '../subworkflows/local/utils_nfcore_scspatialmap_pipeline'
+include { MAP_CELL_TO_SPOT              } from '../subworkflows/local/map_cell_to_spot'
+include { MAP_CELL_TO_POSITION          } from '../subworkflows/local/map_cell_to_position'
+include { CREATE_PSEUDOSPOTS            } from '../modules/local/create_pseudospots'
+include { METRICS as CONTINUOUS_METRICS } from '../modules/local/metrics'
+include { METRICS as CATEGORIAL_METRICS } from '../modules/local/metrics'
+include { BENCHMARK                     } from '../modules/local/benchmark'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -22,21 +25,81 @@ workflow SCSPATIALMAP {
     ch_samplesheet // channel: samplesheet read in from --input
     main:
 
-    if(params.mode == 'pseudo'){
-        ch_input = ch_samplesheet.map { meta, _sc, sp, _gt -> [ meta, sp ] }
+    ch_versions = Channel.empty()
+    ch_input_metrics = Channel.empty()
+    ch_tools = Channel.empty()
+    ch_positions = Channel.empty()
+    ch_cell_x_spot = Channel.empty()
+    ch_metrics = Channel.empty()
+
+    if(params.mode == 'pseudo' | params.mode == 'bench'){
         CREATE_PSEUDOSPOTS(
-            ch_input,
+            ch_samplesheet,
             [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes]
         )
+
+        ch_input_metrics = CREATE_PSEUDOSPOTS.out.sc_gt.join(CREATE_PSEUDOSPOTS.out.spot_gt)
+
+        ch_tools = ch_tools.mix(
+            CREATE_PSEUDOSPOTS.out.sc.join(CREATE_PSEUDOSPOTS.out.sp)
+        )
+        ch_versions = ch_versions.mix(CREATE_PSEUDOSPOTS.out.versions)
     }
 
-    ch_versions = channel.empty()
-    if(params.mode == 'spot') {
-        MAP_CELL_TO_SPOT(ch_samplesheet,params.spot_tools.split(','))
+    if(params.mode == 'map'){
+        ch_tools = ch_samplesheet.map{ meta, sc, sp, gt -> [ meta, sc, sp ] }
     }
-    else if (params.mode == 'sc') {
-        MAP_CELL_TO_POSITION(ch_samplesheet,params.sc_tools.split(','))
-        ch_versions = ch_versions.mix(MAP_CELL_TO_POSITION.out.versions)
+
+    if(params.mode == 'map' | params.mode == 'bench'){
+        if(params.tool == 'spot') {
+            MAP_CELL_TO_SPOT(ch_tools,params.spot_tools.split(','))
+            ch_cell_x_spot = ch_cell_x_spot.mix(MAP_CELL_TO_SPOT.out.cell_x_spot)
+            ch_positions = ch_positions.mix(MAP_CELL_TO_SPOT.out.positions)
+            ch_versions = ch_versions.mix(MAP_CELL_TO_SPOT.out.versions)
+        }
+        else if (params.tool == 'sc') {
+            MAP_CELL_TO_POSITION(ch_tools,params.sc_tools.split(','))
+            ch_positions = ch_positions.mix(MAP_CELL_TO_POSITION.out.positions)
+            ch_versions = ch_versions.mix(MAP_CELL_TO_POSITION.out.versions)
+        }
+    }
+
+    if(params.mode == 'bench'){
+        if(params.tool == 'spot') {
+
+            ch_input_metrics = ch_cell_x_spot
+                .combine(ch_input_metrics)
+                .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
+                .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
+
+            CONTINUOUS_METRICS(
+                ch_input_metrics,
+                [true, params.metrics_continuous]
+            )
+            ch_metrics = CONTINUOUS_METRICS.out.cell.groupTuple()
+                .join(CONTINUOUS_METRICS.out.spot.groupTuple())
+                .join(CONTINUOUS_METRICS.out.gene.groupTuple())
+                .join(CONTINUOUS_METRICS.out.cell_type.groupTuple())
+
+            ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
+        }
+        else if (params.tool == 'sc') {
+            // TODO @askmadsen
+            ch_input_metrics = ch_positions
+                .combine(ch_input_metrics)
+                .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
+                .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
+
+            CATEGORIAL_METRICS(
+                ch_input_metrics,
+                [false, params.metrics_categorial]
+            )
+            ch_versions = ch_versions.mix(CATEGORIAL_METRICS.out.versions)
+        }
+    }
+
+    if( params.mode == 'bench'){
+        BENCHMARK(ch_metrics)
     }
 
     //
