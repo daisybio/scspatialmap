@@ -43,34 +43,34 @@
                 "polyomino/test1_seed2_polyomino_cell_x_spot.h5ad"
             ],
             [
-                "test1_c_summary.csv:md5,b6f9973daadbe7e66f810a89c815a86e",
-                "test1_ct_summary.csv:md5,49778d4553fa0f74f9f07658e9c565a4",
-                "test1_g_summary.csv:md5,111a36f1a88d0a49870bf258af00a10d",
-                "test1_s_summary.csv:md5,3504d83231756e8c32c2dca8f64669f3",
-                "test1_graphst_c_metrics.csv:md5,335e2c0c96125ca405d47643a12763e2",
-                "test1_graphst_ct_metrics.csv:md5,58dc049239d54446eec24e05ef2dd3e2",
-                "test1_graphst_g_metrics.csv:md5,e74541f8c7e4d3d172fa23b4a04eabbc",
-                "test1_graphst_s_metrics.csv:md5,8752742b43eba96aa9df669a34a2e727",
+                "test1_c_summary.csv:md5,68b3674c48bfbf59eb225a412fa2e408",
+                "test1_ct_summary.csv:md5,3667d138454e5825aab342d7dd5ac1f5",
+                "test1_g_summary.csv:md5,8074c41d9d0cf76864eaa7b00f10763c",
+                "test1_s_summary.csv:md5,fbe401a15e75fc2ff46dcac24f68b0be",
+                "test1_graphst_c_metrics.csv:md5,fab816d00a736af54079770cf55bb372",
+                "test1_graphst_ct_metrics.csv:md5,6ac30b37fb390d7a5bf1736169510e45",
+                "test1_graphst_g_metrics.csv:md5,2bdfea9165cd3820a080f87a25f069dc",
+                "test1_graphst_s_metrics.csv:md5,faaae928d8eab7be7f725fed526dccd4",
                 "test1_polyomino_c_metrics.csv:md5,6e33d54bf863169cf6896ca6c2105ca8",
                 "test1_polyomino_ct_metrics.csv:md5,f827cbf534d45e80f1e5df3475625ad3",
                 "test1_polyomino_g_metrics.csv:md5,7a71a8a117e597b2dc39200cdb01cdea",
                 "test1_polyomino_s_metrics.csv:md5,e0c10f3ee3532667b930513a10461512",
-                "test1_graphst_to_categorical_max.csv:md5,4209861bad80c1f15019678c0212baa3",
+                "test1_graphst_to_categorical_max.csv:md5,cb82e1ab0ed69b321962eec8a9905883",
                 "test1_polyomino_to_categorical_max.csv:md5,5de97206bb9735f72793fa3ee03c3bc7",
                 "test1_sc.h5ad:md5,4d1e603c20a9efc9fd896de555bbb778",
                 "test1_sc_gt.h5ad:md5,16fd976b61e599c3dbc7970278650023",
                 "test1_sp.h5ad:md5,b33f3955ae57a638553fa9fcd785e9c6",
                 "test1_spot_gt.h5ad:md5,4f5b553fc50564844f96a78a288dca83",
-                "test1_seed1_graphst_cell_x_spot.csv:md5,e8e1991a41f0e15a3920cbd84f9aa3b2",
-                "test1_seed2_graphst_cell_x_spot.csv:md5,e8e1991a41f0e15a3920cbd84f9aa3b2",
+                "test1_seed1_graphst_cell_x_spot.csv:md5,4de6ee32fae5a1efadc029f5bc7e8599",
+                "test1_seed2_graphst_cell_x_spot.csv:md5,4de6ee32fae5a1efadc029f5bc7e8599",
                 "test1_seed1_polyomino_cell_x_spot.csv:md5,00e3da9bbc28dce329a6e950e4fa691d",
                 "test1_seed2_polyomino_cell_x_spot.csv:md5,00e3da9bbc28dce329a6e950e4fa691d"
             ]
         ],
-        "timestamp": "2026-06-04T13:56:13.61577729",
+        "timestamp": "2026-06-04T13:53:37.355900129",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.1"
+            "nextflow": "26.04.3"
         }
     }
 }
