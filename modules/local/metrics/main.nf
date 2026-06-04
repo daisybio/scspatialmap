@@ -29,7 +29,10 @@ process METRICS {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch  ${prefix}_${tool}_results.csv
+    touch  ${prefix}_${tool}_c_metrics.csv
+    touch  ${prefix}_${tool}_s_metrics.csv
+    touch  ${prefix}_${tool}_g_metrics.csv
+    touch  ${prefix}_${tool}_ct_metrics.csv
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":

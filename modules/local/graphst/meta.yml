@@ -37,6 +37,10 @@ input:
         type: integer
         description: Random seed for reproducibility. You can skip this parameters by leaving it empty with `[]`.
 
+  - - round_digits:
+        type: integer
+        description: "The number of decimal places to which the cell x spot matrix should be rounded. If set to `[]` rounding digits will be skipped."
+
 output:
   cell_x_spot:
     - - meta:

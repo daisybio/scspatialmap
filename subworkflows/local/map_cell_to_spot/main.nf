@@ -58,7 +58,9 @@ workflow MAP_CELL_TO_SPOT {
         ch_versions = ch_versions.mix(POLYOMINO.out.versions)
     }
     if(tools.contains('graphst')) {
-        GRAPHST(ch_tool_inputs)
+        GRAPHST(
+            ch_tool_inputs,
+            params.round_digits >= 0 ? params.round_digits : "")
         ch_cell_x_spot = ch_cell_x_spot.mix(
             GRAPHST.out.h5ad
             .groupTuple()

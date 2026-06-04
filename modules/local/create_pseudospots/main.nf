@@ -12,12 +12,12 @@ process CREATE_PSEUDOSPOTS {
     tuple val(method), val(x_chunk_size), val(y_chunk_size), val(min_barcodes), val(max_barcodes)
 
     output:
-    tuple val(meta), path("*_sc_gt.h5ad"),   emit: sc_gt
+    tuple val(meta), path("*_sc_gt.h5ad")  , emit: sc_gt
     tuple val(meta), path("*_spot_gt.h5ad"), emit: spot_gt
-    tuple val(meta), path("*_sc.h5ad"),      emit: sc
-    tuple val(meta), path("*_sp.h5ad"),      emit: sp
-    tuple val(meta), path("*.png"),          emit: png
-    path("versions.yml"),   emit: versions
+    tuple val(meta), path("*_sc.h5ad")     , emit: sc
+    tuple val(meta), path("*_sp.h5ad")     , emit: sp
+    tuple val(meta), path("*.png")         , emit: png
+    path("versions.yml")                   , emit: versions
 
     when:
     task.ext.when == null || task.ext.when
