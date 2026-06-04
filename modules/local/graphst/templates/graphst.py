@@ -13,6 +13,7 @@ import importlib.metadata as metadata
 from pathlib import Path
 
 # main
+import numpy as np
 from GraphST import GraphST
 import scanpy as sc
 import torch
@@ -34,14 +35,16 @@ class Arguments:
         self.sc_path = "${single_cell}"
         self.sp_path = "${spatial}"
         self.seed = "${seed}"
+        self.round_digits = "${round_digits}"
 
         path_vars = {
             "sc_path",
             "sp_path",
         }
 
-        other_vars = {
+        int_vars = {
             "seed",
+            "round_digits",
         }
 
         def _tranlate_to_python(input_str, value_str):
@@ -53,10 +56,10 @@ class Arguments:
                     if not path.exists():
                         raise FileNotFoundError(f"Path does not exist: {path}")
                     return path
-                elif input_str == "seed":
+                elif input_str in int_vars:
                     return int(value_str)
 
-        for var in path_vars.union(other_vars):
+        for var in path_vars.union(int_vars):
             raw_value = getattr(self, var)
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
@@ -137,6 +140,9 @@ coords = pd.DataFrame(
 
 adata_cell_x_spot.var["x"] = coords.loc[adata_cell_x_spot.var_names, "x"]
 adata_cell_x_spot.var["y"] = coords.loc[adata_cell_x_spot.var_names, "y"]
+
+if args.round_digits is not None:
+    adata_cell_x_spot.X = np.round(adata_cell_x_spot.X, args.round_digits)
 
 adata_cell_x_spot.write_h5ad(args.h5ad)
 adata_cell_x_spot.to_df().to_csv(args.csv)
