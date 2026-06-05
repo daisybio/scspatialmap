@@ -126,11 +126,11 @@ class Metrics:
 
         self.layers = {
             "c": {
-                "con_c_corr",
-                "con_c_cons",
-                "con_c_agre",
-                "con_c_cert",
+                # "con_c_corr",
+                # "con_c_agre",
+                # "con_c_cert",
 
+                "con_c_cons",
                 "con_c_rmse",
                 "con_c_hits",
                 "con_c_euc",
@@ -143,17 +143,17 @@ class Metrics:
                 "con_s_hits",
             },
             "g": {
-                "con_g_corr",
-                "con_g_cons",
+                # "con_g_corr",
 
+                "con_g_cons",
                 "con_g_rmse",
             },
             "ct": {
-                "con_ct_corr",
-                "con_ct_cons",
-                "con_ct_agre",
-                "con_ct_cert",
+                # "con_ct_corr",
+                # "con_ct_agre",
+                # "con_ct_cert",
 
+                "con_ct_cons",
                 "con_ct_rmse",
             }
         }
@@ -546,9 +546,6 @@ tasks = {
     "con_g_corr": (Metrics.cosine_similarity, (g_gt, g_cube, 2)),
     "con_c_corr": (Metrics.categorical_cross_entropy, (c_gt, c_cube)),
     "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, ct_cube)),
-    "con_g_cons": (Metrics.pearson_corr_over_axis, (g_cube, 1)),
-    "con_c_cons": (Metrics.pearson_corr_over_axis, (c_cube, 1)),
-    "con_ct_cons": (Metrics.pearson_corr_over_axis, (ct_cube, 1)),
     "con_c_agre": (Metrics.vote_entropy, (c_cube,)),
     "con_ct_agre": (Metrics.multi_label_vote_entropy, (ct_cube,)),
     "con_c_cert": (Metrics.consensus_entropy, (c_cube,)),
@@ -567,6 +564,10 @@ tasks = {
 
     "con_c_hits": (Metrics.hits, (c_cube, c_gt, 1)),
     "con_s_hits": (Metrics.hits, (c_cube, c_gt, 0)),
+
+    "con_g_cons": (Metrics.pearson_corr_over_axis, (g_cube, 1)),
+    "con_c_cons": (Metrics.pearson_corr_over_axis, (c_cube, 1)),
+    "con_ct_cons": (Metrics.pearson_corr_over_axis, (ct_cube, 1)),
 }
 
 for name, (func, inputs) in tasks.items():
@@ -580,15 +581,16 @@ for layer in list(m.layer_to_dict.keys()):
     for metric in m.layer_to_dict[layer]:
         res = m.layer_to_dict[layer][metric]
         idx = layer_to_idx[layer]
-        print(f"Res shape {res.shape}")
         if res.shape[0] == len(sorted_preds) and res.shape[1] == len(idx):
             tmp = DataFrame(res, columns=idx)
             tmp = tmp.reset_index(names="run").melt(id_vars="run", var_name="index", value_name="value")
             tmp['metric'] = metric
             df = pd.concat([df,tmp])
-        elif res.shape[1] == len(layer_to_idx[layer]):
-            #TODO @LuisHeinzlmeier
-            raise NotImplementedError("Not implemented yet!")
+        if len(res.shape) == 1 and res.shape[0] == len(idx):
+            tmp = DataFrame(res,columns=["value"])
+            tmp['metric'] = metric
+            tmp['index'] = idx
+            df = pd.concat([df,tmp])
     df.to_csv(getattr(args, layer), index=False)
 
 # -------------------------------------- versions ----------------------------------

@@ -26,10 +26,10 @@ process BENCHMARK {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    for layer in cell cell_type gene_expression; do
-        touch ${prefix}_\${layer}_summary.csv
-        touch ${prefix}_\${layer}_heatmap.png
-    done
+    touch ${prefix}_all_norm_value_heatmap.png
+    touch ${prefix}_all_value_heatmap.png
+    touch ${prefix}_all_norm_value_heatmap.csv
+    touch ${prefix}_all_value_heatmap.csv
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":

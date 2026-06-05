@@ -60,12 +60,12 @@ class Arguments:
             setattr(self, var, processed_value)
 
     def creat_output_dirs(self) -> None:
-        outputs = {"summary": "csv", "heatmap": "png"}
+        outputs = {"summary": "csv",
+                   "heatmap": "png"
+                   }
 
         for out, ext in outputs.items():
-            for layer in self.layers:
-                dir = f"{self.prefix}_{layer}_{out}.{ext}"
-                setattr(self, f"{layer}_{out}", dir)
+                setattr(self, out,f"{self.prefix}_{{layer}}_{{value}}_{out}.{ext}")
 
     def print(self) -> None:
         for attr in vars(self):
@@ -75,15 +75,14 @@ def extract_tool_name(path: Path) -> int:
     # TODO try to solve with regex later
     return path.name.split("_")[-3]
 
-def plot_heatmap(heatmap_data: DataFrame, layer: str, args: Arguments) -> None:
+def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str,args: Arguments) -> None:
     plt.figure(figsize=(6, 4))
     sns.heatmap(heatmap_data, annot=True, cmap='viridis', fmt=".3f")
-    plt.title(f"{layer.capitalize()} Heatmap")
+    plt.title(f"{layer.capitalize()} {"raw" if value == 'value' else "normalized"} Heatmap")
     plt.xlabel("Tool")
     plt.ylabel("Metric")
-
     plt.tight_layout()
-    plt.savefig(getattr(args, f"{layer}_heatmap"))
+    plt.savefig(args.heatmap.format(value=value, layer=layer))
 
 # ---------------------------------------- main ------------------------------------
 
@@ -100,11 +99,42 @@ for layer in args.layers:
         else:
             dict[layer] = df
 
+flipable = {
+ 'con_c_euc',
+ 'con_c_rmse',
+ 'con_ct_rmse',
+ 'con_g_rmse',
+ 'con_s_euc',
+ 'con_s_rmse_c',
+ 'con_s_rmse_ct',
+ 'con_s_rmse_g'}
+
+heatmap_data = {
+    'norm_value':{},
+    'value':{}
+}
+
 for layer in args.layers:
-    result = dict[layer].groupby(['metric', 'tool'], as_index=False)['value'].mean()
-    heatmap_data = result.pivot(index='metric', columns='tool', values='value')
-    heatmap_data.to_csv(getattr(args, f"{layer}_summary"))
-    plot_heatmap(heatmap_data, layer, args)
+    tmp = dict[layer].groupby(['metric', 'tool'], as_index=False)['value'].mean()
+    tmp['norm_value'] = tmp.groupby(['metric'], as_index=False)['value'].transform(
+        lambda x: (x - x.min()) / (x.max() - x.min())
+    )
+
+    mask = tmp['metric'].isin(flipable)
+    tmp.loc[mask, 'norm_value'] = 1 -  tmp.loc[mask, 'norm_value']
+
+    for value in list(heatmap_data.keys()):
+        heatmap_data[value][layer] = tmp.pivot(index='metric', columns='tool', values=value)
+        # heatmap_data[value][layer].to_csv(args.summary.format(value=value, layer=layer))
+        # plot_heatmap(heatmap_data[value][layer], layer, value, args)
+
+for value in list(heatmap_data.keys()):
+    tmp = pd.DataFrame()
+    for layer in args.layers:
+        tmp = pd.concat([heatmap_data[value][layer], tmp])
+    tmp.sort_values('metric')
+    tmp.to_csv(args.summary.format(value=value, layer='all'))
+    plot_heatmap(tmp, 'all', value, args)
 
 # -------------------------------------- versions ----------------------------------
 
