@@ -1,4 +1,5 @@
 include { STEM       } from '../../../modules/local/stem'
+include { CMAP       } from '../../../modules/local/cmap'
 
 workflow MAP_CELL_TO_POSITION {
     take:
@@ -29,6 +30,21 @@ workflow MAP_CELL_TO_POSITION {
             .map { meta, adata -> [ meta, "stem", adata ] }
         )
         ch_versions = ch_versions.mix(STEM.out.versions)
+    }
+
+    if (tools.contains('cmap')) {
+        CMAP(ch_tool_inputs)
+        ch_positions_csv = ch_positions_csv.mix(
+            CMAP.out.csv
+            .groupTuple()
+            .map { meta, csv -> [ meta, "cmap", csv ] }
+        )
+        ch_positions_adata = ch_positions_adata.mix(
+            CMAP.out.adata
+            .groupTuple()
+            .map { meta, adata -> [ meta, "cmap", adata ] }
+        )
+        ch_versions = ch_versions.mix(CMAP.out.versions)
     }
 
 
