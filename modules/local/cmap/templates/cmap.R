@@ -399,7 +399,7 @@ write.csv(df_out, file = args\$positions_csv, row.names = FALSE)
 np <- reticulate::import("numpy")
 sp <- reticulate::import("scipy.sparse")
 
-X_out <- t(sc_counts[, df_out\$barcode, drop = FALSE])   # cells × genes, dense
+X_out <- t(sc_counts[, df_out\$barcode, drop = FALSE])
 X_sparse <- sp\$csr_matrix(X_out)
 
 obs_out           <- sc_meta[df_out\$barcode, , drop = FALSE]
@@ -407,17 +407,17 @@ obs_out[["X"]]    <- df_out\$pred_x
 obs_out[["Y"]]    <- df_out\$pred_y
 
 var_out           <- as.data.frame(row.names = rownames(sc_counts),
-                                   x = list())   # empty var frame
+                                   x = list())
 
 ad_out <- ad\$AnnData(
     X    = X_sparse,
     obs  = obs_out,
     var  = var_out
 )
-ad_out\$obsm[["spatial"]] <- np\$array(
-    as.matrix(df_out[, c("pred_x", "pred_y")]),
-    dtype = np\$float64
-)
+spatial_matrix <- as.matrix(df_out[, c("pred_x", "pred_y")])
+dimnames(spatial_matrix) <- NULL
+np_spatial <- np\$array(spatial_matrix, dtype = np\$float64)
+ad_out\$obsm\$update(spatial = np_spatial)
 ad_out\$write_h5ad(args\$positions_adata, compression = "gzip")
 
 
