@@ -103,7 +103,7 @@ stopifnot(requireNamespace("harmony", quietly = TRUE))
 
 
 install_if_missing("smfishHmrf",
-    installer = function(pkg, ...) devtools::install_bitbucket("qzhudfci/smfishhmrf-r", upgrade = "never"))
+    installer = function(pkg, ...) install.packages(pkg))
 stopifnot(requireNamespace("smfishHmrf", quietly = TRUE))
 
 install_if_missing("singlecellmethods",
@@ -242,8 +242,8 @@ spatial_obj <- createGiottoObject(
 spatial_obj <- filterGiotto(
     gobject                = spatial_obj,
     expression_threshold   = 1,
-    gene_det_in_min_cells  = gene_det_in_min_cells,
-    min_det_genes_per_cell = min_det_genes_per_cell,
+    gene_det_in_min_cells  = args\$gene_det_in_min_cells,
+    min_det_genes_per_cell = args\$min_det_genes_per_cell,
     expression_values      = 'raw',
     verbose                = TRUE
 )
@@ -254,7 +254,7 @@ spatial_obj <- createSpatialNetwork(
     gobject              = spatial_obj,
     method               = 'kNN',
     k                    = 6,
-    maximum_distance_knn = maximum_distance,
+    maximum_distance_knn = args\$maximum_distance,
     minimum_k            = 1,
     name                 = 'KNN_network'
 )
@@ -400,7 +400,7 @@ np <- reticulate::import("numpy")
 sp <- reticulate::import("scipy.sparse")
 
 X_out <- t(sc_counts[, df_out\$barcode, drop = FALSE])   # cells × genes, dense
-X_sparse <- scipy_sp\$csr_matrix(X_out)
+X_sparse <- sp\$csr_matrix(X_out)
 
 obs_out           <- sc_meta[df_out\$barcode, , drop = FALSE]
 obs_out[["X"]]    <- df_out\$pred_x
