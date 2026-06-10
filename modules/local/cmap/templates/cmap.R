@@ -131,21 +131,21 @@ args <- list(
     sp_path = "$spatial",
     seed    = as.integer("$seed"),
 
-    # ── task.ext.args (override via ext.args in your config) ─────────────────
-    cluster_k              = parse_ext_arg("$task.ext.cluster_k",              3L,    "integer"),
-    beta                   = parse_ext_arg("$task.ext.beta",                   0,     "numeric"),
+    # ── task.ext.args ─────────────────
+    cluster_k              = parse_ext_arg("$task.ext.cluster_k",              6L,    "integer"),
+    beta                   = parse_ext_arg("$task.ext.beta",                   45,     "integer"),
     maximum_distance       = parse_ext_arg("$task.ext.maximum_distance",       370,   "numeric"),
     gene_det_in_min_cells  = parse_ext_arg("$task.ext.gene_det_in_min_cells",  5L,    "integer"),
     min_det_genes_per_cell = parse_ext_arg("$task.ext.min_det_genes_per_cell", 10L,   "integer"),
-    prob_cutoff            = parse_ext_arg("$task.ext.prob_cutoff",            0.8,   "numeric"),
     cross_para             = parse_ext_arg("$task.ext.cross_para",             4L,    "integer"),
     num_epochs             = parse_ext_arg("$task.ext.num_epochs",             2000L, "integer"),
     para_distance          = parse_ext_arg("$task.ext.para_distance",          1.0,   "numeric"),
     para_density           = parse_ext_arg("$task.ext.para_density",           1.0,   "numeric"),
-    spatial_type           = parse_ext_arg("$task.ext.spatial_type",           "honeycomb")
+    spatial_type           = parse_ext_arg("$task.ext.spatial_type",           "singlecell_level"),
+    radius                 = parse_ext_arg("$task.ext.radius",                 150,   "numeric")
 )
 
-# Output paths  (same naming convention as STEM: prefix_seedN_positions.*)
+# Output paths
 args\$positions_csv   <- paste0(args\$prefix, "_seed", args\$seed, "_positions.csv")
 args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_positions.h5ad")
 
@@ -377,7 +377,7 @@ sc_meta_coord <- calculate_cell_location(
     parallel      = TRUE,
     batch         = TRUE,
     spot_neigh_list = spot_neigh_list,
-    radius        = 1
+    radius        = args\$radius
 )
 
 
