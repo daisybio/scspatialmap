@@ -451,16 +451,63 @@ class Metrics:
         """Return (C, K) neighbor indices, excluding self."""
         return BallTree(coords).query(coords, k=k + 1, return_distance=False)[:, 1:]
 
-    def euclidean_distance(gt_coords: np.ndarray,
-                           pred_coords: np.ndarray) -> np.ndarray:
+    def _batch_corrcoef(A: np.ndarray, B: np.ndarray) -> np.ndarray:
         """
-        Euclidean distance between predicted and ground truth position.
+        Pearson correlation between paired rows of A and B.
 
         Args:
-            gt_coords   : (C, 2)
-            pred_coords : (R, C, 2)
+            A (np.ndarray) : (N, D)
+            B (np.ndarray) : (N, D)
+
         Returns:
-            (R, C)
+            np.ndarray : (N, ) Pearson correlation for each paired row.
+        """
+        return np.array([
+            np.corrcoef(a, b)[0, 1] for a, b in zip(A, B)
+        ])
+
+    def _composition(coords: np.ndarray, type_ids: np.ndarray, T: int, k: int) -> np.ndarray:
+        """
+        Compute cell type count vectors for each cell's K nearest neighbours.
+
+        Args:
+            coords (np.ndarray)   : (C, 2) Spatial coordinates
+            type_ids (np.ndarray) : (C,) Integer encoded cell type per cell
+            T (int)               : Number of unique cell types
+            k (int)               : Neighborhood size
+
+        Returns:
+            np.ndarray: (C, T) Count of each cell type in each cell's K neighbourhood
+        """
+        nbrs     = Metrics._knn(coords, k)
+        nbr_ids  = type_ids[nbrs]
+        one_hot  = (nbr_ids[:, :, None] == np.arange(T))
+        return one_hot.sum(axis=1).astype(float)
+
+    def _mean_neighborhood_expr(coords: np.ndarray, cell_x_gene: np.ndarray, k: int) -> np.ndarray:
+        """
+        Compute mean gene expression preofile of each cell's K nearet neighbours.
+
+        Args:
+            coords (np.ndarray)      : (C, 2) Spatial coordinates
+            cell_x_gene (np.ndarray) : (C, G) Gene expression matrix
+            k (int)                  : Neighbourhood size
+
+        Returns:
+            np.ndarray : (C, G) Mean expression of each cell's K neighbourhood
+        """
+        nbrs = Metrics._knn(coords, k)
+        return cell_x_gene[nbrs].mean(axis=1)
+
+    def euclidean_distance(gt_coords: np.ndarray, pred_coords: np.ndarray) -> np.ndarray:
+        """
+        Euclidean distance between predicted and ground truth position per cell.
+
+        Args:
+            gt_coords (np.ndarray)   : (C, 2) Ground truth coordinates
+            pred_coords (np.ndarray) : (R, C, 2) Predicted coordinates for R runs
+        Returns:
+            np.ndarray : (R, C) Euclidean distance for each run and cell
         """
         return np.linalg.norm(pred_coords - gt_coords[np.newaxis], axis=-1)
 
@@ -468,14 +515,17 @@ class Metrics:
         """
         Mean pairwise Euclidean distance across runs per cell.
 
+        Measures how reproducible a tool's predictions are across multiple runs.
+        Lower values indicate more consistent predictions.
+
         Args:
-            pred_coords : (R, C, 2)
+            pred_coords (np.ndarray) : (R, C, 2) Predicted coordinates for R runs
+
         Returns:
-            (C,)  lower = more consistent across runs
+            np.ndarray: (C,) Mean pairwise distance across all run pairs per cell
         """
         R = pred_coords.shape[0]
 
-        # Handle single run edge case
         if R <= 1:
             return np.zeros(pred_coords.shape[1])
 
@@ -490,12 +540,16 @@ class Metrics:
         """
         Barcode-ID neighborhood overlap evaluated for a list of neighborhood values.
 
+        For each cell, counts how many of its K nearest neighbours in the predicted coordinates match its K nearest neighbours
+        in the ground truth coordinates.
+
         Args:
-            gt_coords   : (C, 2)
-            pred_coords : (R, C, 2)
-            k_values    : List of neighborhood sizes (K)
+            gt_coords (np.ndarray)   : (C, 2) Ground truth coordinates
+            pred_coords (np.ndarray) : (R, C, 2) Predicted coordinates for R runs
+            k_values (list[int])     : List of neighborhood sizes K to evaluate
+
         Returns:
-            dict[int, np.ndarray] : Mapping of K to an array of shape (R, C) with scores in [0, K]
+            dict[int, np.ndarray] : Overlap count in [0, K] for each run and cell
         """
         final_results = {}
         R, C, _ = pred_coords.shape
@@ -515,77 +569,64 @@ class Metrics:
 
     def neighborhood_overlap_celltype(gt_coords: np.ndarray, pred_coords: np.ndarray, cell_types: np.ndarray, k_values: list[int]) -> dict[int, np.ndarray]:
         """
-        Cell-type composition neighborhood overlap evaluated for a list of neighborhood values.
+        Cell-type composition similarity between ground truth and predicted neighbourhoods.
+
+        For each cell, builds a count vector of length T (number of unique cell types)
+        representing how many of its K neighbours belong to each type and evaluates the Pearson correlation
+        between the ground truth and predicted cell count vectors.
 
         Args:
-            gt_coords   : (C, 2)
-            pred_coords : (R, C, 2)
-            cell_types  : (C,)
-            k_values    : List of neighborhood sizes (K)
+            gt_coords (np.ndarray)   : (C, 2) Ground truth coordinates
+            pred_coords (np.ndarray) : (R, C, 2) Predicted coordinates for R runs
+            cell_types (np.ndarray)  : (C,) Cell type label per cell
+            k_values (list[int])     : List of neighborhood sizes K to evaluate
+
         Returns:
-            dict[int, np.ndarray] : Mapping of K to an array of shape (R, C) with scores in [0, K]
+            dict[int, np.ndarray] : Pearson correlation in [-1, 1] for each run and cell
         """
-        final_results = {}
         R, C, _ = pred_coords.shape
+        unique_types, type_ids = np.unique(cell_types, return_inverse=True)
+        T = len(unique_types)
 
-        for k in k_values:
-            gt_nbrs  = Metrics._knn(gt_coords, k)
-            results  = np.empty((R, C))
-
-            for r, coords in enumerate(pred_coords):
-                pred_nbrs = Metrics._knn(coords, k)
-                for c in range(C):
-                    gt_ct   = Counter(cell_types[gt_nbrs[c]])
-                    pred_ct = Counter(cell_types[pred_nbrs[c]])
-                    results[r, c] = sum(min(gt_ct[t], pred_ct[t]) for t in gt_ct)
-
-            final_results[k] = results
-
-        return final_results
+        return {
+            k: np.stack([
+                Metrics._batch_corrcoef(Metrics._composition(gt_coords, type_ids, T, k),
+                                        Metrics._composition(pred_coords[r], type_ids, T, k))
+                for r in range(R)
+            ])
+            for k in k_values
+        }
 
     def neighborhood_overlap_gene(gt_coords: np.ndarray, pred_coords: np.ndarray, cell_x_gene: np.ndarray, k_values: list[int]) -> dict[int, np.ndarray]:
         """
-        Transcriptomic niche similarity using physical distance profiles.
+        Gene expression similarity between groudn truth and predicted neighbourhoods.
 
-        Computes pairwise cosine similarity between each target cell and its K nearest neighbors
-        (natively ordered from closest to farthest distance). Then, evaluates the structural
-        alignment between Ground Truth and Mapped profiles using a second layer of vector cosine similarity.
+        For each cell, computes the mean gene expression profile of its K nearest
+        neighbours. Then evaluates how well the predicted neighbourhood profile
+        matches the ground truth using Pearson correlation. A high score indicates
+        that the mapped cell is surrounded by transcriptomically similar neighbours
+        to those in the ground truth.
 
         Args:
-            gt_coords   : (C, 2) Ground truth coordinates
-            pred_coords : (R, C, 2) Predicted coordinates for R replicates/tools
-            cell_x_gene : (C, G) Gene expression matrix
-            k_values    : List of neighborhood sizes (K)
+            gt_coords (np.ndarray)   : (C, 2) Ground truth coordinates
+            pred_coords (np.ndarray) : (R, C, 2) Predicted coordinates for R runs
+            cell_x_gene (np.ndarray) : (C, G) Gene expression matrix
+            k_values (list[int])     : List of neighborhood sizes K to evaluate
         Returns:
-            dict[int, np.ndarray] : Mapping of K to an array of shape (R, C) with scores in [0, K]
+            dict[int, np.ndarray] : Pearson correlation in [-1, 1] for each replicate and cell
         """
-        final_results = {}
         R, C, _ = pred_coords.shape
 
-        gene_tensor = torch.tensor(cell_x_gene, dtype=torch.float32)
-        target_genes = gene_tensor.unsqueeze(1)
-
-        for k in k_values:
-            gt_nbrs = Metrics._knn(gt_coords, k)
-            gt_nbrs_genes = gene_tensor[gt_nbrs]
-
-            gt_profiles = torch.nn.functional.cosine_similarity(target_genes, gt_nbrs_genes, dim=2)
-
-            results = np.empty((R, C))
-
-            for r, coords in enumerate(pred_coords):
-                pred_nbrs = Metrics._knn(coords, k)
-                pred_nbrs_genes = gene_tensor[pred_nbrs]
-
-                pred_profiles = torch.nn.functional.cosine_similarity(target_genes, pred_nbrs_genes, dim=2)
-
-                cos_alignment = torch.nn.functional.cosine_similarity(gt_profiles, pred_profiles, dim=1).numpy()
-
-                results[r] = k * np.clip(cos_alignment, 0.0, 1.0)
-
-            final_results[k] = results
-
-        return final_results
+        return {
+            k: np.stack([
+                Metrics._batch_corrcoef(
+                    Metrics._mean_neighborhood_expr(gt_coords, cell_x_gene, k),
+                    Metrics._mean_neighborhood_expr(pred_coords[r], cell_x_gene, k)
+                )
+                for r in range(R)
+            ])
+            for k in k_values
+        }
 
 # ---------------------------------------- main ------------------------------------
 
@@ -749,7 +790,6 @@ if args.is_continuous:
     })
 
 else:
-    #TODO @askmadsen make this a nextflow parameter
     cell_types_array = sc_gt[c_idx].obs["cell_type"].values
     cell_x_gene_dense = cell_x_gene.toarray()
 
