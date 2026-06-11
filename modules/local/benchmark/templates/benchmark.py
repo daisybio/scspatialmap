@@ -107,7 +107,14 @@ flipable = {
  'con_s_euc',
  'con_s_rmse_c',
  'con_s_rmse_ct',
- 'con_s_rmse_g'}
+ 'con_s_rmse_g',
+ 'con_c_corr',
+ 'con_ct_corr',
+ 'con_c_cert',
+ 'con_ct_cert',
+ 'con_c_agre',
+ 'con_ct_agre'
+ }
 
 heatmap_data = {
     'norm_value':{},

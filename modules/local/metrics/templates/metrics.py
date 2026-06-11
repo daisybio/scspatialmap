@@ -126,11 +126,10 @@ class Metrics:
 
         self.layers = {
             "c": {
-                # "con_c_corr",
-                # "con_c_agre",
-                # "con_c_cert",
-
+                "con_c_corr",
                 "con_c_cons",
+                "con_c_agre",
+                "con_c_cert",
                 "con_c_rmse",
                 "con_c_hits",
                 "con_c_euc",
@@ -143,17 +142,16 @@ class Metrics:
                 "con_s_hits",
             },
             "g": {
-                # "con_g_corr",
-
+                "con_g_corr",
                 "con_g_cons",
                 "con_g_rmse",
             },
             "ct": {
-                # "con_ct_corr",
-                # "con_ct_agre",
-                # "con_ct_cert",
-
+                "con_ct_corr",
                 "con_ct_cons",
+                "con_ct_agre",
+                "con_ct_cert",
+
                 "con_ct_rmse",
             }
         }
@@ -274,6 +272,7 @@ class Metrics:
         return np.array(tmp)
 
     # copied from https://github.com/daisybio/Tangram_Refinement_Strategies/blob/5e9eae39cace605d0563563c6df1a49c11651abf/benchmarking/metrics.py
+    # and adapted with minor changes
     # METRICS FOR GROUND TRUTH COMPARISONS
 
     def cosine_similarity(true_values, pred_values, axis):
@@ -311,7 +310,7 @@ class Metrics:
                 tmp.append(sklearn.metrics.log_loss([true_probs[i].argmax()], np.array([pred_probs_cube[run,i]]),
                                                     labels=range(true_probs.shape[1]), normalize=False))
             entropy.append(tmp)
-        return np.array(entropy) / np.array(entropy).mean(axis=0).max()
+        return np.array(entropy)
 
     def multi_label_categorical_cross_entropy(true_probs, pred_probs_cube):
         """
@@ -332,8 +331,7 @@ class Metrics:
                                                     np.array([pred_probs_cube[run,i], 1-pred_probs_cube[run,i]]).T,
                                                     labels=[0,1], normalize=True))
             entropy.append(tmp)
-        return np.array(entropy) / np.array(entropy).mean(axis=0).max()
-
+        return np.array(entropy)
 
     # METRICS FOR TRAINING RUN COMPARISONS
 
@@ -379,13 +377,13 @@ class Metrics:
         Returns:
             Array: Vote entropy values (r,i)
         Example:
-            Cell mapping agreement: n_runs x n_cells x n_spots => n_runs x n_cells
+            Cell mapping agreement: n_runs x n_cells x n_spots => n_cells
         """
         votes_encoded = np.zeros(pred_probs_cube.shape)
         votes = pred_probs_cube.argmax(axis=2)
         for run in range(pred_probs_cube.shape[0]):
             votes_encoded[run,np.arange(pred_probs_cube.shape[1]),votes[run]] = 1
-        return Metrics.one_minus(scipy.stats.entropy(votes_encoded.mean(axis=0), axis=1) / np.log(pred_probs_cube.shape[2]))
+        return scipy.stats.entropy(votes_encoded.mean(axis=0), axis=1) / np.log(pred_probs_cube.shape[2])
 
     def multi_label_vote_entropy(pred_probs_cube):
         """
@@ -393,12 +391,12 @@ class Metrics:
         Args:
             pred_probs_cube (Array): Values (r,i,j)
         Returns:
-            Array: Multi-label vote entropy values (r,i,j)
+            Array: Multi-label vote entropy values (i,j)
         Example:
-            Cell type mapping agreement: n_runs x n_celltypes x n_spots => n_runs x n_celltypes x n_spots
+            Cell type mapping agreement: n_runs x n_celltypes x n_spots => n_celltypes x n_spots
         """
         votes_encoded = np.round(pred_probs_cube)
-        return Metrics.one_minus(scipy.stats.entropy(np.array([votes_encoded.mean(axis=0), 1 - votes_encoded.mean(axis=0)]), axis=0) / np.log(2))
+        return scipy.stats.entropy(np.array([votes_encoded.mean(axis=0), 1 - votes_encoded.mean(axis=0)]), axis=0) / np.log(2)
 
     def consensus_entropy(pred_probs_cube):
         """
@@ -411,7 +409,7 @@ class Metrics:
             Cell mapping certainty: n_runs x n_cells x n_spots => n_runs x n_cells
         """
         consensus_mapping = pred_probs_cube.mean(axis=0)
-        return Metrics.one_minus(scipy.stats.entropy(consensus_mapping, axis=1) / np.log(pred_probs_cube.shape[2]))
+        return scipy.stats.entropy(consensus_mapping, axis=1) / np.log(pred_probs_cube.shape[2])
 
     def multi_label_consensus_entropy(pred_probs_cube):
         """
@@ -419,16 +417,12 @@ class Metrics:
         Args:
             pred_probs_cube (Array): Values (r,i,j)
         Returns:
-            Array: Multi-label consensus entropy values (r,i,j)
+            Array: Multi-label consensus entropy values (i,j)
         Example:
-            Cell type mapping certainty: n_runs x n_celltypes x n_spots => n_runs x n_celltypes x n_spots
+            Cell type mapping certainty: n_runs x n_celltypes x n_spots => n_celltypes x n_spots
         """
         consensus_mapping = pred_probs_cube.mean(axis=0)
-        return Metrics.one_minus(scipy.stats.entropy(np.array([consensus_mapping, 1 - consensus_mapping]), axis=0) / np.log(2))
-
-    # I added this myself
-    def one_minus(arr):
-        return 1- arr
+        return scipy.stats.entropy(np.array([consensus_mapping, 1 - consensus_mapping]), axis=0) / np.log(2)
 
 # ---------------------------------------- main ------------------------------------
 
@@ -436,15 +430,18 @@ m = Metrics()
 allowed_metrics = set()
 for layer in m.layers:
     allowed_metrics.update(m.layers[layer])
+
 args = Arguments(allowed_metrics)
 
 # Definitions
-# c_gt     (mapping ground truth)         : cell × spot
-# g_gt    (gene expression ground truth) : gene × spot
-# ct_gt    (cell type ground truth)       : cell type × spot
-# c_cube   (predicted mapping)            : run × cell × spot
-# g_cube  (predicted gene expression)    : run × gene × spot
-# ct_cube  (predicted cell types)         : run × cell type × spot
+# c_gt    (mapping ground truth)        : cell × spot
+# g_gt    (gene expression ground truth): gene × spot
+# ct_gt   (cell type ground truth)      : cell type × spot
+# c_cube  (predicted mapping)           : run × cell × spot
+# g_cube  (predicted gene expression)   : run × gene × spot
+# ct_cube (predicted cell types)        : run × cell type × spot
+#
+# Cell type matrices are min max normalized per cell type
 #
 # After creation, all matrices need to follow the same order
 # for cells, spots, genes and cell types (use idx variables)!
@@ -507,13 +504,18 @@ if args.is_continuous:
     g_gt = (c_gt.T @ cell_x_gene).T
 
     ct_gt = (spot_gt[s_idx].obs[ct_idx].T).values
+    ct_gt_tmp = (c_gt.T @ cell_x_ct).T.toarray()
 
-    # TODO @LuisHeinzlmeier maybe remove later
-    if not np.array_equal(ct_gt, (c_gt.T @ cell_x_ct).T.toarray()):
-        raise ValueError("Sanity check failed")
+    if not np.array_equal(ct_gt, ct_gt_tmp):
+        n_diff = np.count_nonzero(ct_gt != ct_gt_tmp)
+        raise ValueError(
+            f"Cell-type ground truth mismatch: "
+            f"{n_diff} entries differ between "
+            "`spot_gt[s_idx].obs[ct_idx]` and `c_gt.T @ cell_x_ct)`."
+        )
 
-    vmin = ct_gt.min()
-    vmax = ct_gt.max()
+    vmin = ct_gt.min(axis=1, keepdims=True)
+    vmax = ct_gt.max(axis=1, keepdims=True)
     ct_gt = (ct_gt - vmin) / (vmax - vmin)
 
     c_gt = c_gt.toarray()
@@ -531,8 +533,8 @@ if args.is_continuous:
         c_cube[i] = cell_x_spot
         g_cube[i] = (cell_x_spot.T @ cell_x_gene).T
         ct_cube[i] = (cell_x_spot.T @ cell_x_ct).T
-        vmin = ct_cube[i].min()
-        vmax = ct_cube[i].max()
+        vmin = ct_cube[i].min(axis=1, keepdims=True)
+        vmax = ct_cube[i].max(axis=1, keepdims=True)
         ct_cube[i] = (ct_cube[i] - vmin) / (vmax - vmin)
 
 else:
@@ -542,16 +544,6 @@ else:
 
 # --- compute metrics ---
 tasks = {
-    # TODO @LuisHeinzlmeier check again
-    "con_g_corr": (Metrics.cosine_similarity, (g_gt, g_cube, 2)),
-    "con_c_corr": (Metrics.categorical_cross_entropy, (c_gt, c_cube)),
-    "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, ct_cube)),
-    "con_c_agre": (Metrics.vote_entropy, (c_cube,)),
-    "con_ct_agre": (Metrics.multi_label_vote_entropy, (ct_cube,)),
-    "con_c_cert": (Metrics.consensus_entropy, (c_cube,)),
-    "con_ct_cert": (Metrics.multi_label_consensus_entropy, (ct_cube,)),
-
-    # checked
     "con_c_rmse"   : (Metrics.rmse, (c_cube , c_gt , 1)),
     "con_s_rmse_c" : (Metrics.rmse, (c_cube , c_gt , 0)),
     "con_s_rmse_g" : (Metrics.rmse, (g_cube , g_gt , 0)),
@@ -568,6 +560,18 @@ tasks = {
     "con_g_cons": (Metrics.pearson_corr_over_axis, (g_cube, 1)),
     "con_c_cons": (Metrics.pearson_corr_over_axis, (c_cube, 1)),
     "con_ct_cons": (Metrics.pearson_corr_over_axis, (ct_cube, 1)),
+
+    "con_g_corr_s": (Metrics.cosine_similarity, (g_gt, g_cube, 2)),
+    "con_s_corr_g": (Metrics.cosine_similarity, (g_gt, g_cube, 1)),
+
+    "con_c_agre": (Metrics.vote_entropy, (c_cube,)),
+    "con_ct_agre": (Metrics.multi_label_vote_entropy, (ct_cube,)),
+
+    "con_c_cert": (Metrics.consensus_entropy, (c_cube,)),
+    "con_ct_cert": (Metrics.multi_label_consensus_entropy, (ct_cube,)),
+
+    "con_c_corr": (Metrics.categorical_cross_entropy, (c_gt, c_cube)),
+    "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, ct_cube)),
 }
 
 for name, (func, inputs) in tasks.items():
