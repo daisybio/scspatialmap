@@ -139,7 +139,7 @@ for value in list(heatmap_data.keys()):
     tmp = pd.DataFrame()
     for layer in args.layers:
         tmp = pd.concat([heatmap_data[value][layer], tmp])
-    tmp.sort_values('metric')
+    tmp = tmp.sort_values('metric')
     tmp.to_csv(args.summary.format(value=value, layer='all'))
     plot_heatmap(tmp, 'all', value, args)
 
