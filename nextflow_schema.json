@@ -231,6 +231,81 @@
                 }
             }
         },
+        "cmap_options": {
+            "title": "CMAP options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marker-alt",
+            "description": "Options for the CMAP cell mapping tool.",
+            "properties": {
+                "cmap_cluster_k": {
+                    "type": "integer",
+                    "description": "Number of spatial clusters used for HMRF gene selection.",
+                    "help_text": "Defaults to 6 if not set.",
+                    "default": 6
+                },
+                "cmap_beta": {
+                    "type": "integer",
+                    "description": "Spatial smoothing strength for HMRF clustering.",
+                    "help_text": "Defaults to 45 if not set.",
+                    "default": 45
+                },
+                "cmap_maximum_distance": {
+                    "type": "integer",
+                    "description": "Maximum neighbor distance used when building the spatial graph.",
+                    "help_text": "Defaults to 370 if not set.",
+                    "default": 370
+                },
+                "cmap_gene_det_in_min_cells": {
+                    "type": "integer",
+                    "description": "Minimum number of cells in which a gene must be detected to keep it.",
+                    "help_text": "Defaults to 5 if not set.",
+                    "default": 5
+                },
+                "cmap_min_det_genes_per_cell": {
+                    "type": "integer",
+                    "description": "Minimum number of detected genes required per spatial spot or cell.",
+                    "help_text": "Defaults to 10 if not set.",
+                    "default": 10
+                },
+                "cmap_cross_para": {
+                    "type": "integer",
+                    "description": "Number of cross-validation folds for SVM parameter tuning.",
+                    "help_text": "Defaults to 4 if not set.",
+                    "default": 4
+                },
+                "cmap_num_epochs": {
+                    "type": "integer",
+                    "description": "Number of training iterations for the cell-to-spot mapping solver.",
+                    "help_text": "Defaults to 2000 if not set.",
+                    "default": 2000
+                },
+                "cmap_para_distance": {
+                    "type": "number",
+                    "description": "Weight for the distance penalty in cell-to-spot mapping.",
+                    "help_text": "Defaults to 1.0 if not set.",
+                    "default": 1.0
+                },
+                "cmap_para_density": {
+                    "type": "number",
+                    "description": "Weight for the density penalty in cell-to-spot mapping.",
+                    "help_text": "Defaults to 1.0 if not set.",
+                    "default": 1.0
+                },
+                "cmap_spatial_type": {
+                    "type": "string",
+                    "description": "Type of spatial neighborhood layout used for spot relations.",
+                    "help_text": "Defaults to 'singlecell_level' if not set.",
+                    "default": "singlecell_level",
+                    "enum": ["honeycomb","square","singlecell_level"]
+                },
+                "cmap_radius": {
+                    "type": "integer",
+                    "description": "Radius used to define spatial neighbors when estimating cell locations.",
+                    "help_text": "Defaults to 150 if not set.",
+                    "default": 150
+                }
+            }
+        },
         "institutional_config_options": {
             "title": "Institutional config options",
             "type": "object",

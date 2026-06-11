@@ -177,9 +177,16 @@ library(Giotto)
 ################################################
 
 
+Sys.setenv(PYTHONHASHSEED = args\$seed)
+Sys.setenv(
+    `_JAVA_OPTIONS` = "-Xms4g -Xmx8g",
+    OMP_NUM_THREADS = "1",
+    OPENBLAS_NUM_THREADS = "1",
+    MKL_NUM_THREADS = "1",
+    BLIS_NUM_THREADS = "1",
+    NUMEXPR_NUM_THREADS = "1"
+)
 reticulate::use_python(Sys.which("python"), required = TRUE)
-
-Sys.setenv(`_JAVA_OPTIONS` = "-Xms4g -Xmx8g")
 
 set.seed(args\$seed)
 py_seed_fn(args\$seed)
@@ -263,6 +270,7 @@ kmtest <- binSpect(spatial_obj, calc_hub = TRUE, hub_min_int = 5, spatial_networ
 
 spatial_genes_selected <- hmrf_spatial_gene(spatial_obj, kmtest, k = args\$cluster_k)
 
+
 HMRF_spatial_genes <- doHMRF(
     gobject              = spatial_obj,
     expression_values    = 'scaled',
@@ -271,7 +279,8 @@ HMRF_spatial_genes <- doHMRF(
     spatial_network_name = 'KNN_network',
     betas                = c(0, 45, 2),
     python_path          = python_path,
-    output_folder        = file.path(hmrf_folder, 'Spatial_genes/SG_topgenes_elbow_k_scaled')
+    output_folder        = file.path(hmrf_folder, 'Spatial_genes/SG_topgenes_elbow_k_scaled'),
+    seed                 = args\$seed
 )
 
 spatial_obj <- addHMRF(
@@ -286,7 +295,6 @@ hmrf_col   <- paste0('HMRF_k', args\$cluster_k, '_b.', args\$beta)
 spatial_location  <- spatial_location[as.data.frame(spatial_obj@cell_metadata)[, 'cell_ID'], ]
 spatial_location  <- cbind(spatial_location, HMRF_cluster = spatial_obj@cell_metadata[[hmrf_col]])
 st_norm    <- st_norm[, rownames(spatial_location)]
-
 
 ################################################
 ################################################
@@ -351,7 +359,7 @@ cell_spot_map <- map_cell_to_spot(
     pred_sc_svm  = pred_sc_svm,
     pred_st_svm  = pred_st_svm,
     python_path  = python_path,
-    batch        = TRUE,
+    batch        = FALSE,
     num_epochs   = args\$num_epochs,
     para_distance = args\$para_distance,
     para_density  = args\$para_density
@@ -374,8 +382,8 @@ sc_meta_coord <- calculate_cell_location(
     sc_meta       = sc_meta,
     sc_norm       = sc_norm,
     st_norm       = st_norm,
-    parallel      = TRUE,
-    batch         = TRUE,
+    parallel      = FALSE,
+    batch         = FALSE,
     spot_neigh_list = spot_neigh_list,
     radius        = args\$radius
 )
