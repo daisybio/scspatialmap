@@ -65,7 +65,7 @@ class Arguments:
                    }
 
         for out, ext in outputs.items():
-                setattr(self, out,f"{self.prefix}_{{layer}}_{{value}}_{out}.{ext}")
+                setattr(self, out,f"{self.prefix}_{out}.{ext}")
 
     def print(self) -> None:
         for attr in vars(self):
@@ -82,7 +82,7 @@ def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str,args: Arguments
     plt.xlabel("Tool")
     plt.ylabel("Metric")
     plt.tight_layout()
-    plt.savefig(args.heatmap.format(value=value, layer=layer))
+    plt.savefig(args.heatmap)
 
 # ---------------------------------------- main ------------------------------------
 
@@ -140,7 +140,7 @@ for value in list(heatmap_data.keys()):
     for layer in args.layers:
         tmp = pd.concat([heatmap_data[value][layer], tmp])
     tmp = tmp.sort_values('metric')
-    tmp.to_csv(args.summary.format(value=value, layer='all'))
+    tmp.to_csv(args.summary)
     plot_heatmap(tmp, 'all', value, args)
 
 # -------------------------------------- versions ----------------------------------

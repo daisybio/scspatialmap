@@ -19,7 +19,6 @@ class Arguments:
 
     def __init__(self) -> None:
         self.parse_input_args()
-        self.creat_output_dirs()
 
     def parse_input_args(self) -> None:
         self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
@@ -63,14 +62,8 @@ class Arguments:
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
 
-    def creat_output_dirs(self) -> None:
-        directories = {
-            "con_gt": "gt_cell_x_spot.h5ad",
-            "con_random": "random_cell_x_spot.h5ad"
-        }
-
-        for output, directory in directories.items():
-            setattr(self, output, f"{self.prefix}_seed{{}}_{directory}")
+    def creat_output_dir(self, seed:int,  tool: str) -> str:
+        return f"{self.prefix}_seed{seed}_{tool}_cell_x_spot.h5ad"
 
     def print(self) -> None:
         for attr in vars(self):
@@ -103,7 +96,7 @@ if args.is_continuous:
     ).astype(int).T.loc[:,spot_gt.obs_names]
 
     for seed in args.seeds:
-        ad.AnnData(c_gt).write_h5ad(args.con_gt.format(seed))
+        ad.AnnData(c_gt).write_h5ad(args.creat_output_dir(seed=seed, tool='gt'))
 
         # random matrices
         rng = np.random.default_rng(seed)
@@ -117,7 +110,7 @@ if args.is_continuous:
             columns=pseudospots
         )
 
-        ad.AnnData(prob_matrix).write_h5ad(args.con_random.format(seed))
+        ad.AnnData(prob_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random'))
 
         if set(pseudospots) != set(spot_gt.obs_names):
             raise ValueError(f"A spot might be missing!")
