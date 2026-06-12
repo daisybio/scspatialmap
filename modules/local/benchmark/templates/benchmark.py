@@ -24,7 +24,6 @@ class Arguments:
 
     def __init__(self) -> None:
         self.parse_input_args()
-        self.creat_output_dirs()
 
     def parse_input_args(self) -> None:
         self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
@@ -59,13 +58,9 @@ class Arguments:
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
 
-    def creat_output_dirs(self) -> None:
-        outputs = {"summary": "csv",
-                   "heatmap": "png"
-                   }
 
-        for out, ext in outputs.items():
-                setattr(self, out,f"{self.prefix}_{out}.{ext}")
+    def creat_output_dir(self,type: str, out: str,ext: str) -> str:
+        return f"{self.prefix}_{type}_{out}.{ext}"
 
     def print(self) -> None:
         for attr in vars(self):
@@ -75,14 +70,15 @@ def extract_tool_name(path: Path) -> int:
     # TODO try to solve with regex later
     return path.name.split("_")[-3]
 
-def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str,args: Arguments) -> None:
+
+def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str, args: Arguments) -> None:
     plt.figure(figsize=(6, 4))
     sns.heatmap(heatmap_data, annot=True, cmap='viridis', fmt=".3f")
     plt.title(f"{layer.capitalize()} {"raw" if value == 'value' else "normalized"} Heatmap")
     plt.xlabel("Tool")
     plt.ylabel("Metric")
     plt.tight_layout()
-    plt.savefig(args.heatmap)
+    plt.savefig(args.creat_output_dir(type=value, out="heatmap", ext="png"))
 
 # ---------------------------------------- main ------------------------------------
 
@@ -140,7 +136,7 @@ for value in list(heatmap_data.keys()):
     for layer in args.layers:
         tmp = pd.concat([heatmap_data[value][layer], tmp])
     tmp = tmp.sort_values('metric')
-    tmp.to_csv(args.summary)
+    tmp.to_csv(args.creat_output_dir(type=value, out="summary", ext="csv"))
     plot_heatmap(tmp, 'all', value, args)
 
 # -------------------------------------- versions ----------------------------------
