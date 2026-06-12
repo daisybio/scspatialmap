@@ -3,10 +3,10 @@
         "content": [
             [
                 "benchmark",
-                "benchmark/test1_all_norm_value_heatmap.png",
-                "benchmark/test1_all_norm_value_summary.csv",
-                "benchmark/test1_all_value_heatmap.png",
-                "benchmark/test1_all_value_summary.csv",
+                "benchmark/test1_norm_value_heatmap.png",
+                "benchmark/test1_norm_value_summary.csv",
+                "benchmark/test1_value_heatmap.png",
+                "benchmark/test1_value_summary.csv",
                 "continuous",
                 "continuous/test1_gt_c_metrics.csv",
                 "continuous/test1_gt_ct_metrics.csv",
@@ -42,8 +42,8 @@
                 "polyomino/test1_seed2_polyomino_cell_x_spot.h5ad"
             ],
             [
-                "test1_all_norm_value_summary.csv:md5,74dd807e673e7d9ac960b01ce34d71cf",
-                "test1_all_value_summary.csv:md5,8cb70054d083a39670bb8c64dc31260f",
+                "test1_norm_value_summary.csv:md5,74dd807e673e7d9ac960b01ce34d71cf",
+                "test1_value_summary.csv:md5,8cb70054d083a39670bb8c64dc31260f",
                 "test1_gt_c_metrics.csv:md5,8039ddb1fe60e80fb79e42f4e4977bbc",
                 "test1_gt_ct_metrics.csv:md5,e32dc63d0d4f130be04532b9f26f9f9c",
                 "test1_gt_g_metrics.csv:md5,14c59740d5469e498d09c2eaa40c3ff9",
@@ -69,7 +69,7 @@
                 "test1_seed2_polyomino_cell_x_spot.csv:md5,00e3da9bbc28dce329a6e950e4fa691d"
             ]
         ],
-        "timestamp": "2026-06-11T09:04:47.921847079",
+        "timestamp": "2026-06-12T08:32:17.024562237",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.1"
