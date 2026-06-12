@@ -26,10 +26,10 @@ process BENCHMARK {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch ${prefix}_all_norm_value_heatmap.png
-    touch ${prefix}_all_value_heatmap.png
-    touch ${prefix}_all_norm_value_heatmap.csv
-    touch ${prefix}_all_value_heatmap.csv
+    touch ${prefix}_norm_value_heatmap.png
+    touch ${prefix}_value_heatmap.png
+    touch ${prefix}_norm_value_heatmap.csv
+    touch ${prefix}_value_heatmap.csv
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":

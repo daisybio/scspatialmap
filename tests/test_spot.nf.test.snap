@@ -43,18 +43,18 @@
             ],
             [
                 "test1_norm_value_summary.csv:md5,74dd807e673e7d9ac960b01ce34d71cf",
-                "test1_value_summary.csv:md5,8cb70054d083a39670bb8c64dc31260f",
+                "test1_value_summary.csv:md5,03035d682864425b0b75f97a313bc824",
                 "test1_gt_c_metrics.csv:md5,8039ddb1fe60e80fb79e42f4e4977bbc",
-                "test1_gt_ct_metrics.csv:md5,e32dc63d0d4f130be04532b9f26f9f9c",
-                "test1_gt_g_metrics.csv:md5,14c59740d5469e498d09c2eaa40c3ff9",
+                "test1_gt_ct_metrics.csv:md5,08e8a08339c091e08b907551fdbd8d85",
+                "test1_gt_g_metrics.csv:md5,36dd37530bf2494af9b1771736438ee4",
                 "test1_gt_s_metrics.csv:md5,af5d615867b6130713ad882b638f7a18",
-                "test1_polyomino_c_metrics.csv:md5,d1d81f7468c8c63e8c4cd9207d7c5aa9",
-                "test1_polyomino_ct_metrics.csv:md5,e366451e01bc8aa3f4a60af995fdbf4e",
-                "test1_polyomino_g_metrics.csv:md5,3c6c75181eec6dfd279374b3b29a157c",
+                "test1_polyomino_c_metrics.csv:md5,33c7e5fc4085b2a064be3419a34689eb",
+                "test1_polyomino_ct_metrics.csv:md5,c8a8302c77a771296f8df37605f1c179",
+                "test1_polyomino_g_metrics.csv:md5,8caf4e6cc094ee30d7bf56a96a78dbc5",
                 "test1_polyomino_s_metrics.csv:md5,fdc982677313a993e99ee1f57f817d5a",
-                "test1_random_c_metrics.csv:md5,62601d8c8cdb61f1b034ee903530ee09",
-                "test1_random_ct_metrics.csv:md5,44fedf4a35a891873eb91e4ac122f7fc",
-                "test1_random_g_metrics.csv:md5,9901d0a380265c76a3c4408536df3f16",
+                "test1_random_c_metrics.csv:md5,c0d7e76b5e32851aed4a1449ac6ed1ed",
+                "test1_random_ct_metrics.csv:md5,b934b588f34aa6cf22800d79a5a2ad2b",
+                "test1_random_g_metrics.csv:md5,925a0a66a2ab22dc04e8af88a85e1780",
                 "test1_random_s_metrics.csv:md5,57babbb383c65b9e5e1860dc18858b22",
                 "test1_polyomino_to_categorical_max.csv:md5,5de97206bb9735f72793fa3ee03c3bc7",
                 "test1_sc.h5ad:md5,4d1e603c20a9efc9fd896de555bbb778",
@@ -69,10 +69,10 @@
                 "test1_seed2_polyomino_cell_x_spot.csv:md5,00e3da9bbc28dce329a6e950e4fa691d"
             ]
         ],
-        "timestamp": "2026-06-12T08:32:17.024562237",
+        "timestamp": "2026-06-12T11:01:22.328120941",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.1"
+            "nextflow": "26.04.3"
         }
     }
 }
