@@ -595,6 +595,8 @@ for layer in list(m.layer_to_dict.keys()):
             tmp['metric'] = metric
             tmp['index'] = idx
             df = pd.concat([df,tmp])
+    df['value'] = df['value'].round(10)
+    df = df.sort_values(by=['metric', 'run', 'index', 'value'])
     df.to_csv(getattr(args, layer), index=False)
 
 # -------------------------------------- versions ----------------------------------
