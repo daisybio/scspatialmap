@@ -13,6 +13,7 @@ from pathlib import Path
 # main
 import scanpy as sc
 import tangram2 as tg2
+from tangram2.mapping import utils as mapping_utils
 import pandas as pd
 import numpy as np
 import anndata as ad
@@ -27,8 +28,8 @@ class Arguments:
     def parse_input_args(self) -> None:
         self.prefix = "null" if "null" != "null" else "test1"
 
-        self.sc_path = "${sc_path}"
-        self.sp_path = "${sp_path}"
+        self.sc_path = "${single_cell}"
+        self.sp_path = "${spatial}"
         self.seed = "${seed}"
 
         path_vars = {
@@ -81,6 +82,7 @@ args.print()
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
+mapping_utils.solid_random_seed(args.seed)
 # preprocess
 ad_sc.raw = ad_sc
 sc.pp.normalize_total(ad_sc)

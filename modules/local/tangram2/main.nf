@@ -3,7 +3,7 @@ process TANGRAM2 {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container '/nfs/home/students/l.heinzlmeier/test_docker_3/tangram2.sif'
+    container 'docker://luisheinzlmeier/scspatialmap:tangram2_linux_amd64_2'
 
     input:
     tuple val(meta), path(single_cell), path(spatial), val(seed)

@@ -5,6 +5,7 @@ include { CONTINUOUS_METRICS     } from '../../../modules/local/continuous_metri
 include { BENCHMARK              } from '../../../modules/local/benchmark'
 include { POLYOMINO              } from '../../../modules/local/polyomino'
 include { GRAPHST                } from '../../../modules/local/graphst'
+include { TANGRAM2               } from '../../../modules/local/tangram2'
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -36,6 +37,17 @@ workflow MAP_CELL_TO_SPOT {
         )
         ch_versions = ch_versions.mix(TANGRAM.out.versions)
     }
+    if(tools.contains('tangram2')) {
+        TANGRAM2(ch_tool_inputs)
+        ch_cell_x_spot = ch_cell_x_spot.mix(
+            TANGRAM2.out.h5ad
+            .groupTuple()
+            .map { meta, cell_x_spot -> [ meta, "tangram2", cell_x_spot ] }
+        )
+        ch_versions = ch_versions.mix(TANGRAM2.out.versions)
+    }
+
+
     if(tools.contains('polyomino')) {
         POLYOMINO(
             ch_tool_inputs,
@@ -58,6 +70,9 @@ workflow MAP_CELL_TO_SPOT {
         )
         ch_versions = ch_versions.mix(GRAPHST.out.versions)
     }
+
+
+
 
     CONVERT_TO_CATEGORICAL(ch_cell_x_spot, params.to_categorical_methods)
 
