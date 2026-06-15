@@ -12,16 +12,16 @@
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml"
             ],
             [
-                "test1_sc.h5ad:md5,4d1e603c20a9efc9fd896de555bbb778",
+                "test1_sc.h5ad:md5,cd439890aa2e04dc89a8bc92dffcbe32",
                 "test1_sc_gt.h5ad:md5,16fd976b61e599c3dbc7970278650023",
                 "test1_sp.h5ad:md5,b33f3955ae57a638553fa9fcd785e9c6",
                 "test1_spot_gt.h5ad:md5,4f5b553fc50564844f96a78a288dca83"
             ]
         ],
-        "timestamp": "2026-06-04T11:45:27.2612639",
+        "timestamp": "2026-06-15T12:57:48.751470309",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.1"
+            "nextflow": "26.04.3"
         }
     }
 }
