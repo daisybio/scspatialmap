@@ -67,7 +67,7 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "h5ad": "tangram_cell_x_spot.h5ad",
+            "h5ad": "tangramr_cell_x_spot.h5ad" if self.refined else "tangram_cell_x_spot.h5ad",
             "csv": "tangramr_cell_x_spot.csv" if self.refined else "tangram_cell_x_spot.csv"
         }
 
