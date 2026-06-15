@@ -357,9 +357,10 @@ def create_anndata_objects(adata: AnnData, pseudospot_positions: DataFrame, min_
 
     # create single cell and spatial data
     adata_sc = adata_gt.copy()
-    del adata_sc.obs
+    adata_sc.obs = adata_sc.obs[["cell_type"]].copy()
     del adata_sc.uns
     del adata_sc.obsm
+    del adata_sc.var
 
     adata_sp = adata_ps_gt.copy()
     del adata_sp.uns
