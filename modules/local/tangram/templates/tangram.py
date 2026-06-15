@@ -67,7 +67,7 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "h5ad": "tangram_cell_x_spot.h5ad",
+            "h5ad": "tangramr_cell_x_spot.h5ad" if self.refined else "tangram_cell_x_spot.h5ad",
             "csv": "tangramr_cell_x_spot.csv" if self.refined else "tangram_cell_x_spot.csv"
         }
 
@@ -111,11 +111,11 @@ if args.refined:
     ad_sc,
     ad_sp,
     mode='cells',
-    #cluster_label='subclass_label',
+    cluster_label='cell_type',
     lambda_r = 2.95e-9,
     lambda_l2 = 1.00e-18,
     lambda_neighborhood_g1 = 0.96,
-    #lambda_ct_islands = 0.17,
+    lambda_ct_islands = 0.17,
     lambda_getis_ord = 0.71)
 else:
     ad_map = tg.map_cells_to_space(ad_sc, ad_sp,random_state=args.seed)
