@@ -4,10 +4,9 @@ process CYTOSPACE {
 
     //TODO create images
     conda "${moduleDir}/environment.yml"
-    container 'docker://luisheinzlmeier/scspatialmap:cytospace'
-    // container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-    //     'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/4d/4dda7096f885a60d6dfc5aa781ac1c53433be8fddd682d484f5e1e0984ff83ca/data':
-    //     'community.wave.seqera.io/library/anndata_python_pyyaml:39ae4d22f6f9ac1d' }"
+    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+        'docker://luisheinzlmeier/scspatialmap:cytospace':
+        'docker.io/luisheinzlmeier/scspatialmap:cytospace' }"
 
     input:
     tuple val(meta), path(sc_rna), path(cell_type), path(st), path(coordinates), val (seed)
