@@ -11,7 +11,7 @@ nextflow_pipeline {
             params {
                 outdir       = "$outputDir"
                 mode         = 'pseudo'
-                input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_spot_new.csv'
+                input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_spot_tiny_single.csv'
                 method       = 'chunk'
                 x_chunk_size = 2
                 y_chunk_size = 2

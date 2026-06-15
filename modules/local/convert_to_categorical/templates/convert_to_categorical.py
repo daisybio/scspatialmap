@@ -30,7 +30,6 @@ class Arguments:
         self.results = "${cell_x_spot}"
         self.methods  = "${to_categorical_methods}"
 
-
         self.allowed_methods = {"max", "lap", "random"}
 
         path_vars ={
@@ -135,7 +134,7 @@ for method in args.methods:
         summary[method] = pd.concat([summary.get(method),df],ignore_index=True)
 
 for method in args.methods:
-    summary[method].to_csv(getattr(args, method), index=False)
+    summary[method].sort_values(by=["barcode", "run", "pred_spot"]).to_csv(getattr(args, method), index=False)
 
 # -------------------------------------- versions ----------------------------------
 

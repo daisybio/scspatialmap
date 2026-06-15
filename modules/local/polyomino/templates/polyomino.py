@@ -125,7 +125,7 @@ adata_sp_grid = po.generate_grid(adata_sp,width=width)
 po_object = po.Polyomino(adata_sc,adata_sp_grid,cluster_time=1,device='cpu')
 po_object.allocate()
 
-# reconstruct the same spot_index used in the generate_grid
+# reconstruct the same spot_index used in generate_grid
 coords = adata_sp.obsm["spatial"]
 x = coords[:, 0] - coords[:, 0].min()
 y = coords[:, 1] - coords[:, 1].min()
