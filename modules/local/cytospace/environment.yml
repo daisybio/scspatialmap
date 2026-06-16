@@ -1,0 +1,37 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+
+dependencies:
+  - python=3.9.19
+  - pip=23.3.2
+
+  # --- core scientific stack ---
+  - numpy=1.26.2
+  - scipy=1.11.4
+  - pandas=2.2.0
+  - matplotlib=3.8.2
+
+  # --- spatial / optimization ---
+  - lap=0.5.12
+  - gdown=4.7.1
+
+  # --- R ecosystem ---
+  - r-base=4.4.3
+  - r-seurat=5.5.0
+  - r-matrix=1.7_5
+  - r-spatstat=3.6_0
+  - r-argparse=2.3.1
+  - bioconductor-glmgampoi=1.18.0
+
+  # --- pip packages + CytoSPACE repo ---
+  - pip:
+      - scanpy==1.9.6
+      - ortools==9.3.10497
+      - datatable==1.1.0
+
+      # Install CytoSPACE directly from GitHub (SSH version)
+      - git+ssh://git@github.com/digitalcytometry/cytospace.git

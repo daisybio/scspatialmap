@@ -24,7 +24,6 @@ class Arguments:
 
     def __init__(self) -> None:
         self.parse_input_args()
-        self.creat_output_dirs()
 
     def parse_input_args(self) -> None:
         self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
@@ -61,13 +60,9 @@ class Arguments:
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
 
-    def creat_output_dirs(self) -> None:
-        outputs = {"summary": "csv", "heatmap": "png", "plot": "png"}
 
-        for out, ext in outputs.items():
-            for layer in self.layers:
-                dir = f"{self.prefix}_{layer}_{out}.{ext}"
-                setattr(self, f"{layer}_{out}", dir)
+    def creat_output_dir(self, type: str, out: str, ext: str) -> str:
+        return f"{self.prefix}_{type}_{out}.{ext}"
 
     def print(self) -> None:
         for attr in vars(self):
@@ -77,18 +72,17 @@ def extract_tool_name(path: Path) -> int:
     # TODO try to solve with regex later
     return path.name.split("_")[1]
 
-def plot_heatmap(heatmap_data: DataFrame, layer: str, args: Arguments) -> None:
+
+def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str, args: Arguments) -> None:
     plt.figure(figsize=(6, 4))
     sns.heatmap(heatmap_data, annot=True, cmap='viridis', fmt=".3f")
-    plt.title(f"{layer.capitalize()} Heatmap")
+    plt.title(f"{layer.capitalize()} {"raw" if value == 'value' else "normalized"} Heatmap")
     plt.xlabel("Tool")
     plt.ylabel("Metric")
-
     plt.tight_layout()
-    plt.savefig(getattr(args, f"{layer}_heatmap"))
-    plt.close()
+    plt.savefig(args.creat_output_dir(type=value, out="heatmap", ext="png"))
 
-def plot_neighborhood_k(summary_k: DataFrame, layer: str, metric_name: str, args: Arguments) -> None:
+def plot_neighborhood_k(summary_k: DataFrame, metric_name: str, args: Arguments) -> None:
     """Generates a line plot tracking performance across multiple neighborhood sizes (K)"""
     plt.figure(figsize=(6, 4))
 
@@ -105,65 +99,96 @@ def plot_neighborhood_k(summary_k: DataFrame, layer: str, metric_name: str, args
     for handle in leg.legend_handles:
         handle.set_marker('None')
     plt.tight_layout()
-    base_plot_path = getattr(args, f"{layer}_plot")
-    output_plot_path = base_plot_path.replace(f"_{layer}_plot.png", f"_{metric_name}_plot.png")
-    plt.savefig(output_plot_path)
+    plt.savefig(args.creat_output_dir(type=metric_name, out="plot", ext="png"))
     plt.close()
 
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
 
-dict = {}
+data = {}
 
 for layer in args.layers:
     for path in getattr(args, layer):
         df = pd.read_csv(path)
         df['tool'] = extract_tool_name(path)
-        print("test")
-        print(df)
-        if layer in list(dict.keys()):
-            dict[layer] = pd.concat([dict[layer], df], axis=0)
+        if layer in list(data.keys()):
+            data[layer] = pd.concat([data[layer], df], axis=0)
         else:
-            dict[layer] = df
+            data[layer] = df
 
-for layer in args.layers:
-    df_layer = dict[layer]
+if 'cat' in data:
+    df_cat = data['cat']
+
+    df_no_k = df_cat[df_cat['k'].isna() | (df_cat['k'] == '')]
+    if not df_no_k.empty:
+        hm = df_no_k.groupby(['metric', 'tool'], as_index=False)['value'].mean()
+        hm = hm.pivot(index='metric', columns='tool', values='value')
+        hm.to_csv(args.creat_output_dir(type='cat', out="summary", ext="csv"))
+        plot_heatmap(hm, 'cat', 'cat_value', args)
+
+    df_k = df_cat[df_cat['k'].notna()].copy()
+    if not df_k.empty:
+        df_k['k'] = df_k['k'].astype(int)
+        for nbr_metric in df_k['metric'].unique():
+            summary_k = df_k[df_k['metric'] == nbr_metric]\
+                .groupby(['k', 'tool'], as_index=False)['value'].mean()\
+                .pivot(index='k', columns='tool', values='value')
+            summary_k.to_csv(args.creat_output_dir(type=nbr_metric, out="summary", ext="csv"))
+            plot_neighborhood_k(summary_k, nbr_metric, args)
+
+flipable = {
+ 'con_c_euc',
+ 'con_c_rmse',
+ 'con_ct_rmse',
+ 'con_g_rmse',
+ 'con_s_euc',
+ 'con_s_rmse_c',
+ 'con_s_rmse_ct',
+ 'con_s_rmse_g',
+ 'con_c_corr',
+ 'con_ct_corr',
+ 'con_c_cert',
+ 'con_ct_cert',
+ 'con_c_agre',
+ 'con_ct_agre'
+ }
+
+continuous_layers = [l for l in args.layers if l != 'cat']
 
 
-    if layer == 'cat':
-        if 'k' in df_layer.columns:
-            df_no_k = df_layer[df_layer['k'].isna()]
-            if not df_no_k.empty:
-                result_no_k = df_no_k.groupby(['metric', 'tool'], as_index=False)['value'].mean()
-                heatmap_data = result_no_k.pivot(index='metric', columns='tool', values='value')
+heatmap_data = {
+    'norm_value':{},
+    'value':{}
+}
 
-                heatmap_data.to_csv(getattr(args, f"{layer}_summary"))
-                plot_heatmap(heatmap_data, layer, args)
+for layer in continuous_layers:
+    tmp = data[layer].groupby(['metric', 'tool'], as_index=False)['value'].mean()
+    tmp['norm_value'] = tmp.groupby(['metric'], as_index=False)['value'].transform(
+        lambda x: (x - x.min()) / (x.max() - x.min())
+    )
 
-        if 'k' in df_layer.columns:
-            df_k_all = df_layer[df_layer['k'].notna()].copy()
+    mask = tmp['metric'].isin(flipable)
+    tmp.loc[mask, 'norm_value'] = 1 -  tmp.loc[mask, 'norm_value']
 
-            if not df_k_all.empty:
-                df_k_all['k'] = df_k_all['k'].astype(int)
+    for value in list(heatmap_data.keys()):
+        heatmap_data[value][layer] = tmp.pivot(index='metric', columns='tool', values=value)
+        # heatmap_data[value][layer].to_csv(args.summary.format(value=value, layer=layer))
+        # plot_heatmap(heatmap_data[value][layer], layer, value, args)
 
-                for nbr_metric in df_k_all['metric'].unique():
-                    df_m = df_k_all[df_k_all['metric'] == nbr_metric]
+for value in list(heatmap_data.keys()):
+    tmp = pd.DataFrame()
+    for layer in continuous_layers:
+        tmp = pd.concat([heatmap_data[value][layer], tmp])
+    tmp = tmp.sort_values('metric')
+    tmp.to_csv(args.creat_output_dir(type=value, out="summary", ext="csv"))
+    plot_heatmap(tmp, 'all', value, args)
 
-                    result_k = df_m.groupby(['k', 'tool'], as_index=False)['value'].mean()
-                    summary_k = result_k.pivot(index='k', columns='tool', values='value')
 
-                    base_csv_path = getattr(args, f"{layer}_summary")
-                    output_csv_path = base_csv_path.replace(f"_{layer}_summary.csv", f"_{nbr_metric}_summary.csv")
-                    summary_k.to_csv(output_csv_path)
-
-                    plot_neighborhood_k(summary_k, layer, nbr_metric, args)
-    else:
-        result = df_layer.groupby(['metric', 'tool'], as_index=False)['value'].mean()
-        heatmap_data = result.pivot(index='metric', columns='tool', values='value')
-        heatmap_data.to_csv(getattr(args, f"{layer}_summary"))
-        plot_heatmap(heatmap_data, layer, args)
-
+import glob
+print("=== FILES SAVED ===")
+for f in sorted(glob.glob("*.csv") + glob.glob("*.png")):
+    print(f)
 # -------------------------------------- versions ----------------------------------
 
 versions = {

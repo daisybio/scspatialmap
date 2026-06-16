@@ -20,6 +20,7 @@ import re
 from sklearn.metrics import log_loss
 from sklearn.neighbors import BallTree
 import scipy.sparse as sp
+import scanpy as sc
 from scipy.spatial import KDTree
 from collections import Counter
 
@@ -37,6 +38,7 @@ class Arguments:
         self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
 
         self.tool = "${tool}"
+        self.tool_type = "${tool_type}"
         self.predictions = "${predictions}"
         self.sc_gt = "${sc_gt}"
         self.spot_gt = "${spot_gt}"
@@ -52,6 +54,7 @@ class Arguments:
 
         other_vars = {
             "tool",
+            "tool_type",
             "metrics",
             "is_continuous",
             "k_values"
@@ -116,7 +119,7 @@ class Arguments:
 
 def extract_seed_number(path: Path) -> int:
     # TODO try to solve with regex later
-    return int(path.name.split("_")[1][4:])
+    return int(path.name.split("_")[-5][4:])
 
 class Metrics:
     def __init__(self) -> None:
@@ -291,6 +294,7 @@ class Metrics:
         return np.array(tmp)
 
     # copied from https://github.com/daisybio/Tangram_Refinement_Strategies/blob/5e9eae39cace605d0563563c6df1a49c11651abf/benchmarking/metrics.py
+    # and adapted with minor changes
     # METRICS FOR GROUND TRUTH COMPARISONS
 
     def cosine_similarity(true_values, pred_values, axis):
@@ -328,7 +332,7 @@ class Metrics:
                 tmp.append(sklearn.metrics.log_loss([true_probs[i].argmax()], np.array([pred_probs_cube[run,i]]),
                                                     labels=range(true_probs.shape[1]), normalize=False))
             entropy.append(tmp)
-        return np.array(entropy) / np.array(entropy).mean(axis=0).max()
+        return np.array(entropy)
 
     def multi_label_categorical_cross_entropy(true_probs, pred_probs_cube):
         """
@@ -349,8 +353,7 @@ class Metrics:
                                                     np.array([pred_probs_cube[run,i], 1-pred_probs_cube[run,i]]).T,
                                                     labels=[0,1], normalize=True))
             entropy.append(tmp)
-        return np.array(entropy) / np.array(entropy).mean(axis=0).max()
-
+        return np.array(entropy)
 
     # METRICS FOR TRAINING RUN COMPARISONS
 
@@ -396,13 +399,13 @@ class Metrics:
         Returns:
             Array: Vote entropy values (r,i)
         Example:
-            Cell mapping agreement: n_runs x n_cells x n_spots => n_runs x n_cells
+            Cell mapping agreement: n_runs x n_cells x n_spots => n_cells
         """
         votes_encoded = np.zeros(pred_probs_cube.shape)
         votes = pred_probs_cube.argmax(axis=2)
         for run in range(pred_probs_cube.shape[0]):
             votes_encoded[run,np.arange(pred_probs_cube.shape[1]),votes[run]] = 1
-        return Metrics.one_minus(scipy.stats.entropy(votes_encoded.mean(axis=0), axis=1) / np.log(pred_probs_cube.shape[2]))
+        return scipy.stats.entropy(votes_encoded.mean(axis=0), axis=1) / np.log(pred_probs_cube.shape[2])
 
     def multi_label_vote_entropy(pred_probs_cube):
         """
@@ -410,12 +413,12 @@ class Metrics:
         Args:
             pred_probs_cube (Array): Values (r,i,j)
         Returns:
-            Array: Multi-label vote entropy values (r,i,j)
+            Array: Multi-label vote entropy values (i,j)
         Example:
-            Cell type mapping agreement: n_runs x n_celltypes x n_spots => n_runs x n_celltypes x n_spots
+            Cell type mapping agreement: n_runs x n_celltypes x n_spots => n_celltypes x n_spots
         """
         votes_encoded = np.round(pred_probs_cube)
-        return Metrics.one_minus(scipy.stats.entropy(np.array([votes_encoded.mean(axis=0), 1 - votes_encoded.mean(axis=0)]), axis=0) / np.log(2))
+        return scipy.stats.entropy(np.array([votes_encoded.mean(axis=0), 1 - votes_encoded.mean(axis=0)]), axis=0) / np.log(2)
 
     def consensus_entropy(pred_probs_cube):
         """
@@ -428,7 +431,7 @@ class Metrics:
             Cell mapping certainty: n_runs x n_cells x n_spots => n_runs x n_cells
         """
         consensus_mapping = pred_probs_cube.mean(axis=0)
-        return Metrics.one_minus(scipy.stats.entropy(consensus_mapping, axis=1) / np.log(pred_probs_cube.shape[2]))
+        return scipy.stats.entropy(consensus_mapping, axis=1) / np.log(pred_probs_cube.shape[2])
 
     def multi_label_consensus_entropy(pred_probs_cube):
         """
@@ -436,16 +439,12 @@ class Metrics:
         Args:
             pred_probs_cube (Array): Values (r,i,j)
         Returns:
-            Array: Multi-label consensus entropy values (r,i,j)
+            Array: Multi-label consensus entropy values (i,j)
         Example:
-            Cell type mapping certainty: n_runs x n_celltypes x n_spots => n_runs x n_celltypes x n_spots
+            Cell type mapping certainty: n_runs x n_celltypes x n_spots => n_celltypes x n_spots
         """
         consensus_mapping = pred_probs_cube.mean(axis=0)
-        return Metrics.one_minus(scipy.stats.entropy(np.array([consensus_mapping, 1 - consensus_mapping]), axis=0) / np.log(2))
-
-    # I added this myself
-    def one_minus(arr):
-        return 1- arr
+        return scipy.stats.entropy(np.array([consensus_mapping, 1 - consensus_mapping]), axis=0) / np.log(2)
 
     def _knn(coords: np.ndarray, k: int) -> np.ndarray:
         """Return (C, K) neighbor indices, excluding self."""
@@ -628,21 +627,220 @@ class Metrics:
             for k in k_values
         }
 
+    def _knn(coords: np.ndarray, k: int) -> np.ndarray:
+        """Return (C, K) neighbor indices, excluding self."""
+        return BallTree(coords).query(coords, k=k + 1, return_distance=False)[:, 1:]
+
+
+    def _composition(coords: np.ndarray, type_ids: np.ndarray, T: int, k: int) -> np.ndarray:
+        """
+        Compute cell type count vectors for each cell's K nearest neighbours.
+
+        Args:
+            coords (np.ndarray)   : (C, 2) Spatial coordinates
+            type_ids (np.ndarray) : (C,) Integer encoded cell type per cell
+            T (int)               : Number of unique cell types
+            k (int)               : Neighborhood size
+
+        Returns:
+            np.ndarray: (C, T) Count of each cell type in each cell's K neighbourhood
+        """
+        nbrs     = Metrics._knn(coords, k)
+        nbr_ids  = type_ids[nbrs]
+        one_hot  = (nbr_ids[:, :, None] == np.arange(T))
+        return one_hot.sum(axis=1).astype(float)
+
+    def _mean_neighborhood_expr(coords: np.ndarray, cell_x_gene: np.ndarray, k: int, global_mean: np.ndarray = None) -> np.ndarray:
+        """
+        Compute the mean gene expression profile of each cell's K nearest neighbors
+        and optionally center the resulting profiles against a global tissue baseline.
+
+        Args:
+            coords (np.ndarray)       : (C, 2) Spatial coordinates for C cells.
+            cell_x_gene (np.ndarray)  : (C, G) Gene expression matrix for C cells and G features
+                                        (ideally pre-filtered to Highly Variable Genes).
+            k (int)                   : Neighborhood size (number of spatial nearest neighbors).
+            global_mean (np.ndarray)  : (G,) Optional global mean expression vector calculated
+                                        across the entire tissue profile for data centering.
+
+        Returns:
+            np.ndarray : (C, G) Baseline-centered or raw mean neighborhood expression vectors
+                         for each cell.
+        """
+        nbrs = Metrics._knn(coords, k)
+
+        nbr_mean_expr = cell_x_gene[nbrs].mean(axis=1)
+
+        if global_mean is not None:
+            return nbr_mean_expr - global_mean[np.newaxis, :]
+
+        return nbr_mean_expr
+
+    def euclidean_distance(gt_coords: np.ndarray, pred_coords: np.ndarray) -> np.ndarray:
+        """
+        Euclidean distance between predicted and ground truth position per cell.
+
+        Args:
+            gt_coords (np.ndarray)   : (C, 2) Ground truth coordinates
+            pred_coords (np.ndarray) : (R, C, 2) Predicted coordinates for R runs
+        Returns:
+            np.ndarray : (R, C) Euclidean distance for each run and cell
+        """
+        return np.linalg.norm(pred_coords - gt_coords[np.newaxis], axis=-1)
+
+    def spatial_consistency(pred_coords: np.ndarray) -> np.ndarray:
+        """
+        Mean pairwise Euclidean distance across runs per cell.
+
+        Measures how reproducible a tool's predictions are across multiple runs.
+        Lower values indicate more consistent predictions.
+
+        Args:
+            pred_coords (np.ndarray) : (R, C, 2) Predicted coordinates for R runs
+
+        Returns:
+            np.ndarray: (C,) Mean pairwise distance across all run pairs per cell
+        """
+        R = pred_coords.shape[0]
+
+        if R <= 1:
+            return np.zeros(pred_coords.shape[1])
+
+        pairs = [
+            np.linalg.norm(pred_coords[i] - pred_coords[j], axis=-1)
+            for i in range(R - 1)
+            for j in range(i + 1, R)
+        ]
+        return np.stack(pairs, axis=0).mean(axis=0)
+
+    def neighborhood_overlap_barcode(gt_coords: np.ndarray, pred_coords: np.ndarray, k_values: list[int]) -> dict[int, np.ndarray]:
+        """
+        Barcode-ID neighborhood overlap evaluated for a list of neighborhood values.
+
+        For each cell, counts how many of its K nearest neighbours in the predicted coordinates match its K nearest neighbours
+        in the ground truth coordinates.
+
+        Args:
+            gt_coords (np.ndarray)   : (C, 2) Ground truth coordinates
+            pred_coords (np.ndarray) : (R, C, 2) Predicted coordinates for R runs
+            k_values (list[int])     : List of neighborhood sizes K to evaluate
+
+        Returns:
+            dict[int, np.ndarray] : Overlap count in [0, K] for each run and cell
+        """
+        final_results = {}
+        R, C, _ = pred_coords.shape
+
+        for k in k_values:
+            gt_nbrs  = Metrics._knn(gt_coords, k)
+            results  = np.empty((R, C))
+
+            for r, coords in enumerate(pred_coords):
+                pred_nbrs = Metrics._knn(coords, k)
+                for c in range(C):
+                    results[r, c] = len(set(gt_nbrs[c]) & set(pred_nbrs[c]))
+
+            final_results[k] = results
+
+        return final_results
+
+    def neighborhood_overlap_celltype(gt_coords: np.ndarray, pred_coords: np.ndarray, cell_types: np.ndarray, k_values: list[int]) -> dict[int, np.ndarray]:
+        """
+        Cell-type composition similarity between ground truth and predicted neighbourhoods.
+
+        For each cell, builds a count vector of length T (number of unique cell types)
+        representing how many of its K neighbours belong to each type and evaluates the cosine similarity
+        between the ground truth and predicted cell count vectors.
+
+        Args:
+            gt_coords (np.ndarray)   : (C, 2) Ground truth coordinates
+            pred_coords (np.ndarray) : (R, C, 2) Predicted coordinates for R runs
+            cell_types (np.ndarray)  : (C,) Cell type label per cell
+            k_values (list[int])     : List of neighborhood sizes K to evaluate
+
+        Returns:
+            dict[int, np.ndarray] : Cosine similarity in [-1, 1] for each run and cell
+        """
+        R, C, _ = pred_coords.shape
+        unique_types, type_ids = np.unique(cell_types, return_inverse=True)
+        T = len(unique_types)
+
+        final_results = {}
+        for k in k_values:
+            gt_profile = Metrics._composition(gt_coords, type_ids, T, k)
+
+            run_results = []
+            for r in range(R):
+                pred_profile = Metrics._composition(pred_coords[r], type_ids, T, k)
+
+                sim = Metrics.cosine_similarity(gt_profile, pred_profile, axis=1)
+                run_results.append(sim)
+
+            final_results[k] = np.stack(run_results, axis=0)
+
+        return final_results
+
+    def neighborhood_overlap_gene(gt_coords: np.ndarray, pred_coords: np.ndarray, cell_x_gene: np.ndarray, k_values: list[int]) -> dict[int, np.ndarray]:
+        """
+        Compute gene expression cosine similarity centered against a global tissue baseline
+        between ground truth and predicted neighborhoods.
+
+        For each cell, this metric compares the local expression enrichment profile of its K
+        physical spatial neighbors. Centering the profiles by subtracting the global tissue
+        expression baseline ensures that completely randomized coordinates yield a baseline
+        similarity near 0.0, while a perfect spatial reconstruction achieves a score of 1.0.
+
+        Args:
+            gt_coords (np.ndarray)   : (C, 2) Ground truth spatial coordinates for C cells.
+            pred_coords (np.ndarray) : (R, C, 2) Predicted spatial coordinates for R independent runs
+                                       and C cells.
+            cell_x_gene (np.ndarray) : (C, G) Pre-filtered gene expression matrix (e.g., top 50
+                                       Highly Variable Genes) across C cells and G genes.
+            k_values (list[int])     : List of neighborhood sizes K to evaluate.
+
+        Returns:
+            dict[int, np.ndarray] : A dictionary mapping each evaluation size K to a matrix
+                                    of shape (R, C) containing localized gene expression
+                                    cosine similarity scores in the range [-1, 1] for each
+                                    replicate run and cell.
+        """
+        R, C, _ = pred_coords.shape
+        final_results = {}
+
+        global_mean = cell_x_gene.mean(axis=0)
+
+        for k in k_values:
+            gt_profiles = Metrics._mean_neighborhood_expr(gt_coords, cell_x_gene, k, global_mean)
+
+            run_results = []
+            for r in range(R):
+                pred_profiles = Metrics._mean_neighborhood_expr(pred_coords[r], cell_x_gene, k, global_mean)
+
+                run_sim = Metrics.cosine_similarity(gt_profiles, pred_profiles, axis=1)
+                run_results.append(run_sim)
+
+            final_results[k] = np.stack(run_results, axis=0)
+
+        return final_results
+
 # ---------------------------------------- main ------------------------------------
 
 m = Metrics()
 allowed_metrics = set()
 for layer in m.layers:
     allowed_metrics.update(m.layers[layer])
+
 args = Arguments(allowed_metrics)
 
 # Definitions
-# c_gt     (mapping ground truth)         : cell × spot
-# g_gt    (gene expression ground truth) : gene × spot
-# ct_gt    (cell type ground truth)       : cell type × spot
-# c_cube   (predicted mapping)            : run × cell × spot
-# g_cube  (predicted gene expression)    : run × gene × spot
-# ct_cube  (predicted cell types)         : run × cell type × spot
+# c_gt    (mapping ground truth)        : cell × spot
+# g_gt    (gene expression ground truth): gene × spot
+# ct_gt   (cell type ground truth)      : cell type × spot
+# c_cube  (predicted mapping)           : run × cell × spot
+# g_cube  (predicted gene expression)   : run × gene × spot
+# ct_cube (predicted cell types)        : run × cell type × spot
+#
+# Cell type matrices are min max normalized per cell type
 #
 # After creation, all matrices need to follow the same order
 # for cells, spots, genes and cell types (use idx variables)!
@@ -705,13 +903,18 @@ if args.is_continuous:
     g_gt = (c_gt.T @ cell_x_gene).T
 
     ct_gt = (spot_gt[s_idx].obs[ct_idx].T).values
+    ct_gt_tmp = (c_gt.T @ cell_x_ct).T.toarray()
 
-    # TODO @LuisHeinzlmeier maybe remove later
-    if not np.array_equal(ct_gt, (c_gt.T @ cell_x_ct).T.toarray()):
-        raise ValueError("Sanity check failed")
+    if not np.array_equal(ct_gt, ct_gt_tmp):
+        n_diff = np.count_nonzero(ct_gt != ct_gt_tmp)
+        raise ValueError(
+            f"Cell-type ground truth mismatch: "
+            f"{n_diff} entries differ between "
+            "`spot_gt[s_idx].obs[ct_idx]` and `c_gt.T @ cell_x_ct)`."
+        )
 
-    vmin = ct_gt.min()
-    vmax = ct_gt.max()
+    vmin = ct_gt.min(axis=1, keepdims=True)
+    vmax = ct_gt.max(axis=1, keepdims=True)
     ct_gt = (ct_gt - vmin) / (vmax - vmin)
 
     c_gt = c_gt.toarray()
@@ -725,10 +928,10 @@ if args.is_continuous:
 
     for i, pred in enumerate(sorted_preds):
         #TODO Luis also provide csv as input
-        if args.tool in ['come', 'cytospace', 'graphst', 'seurat', 'tangram', 'tangram+', 'polyomino']:
+        if args.tool_type == 'spot':
             cell_x_spot = ad.read_h5ad(pred)[c_idx, s_idx].X
 
-        elif args.tool in ['celltrek', 'cmap', 'simo', 'spatrio', 'stem']:
+        elif args.tool_type == 'sc':
             pred_adata = ad.read_h5ad(pred)
             pred_cell_coords = pred_adata[c_idx].obsm['spatial']
             true_spot_coords = spot_gt[s_idx].obsm['spatial']
@@ -740,8 +943,8 @@ if args.is_continuous:
         c_cube[i] = cell_x_spot
         g_cube[i] = (cell_x_spot.T @ cell_x_gene).T
         ct_cube[i] = (cell_x_spot.T @ cell_x_ct).T
-        vmin = ct_cube[i].min()
-        vmax = ct_cube[i].max()
+        vmin = ct_cube[i].min(axis=1, keepdims=True)
+        vmax = ct_cube[i].max(axis=1, keepdims=True)
         ct_cube[i] = (ct_cube[i] - vmin) / (vmax - vmin)
 
 else:
@@ -762,19 +965,6 @@ tasks = {}
 
 if args.is_continuous:
     tasks.update({
-        # TODO @LuisHeinzlmeier check again
-        "con_g_corr": (Metrics.cosine_similarity, (g_gt, g_cube, 2)),
-        "con_c_corr": (Metrics.categorical_cross_entropy, (c_gt, c_cube)),
-        "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, ct_cube)),
-        "con_g_cons": (Metrics.pearson_corr_over_axis, (g_cube, 1)),
-        "con_c_cons": (Metrics.pearson_corr_over_axis, (c_cube, 1)),
-        "con_ct_cons": (Metrics.pearson_corr_over_axis, (ct_cube, 1)),
-        "con_c_agre": (Metrics.vote_entropy, (c_cube,)),
-        "con_ct_agre": (Metrics.multi_label_vote_entropy, (ct_cube,)),
-        "con_c_cert": (Metrics.consensus_entropy, (c_cube,)),
-        "con_ct_cert": (Metrics.multi_label_consensus_entropy, (ct_cube,)),
-
-        # checked
         "con_c_rmse"   : (Metrics.rmse, (c_cube , c_gt , 1)),
         "con_s_rmse_c" : (Metrics.rmse, (c_cube , c_gt , 0)),
         "con_s_rmse_g" : (Metrics.rmse, (g_cube , g_gt , 0)),
@@ -787,11 +977,35 @@ if args.is_continuous:
 
         "con_c_hits": (Metrics.hits, (c_cube, c_gt, 1)),
         "con_s_hits": (Metrics.hits, (c_cube, c_gt, 0)),
+
+        "con_g_cons": (Metrics.pearson_corr_over_axis, (g_cube, 1)),
+        "con_c_cons": (Metrics.pearson_corr_over_axis, (c_cube, 1)),
+        "con_ct_cons": (Metrics.pearson_corr_over_axis, (ct_cube, 1)),
+
+        "con_g_corr_s": (Metrics.cosine_similarity, (g_gt, g_cube, 2)),
+        "con_s_corr_g": (Metrics.cosine_similarity, (g_gt, g_cube, 1)),
+
+        "con_c_agre": (Metrics.vote_entropy, (c_cube,)),
+        "con_ct_agre": (Metrics.multi_label_vote_entropy, (ct_cube,)),
+
+        "con_c_cert": (Metrics.consensus_entropy, (c_cube,)),
+        "con_ct_cert": (Metrics.multi_label_consensus_entropy, (ct_cube,)),
+
+        "con_c_corr": (Metrics.categorical_cross_entropy, (c_gt, c_cube)),
+        "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, ct_cube)),
     })
 
 else:
     cell_types_array = sc_gt[c_idx].obs["cell_type"].values
     cell_x_gene_dense = cell_x_gene.toarray()
+
+    hvg_adata = sc.AnnData(X=cell_x_gene_dense)
+    sc.pp.log1p(hvg_adata)
+
+    #TODO: make n_top_genes a nextflow parameter
+    sc.pp.highly_variable_genes(hvg_adata, n_top_genes=50)
+
+    cell_x_gene_dense = cell_x_gene_dense[:, hvg_adata.var['highly_variable'].values]
 
     tasks.update({
         "cat_c_euc": (Metrics.euclidean_distance, (gt_coords, pred_coords)),
@@ -811,9 +1025,16 @@ for name, (func, inputs) in tasks.items():
 # --- save metrics ---
 for layer in list(m.layer_to_dict.keys()):
     df = DataFrame()
+    if not m.layer_to_dict[layer]:
+        print(f"[SKIP] Layer '{layer}' has no metrics, skipping.")
+        empty = DataFrame(columns=['run', 'index', 'value', 'k', 'metric'])
+        empty.to_csv(getattr(args, layer), index=False)
+        continue
+
     for metric in m.layer_to_dict[layer]:
         res = m.layer_to_dict[layer][metric]
         idx = layer_to_idx[layer]
+
 
         if isinstance(res, dict):
             tmp = pd.concat({k: DataFrame(v, columns=idx) for k, v in res.items()}, names=['k']).reset_index(level=0)
@@ -824,13 +1045,17 @@ for layer in list(m.layer_to_dict.keys()):
             tmp = tmp.reset_index(names="run").melt(id_vars="run", var_name="index", value_name="value")
             tmp['k'] = None
 
-        elif res.shape[1] == len(layer_to_idx[layer]):
-            #TODO @LuisHeinzlmeier
-            raise NotImplementedError("Not implemented yet!")
+        elif len(res.shape) == 1 and res.shape[0] == len(idx):
+            tmp = DataFrame(res)
+            tmp.columns = ["value"]
+            tmp['index'] = idx
+            tmp['k'] = None
 
         tmp["metric"] = metric
         df = pd.concat([df, tmp])
 
+    df['value'] = df['value'].round(10)
+    df = df.sort_values(by=['metric', 'run', 'index', 'value'])
     df.to_csv(getattr(args, layer), index=False)
 
 # -------------------------------------- versions ----------------------------------

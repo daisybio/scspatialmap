@@ -461,9 +461,10 @@ def create_anndata_objects(adata: AnnData, pseudospot_positions: DataFrame, min_
 
     # create single cell and spatial data
     adata_sc = adata_gt.copy()
-    del adata_sc.obs
+    adata_sc.obs = adata_sc.obs[["cell_type"]].copy()
     del adata_sc.uns
     del adata_sc.obsm
+    del adata_sc.var
 
     adata_sp = adata_ps_gt.copy()
     del adata_sp.uns
@@ -532,6 +533,7 @@ def plot_pseudospots(adata: AnnData, x_chunk_size: int,  y_chunk_size: int, pref
 
             plt.savefig(f"{prefix}_{x_chunk+1}_{x_chunk + x_slice}_x_{y_chunk+1}_{y_chunk + y_slice}_y.png")
 
+            plt.close()
 
 def plot_pseudospots_sc(adata: AnnData, method: str, prefix: str, x_num: int = None, y_num: int = None):
     """
@@ -591,7 +593,6 @@ def plot_pseudospots_sc(adata: AnnData, method: str, prefix: str, x_num: int = N
     ax.set_title(f"{method} pseudospot distribution")
     plt.savefig(f"{prefix}_{method}.png", dpi=300, bbox_inches='tight')
     plt.close()
-
 
 # ---------------------------------------- main ------------------------------------
 

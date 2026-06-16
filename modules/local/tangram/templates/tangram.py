@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-import os 
+import os
 os.environ["NUMBA_CACHE_DIR"] = "./tmp/numba"
 
 # versions
@@ -16,10 +16,6 @@ import scanpy as sc
 import tangram as tg
 import pandas as pd
 
-# TODO remove later
-import numpy as np
-
-
 class Arguments:
     """Parses the input arguments coming from nextflow"""
 
@@ -33,6 +29,7 @@ class Arguments:
         self.sc_path = "${single_cell}"
         self.sp_path = "${spatial}"
         self.seed = "${seed}"
+        self.refined = "${refined}"
 
         path_vars = {
             "sc_path",
@@ -41,6 +38,7 @@ class Arguments:
 
         other_vars = {
             "seed",
+            "refined"
         }
 
         def _tranlate_to_python(input_str, value_str):
@@ -54,6 +52,13 @@ class Arguments:
                     return path
                 elif input_str == "seed":
                     return int(value_str)
+                elif input_str == "refined":
+                    if value_str == "true":
+                        return True
+                    elif value_str == "false":
+                        return False
+                    else:
+                        raise ValueError(f"Invalid value for is_continuous: {value_str}. Only 'false' and 'true' is allowed.")
 
         for var in path_vars.union(other_vars):
             raw_value = getattr(self, var)
@@ -62,7 +67,8 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "cell_x_spot": "cell_x_spot.h5ad"
+            "h5ad": "tangramr_cell_x_spot.h5ad" if self.refined else "tangram_cell_x_spot.h5ad",
+            "csv": "tangramr_cell_x_spot.csv" if self.refined else "tangram_cell_x_spot.csv"
         }
 
         for output, directory in directories.items():
@@ -74,6 +80,7 @@ class Arguments:
     def print(self) -> None:
         for attr in vars(self):
             print(f"{attr}: {getattr(self, attr)}")
+
 
 # ---------------------------------------- main ------------------------------------
 
@@ -89,23 +96,32 @@ sc.pp.log1p(ad_sc)
 sc.pp.highly_variable_genes(ad_sc, flavor="cell_ranger",n_top_genes=500)
 ad_sc.X = ad_sc.raw.X.copy()
 
-
 if 'highly_variable' in ad_sc.var:
     genes = ad_sc.var[ad_sc.var['highly_variable']].index.tolist()
 else:
     genes = None
-
-    # random_genes = np.random.choice(ad_sc.var_names, size=100, replace=False)
-    # ad_sc.var['highly_variable'] = False
-    # ad_sc.var.loc[random_genes, 'highly_variable'] = True
-
     # TODO uncomment when gene selection module was added to the pipeline
     # add a comment to the module description
     # raise ValueError("Please add the genes you want to run Tangram on to the 'highly_variable' column in ad_sc.var.")
 
-
 tg.pp_adatas(ad_sc, ad_sp, genes=genes)
-ad_map = tg.map_cells_to_space(ad_sc, ad_sp,random_state=args.seed)
+if args.refined:
+    #TODO add an error/warning if input anndata doesn't provide cell types then also use lambda_ct_islands
+    ad_map = tg.map_cells_to_space(
+    ad_sc,
+    ad_sp,
+    mode='cells',
+    cluster_label='cell_type',
+    lambda_r = 2.95e-9,
+    lambda_l2 = 1.00e-18,
+    lambda_neighborhood_g1 = 0.96,
+    lambda_ct_islands = 0.17,
+    lambda_getis_ord = 0.71)
+else:
+    ad_map = tg.map_cells_to_space(ad_sc, ad_sp,random_state=args.seed)
+
+ad_map.to_df().to_csv(args.csv)
+
 # only keep info from cell x spot matrix
 ad_map = ad.AnnData(
     X=ad_map.X.copy(),
@@ -122,7 +138,7 @@ coords = pd.DataFrame(
 ad_map.var["x"] = coords.loc[ad_map.var_names, "x"]
 ad_map.var["y"] = coords.loc[ad_map.var_names, "y"]
 
-ad_map.write_h5ad(args.cell_x_spot)
+ad_map.write_h5ad(args.h5ad)
 
 # -------------------------------------- versions ----------------------------------
 

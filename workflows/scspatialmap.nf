@@ -12,6 +12,7 @@ include { CREATE_PSEUDOSPOTS            } from '../modules/local/create_pseudosp
 include { METRICS as CONTINUOUS_METRICS } from '../modules/local/metrics'
 include { METRICS as CATEGORIAL_METRICS } from '../modules/local/metrics'
 include { BENCHMARK                     } from '../modules/local/benchmark'
+include { GET_REFERENCE                 } from '../modules/local/get_reference'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -23,6 +24,8 @@ workflow SCSPATIALMAP {
 
     take:
     ch_samplesheet // channel: samplesheet read in from --input
+    outdir
+
     main:
 
     ch_versions = Channel.empty()
@@ -47,7 +50,7 @@ workflow SCSPATIALMAP {
     }
 
     if(params.mode == 'map'){
-        ch_tools = ch_samplesheet.map{ meta, sc, sp, gt -> [ meta, sc, sp ] }
+        ch_tools = ch_samplesheet.map{ meta, sc, sp, _gt -> [ meta, sc, sp ] }
     }
 
     if(params.mode == 'map' | params.mode == 'bench'){
@@ -64,26 +67,42 @@ workflow SCSPATIALMAP {
         }
     }
 
-    if(params.mode == 'map' | params.mode == 'bench'){
+    if(params.mode == 'bench'){
         if(params.tool == 'spot') {
+            GET_REFERENCE(
+                ch_input_metrics.map{ meta, _sc_gt, spot_gt-> [ meta, spot_gt ]},
+                [true, params.random_seeds]
+            )
+            ch_versions = ch_versions.mix(GET_REFERENCE.out.versions)
+            ch_cell_x_spot = ch_cell_x_spot
+                .mix(GET_REFERENCE.out.random.map{ [it[0], "random", it[1]]})
+                .mix(GET_REFERENCE.out.gt.map{ [it[0], "gt", it[1]]})
 
             ch_input_metrics = ch_cell_x_spot
                 .combine(ch_input_metrics)
                 .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
                 .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
-
             CONTINUOUS_METRICS(
                 ch_input_metrics,
-                [true, params.metrics_continuous, ""]
+                [true, params.metrics_continuous, "", params.tool]
             )
+            ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
             ch_metrics = CONTINUOUS_METRICS.out.cell.groupTuple()
                 .join(CONTINUOUS_METRICS.out.spot.groupTuple())
                 .join(CONTINUOUS_METRICS.out.gene.groupTuple())
                 .join(CONTINUOUS_METRICS.out.cell_type.groupTuple())
-
-            ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
         }
         else if (params.tool == 'sc') {
+
+            GET_REFERENCE(
+                ch_input_metrics.map{ meta, sc_gt, _spot_gt-> [ meta, sc_gt ]},
+                [false, params.random_seeds]
+            )
+            ch_versions = ch_versions.mix(GET_REFERENCE.out.versions)
+            ch_positions = ch_positions
+                .mix(GET_REFERENCE.out.random.map{ [it[0], "random", it[1]]})
+                .mix(GET_REFERENCE.out.gt.map{ [it[0], "gt", it[1]]})
+
             ch_input_metrics = ch_positions
                 .combine(ch_input_metrics)
                 .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
@@ -91,7 +110,7 @@ workflow SCSPATIALMAP {
 
             CONTINUOUS_METRICS(
                 ch_input_metrics,
-                [true, params.metrics_continuous, ""]
+                [true, params.metrics_continuous, "", params.tool]
             )
 
             ch_metrics = CONTINUOUS_METRICS.out.cell.groupTuple()
@@ -103,7 +122,7 @@ workflow SCSPATIALMAP {
 
             CATEGORIAL_METRICS(
                 ch_input_metrics,
-                [false, params.metrics_categorial, params.k_values]
+                [false, params.metrics_categorial, params.k_values, params.tool]
             )
 
             ch_metrics = ch_metrics.join(CATEGORIAL_METRICS.out.cell.groupTuple())
@@ -119,7 +138,7 @@ workflow SCSPATIALMAP {
     //
     // Collate and save software versions
     //
-    def topic_versions = Channel.topic("versions")
+    def topic_versions = channel.topic("versions")
         .distinct()
         .branch { entry ->
             versions_file: entry instanceof Path
@@ -136,19 +155,16 @@ workflow SCSPATIALMAP {
             "${process}:\n${tool_versions.join('\n')}"
         }
 
-    softwareVersionsToYAML(ch_versions.mix(topic_versions.versions_file))
+    def ch_collated_versions = softwareVersionsToYAML(ch_versions.mix(topic_versions.versions_file))
         .mix(topic_versions_string)
         .collectFile(
-            storeDir: "${params.outdir}/pipeline_info",
+            storeDir: "${outdir}/pipeline_info",
             name: 'nf_core_'  +  'scspatialmap_software_'  + 'versions.yml',
             sort: true,
             newLine: true
-        ).set { ch_collated_versions }
-
-
+        )
     emit:
     versions       = ch_versions                 // channel: [ path(versions.yml) ]
-
 }
 
 /*

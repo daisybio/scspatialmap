@@ -30,7 +30,6 @@ class Arguments:
         self.results = "${cell_x_spot}"
         self.methods  = "${to_categorical_methods}"
 
-
         self.allowed_methods = {"max", "lap", "random"}
 
         path_vars ={
@@ -107,7 +106,7 @@ class Methods:
 
 def extract_run_number(path: Path | str) -> int:
     # TODO try to solve with regex later
-    return int(str(path).split("/")[-1].split("_")[-4][-1])
+    return int(str(path).split("/")[-1].split("_")[-5][-1])
 
 # ---------------------------------------- main ------------------------------------
 
@@ -135,7 +134,7 @@ for method in args.methods:
         summary[method] = pd.concat([summary.get(method),df],ignore_index=True)
 
 for method in args.methods:
-    summary[method].to_csv(getattr(args, method), index=False)
+    summary[method].sort_values(by=["barcode", "run", "pred_spot"]).to_csv(getattr(args, method), index=False)
 
 # -------------------------------------- versions ----------------------------------
 
