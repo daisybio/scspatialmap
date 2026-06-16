@@ -1,15 +1,6 @@
-<<<<<<< HEAD
-include { TANGRAM                } from '../../../modules/local/tangram'
-include { CONVERT_TO_CATEGORICAL } from '../../../modules/local/convert_to_categorical'
-include { CATEGORICAL_METRICS    } from '../../../modules/local/categorical_metrics'
-include { CONTINUOUS_METRICS     } from '../../../modules/local/continuous_metrics'
-include { BENCHMARK              } from '../../../modules/local/benchmark'
-include { POLYOMINO              } from '../../../modules/local/polyomino'
-include { GRAPHST                } from '../../../modules/local/graphst'
-include { TANGRAM2               } from '../../../modules/local/tangram2'
-=======
 include { TANGRAM                    } from '../../../modules/local/tangram'
 include { TANGRAM as TANGRAM_REFINED } from '../../../modules/local/tangram'
+include { TANGRAM2                   } from '../../../modules/local/tangram2'
 include { CONVERT_TO_CATEGORICAL     } from '../../../modules/local/convert_to_categorical'
 include { CATEGORICAL_METRICS        } from '../../../modules/local/categorical_metrics'
 include { CONTINUOUS_METRICS         } from '../../../modules/local/continuous_metrics'
@@ -19,7 +10,7 @@ include { GRAPHST                    } from '../../../modules/local/graphst'
 include { CYTOSPACE_PRE              } from '../../../modules/local/cytospace_pre'
 include { CYTOSPACE                  } from '../../../modules/local/cytospace'
 include { CYTOSPACE_POST             } from '../../../modules/local/cytospace_post'
->>>>>>> dev
+
 
 workflow MAP_CELL_TO_SPOT {
     take:

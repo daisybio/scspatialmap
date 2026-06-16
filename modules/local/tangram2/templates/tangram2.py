@@ -82,7 +82,7 @@ args.print()
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
-mapping_utils.solid_random_seed(args.seed)
+mapping_utils.solid_random_seed(seed=args.seed,use_deterministic=True)
 # preprocess
 ad_sc.raw = ad_sc
 sc.pp.normalize_total(ad_sc)
@@ -102,6 +102,7 @@ ad_map = tg2.mapping.map_cells_to_space(ad_sc, ad_sp,
     num_epochs=1000,
     # device="cuda:0",
     device='cpu',
+    random_state=args.seed
 )
 
 

@@ -3,7 +3,9 @@ process TANGRAM2 {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container 'docker://luisheinzlmeier/scspatialmap:tangram2_linux_amd64_2'
+    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+        'docker://luisheinzlmeier/scspatialmap:tangram2_linux_amd64_2':
+        'docker.io/luisheinzlmeier/scspatialmap:tangram2_linux_amd64_2' }"
 
     input:
     tuple val(meta), path(single_cell), path(spatial), val(seed)
