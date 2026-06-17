@@ -4,8 +4,8 @@ process METRICS {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/d6/d64eeb022d7cb7278d2ac2e258b24479c0c8ff28850048c6e459696643a9f3d3/data':
-        'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:10f95f03c0ee440a' }"
+        'oras://community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:dd772c9cba11188c':
+        'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:107bcc4e7f5542c0' }"
 
     input:
     tuple val(meta), val(tool), path(predictions), path(sc_gt), path(spot_gt)

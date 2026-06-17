@@ -4,8 +4,8 @@ process CREATE_PSEUDOSPOTS {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/c4/c41b7830dae3b4fbfa693b5f9e327f5b2c0a0167ea1236cbb3243dfd36b9fba1/data':
-        'community.wave.seqera.io/library/anndata_matplotlib_numpy_pandas_pruned:f09e596e6de82ebb' }"
+        'oras://community.wave.seqera.io/library/anndata_matplotlib_numpy_pandas_pruned:e90411b8d23d17f1':
+        'community.wave.seqera.io/library/anndata_matplotlib_numpy_pandas_pruned:d885194c219f36fa' }"
 
     input:
     tuple val(meta), path(single_cell), path(spatial), path(ground_truth)
