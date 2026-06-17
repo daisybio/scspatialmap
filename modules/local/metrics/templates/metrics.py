@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 
+import os
+os.environ["MPLCONFIGDIR"] = "/tmp/mpl"
+os.environ["NUMBA_CACHE_DIR"] = "/tmp/numba"
+os.environ["TORCHINDUCTOR_CACHE_DIR"] = "/tmp/torchinductor"
+
 # versions
 import platform
 import yaml
@@ -16,7 +21,6 @@ import numpy as np
 import scipy
 import torch
 import sklearn
-import os
 import re
 from sklearn.metrics import log_loss
 from sklearn.neighbors import BallTree
@@ -24,10 +28,6 @@ import scipy.sparse as sp
 import scanpy as sc
 from scipy.spatial import KDTree
 from collections import Counter
-
-os.environ["MPLCONFIGDIR"] = "/tmp/mpl"
-os.environ["NUMBA_CACHE_DIR"] = "/tmp/numba"
-os.environ["TORCHINDUCTOR_CACHE_DIR"] = "/tmp/torchinductor"
 
 # ------------------------------------- functions ----------------------------------
 
