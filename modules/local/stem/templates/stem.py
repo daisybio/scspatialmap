@@ -193,11 +193,6 @@ spcoor = pd.DataFrame(
 stdata = stdata.loc[spcoor.index]
 
 
-# Calculate the dropout rate
-#sc.pp.calculate_qc_metrics(ad_sc, percent_top = None, log1p = False, inplace = True)
-#sc.pp.calculate_qc_metrics(ad_sp, percent_top = None, log1p = False, inplace = True)
-#dp = max(0, 1 - ad_sc.obs['n_genes_by_counts'].median() / ad_sp.obs['n_genes_by_counts'].median())
-
 # Initialize the STEM model
 opt = SimpleNamespace(
     device   = args.device,

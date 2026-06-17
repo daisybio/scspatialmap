@@ -47,7 +47,7 @@ nextflow_pipeline {
             params {
                 outdir       = "$outputDir"
                 mode         = 'pseudo'
-                input        = ''
+                input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
                 method       = "grid"
                 x_num        = 27
                 y_num        = 37
@@ -76,7 +76,7 @@ nextflow_pipeline {
             params {
                 outdir             = "$outputDir"
                 mode               = 'pseudo'
-                input              = ''
+                input              = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
                 method             = "cluster"
                 avg_cells_per_spot = 10
                 min_barcodes       = 1

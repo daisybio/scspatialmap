@@ -22,12 +22,12 @@ class Arguments:
 
     def parse_input_args(self) -> None:
         self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
-        self.spot_gt = "${spot_gt}"
+        self.ground_truth = "${ground_truth}"
         self.is_continuous = "${is_continuous}"
         self.seeds = "${seeds}"
 
         path_vars ={
-            "spot_gt"
+            "ground_truth"
         }
 
         other_vars = {
@@ -62,8 +62,9 @@ class Arguments:
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
 
-    def creat_output_dir(self, seed:int,  tool: str) -> str:
-        return f"{self.prefix}_seed{seed}_{tool}_cell_x_spot.h5ad"
+    def creat_output_dir(self, seed: int, tool: str, is_continuous: bool) -> str:
+        suffix = "cell_x_spot" if is_continuous else "positions"
+        return f"{self.prefix}_seed{seed}_{tool}_{suffix}.h5ad"
 
     def print(self) -> None:
         for attr in vars(self):
@@ -75,7 +76,7 @@ class Arguments:
 args = Arguments()
 
 if args.is_continuous:
-    spot_gt = ad.read_h5ad(args.spot_gt)
+    spot_gt = ad.read_h5ad(args.ground_truth)
     df = (
         spot_gt.obs['list_of_barcodes']
             .str
@@ -96,7 +97,7 @@ if args.is_continuous:
     ).astype(int).T.loc[:,spot_gt.obs_names]
 
     for seed in args.seeds:
-        ad.AnnData(c_gt).write_h5ad(args.creat_output_dir(seed=seed, tool='gt'))
+        ad.AnnData(c_gt).write_h5ad(args.creat_output_dir(seed=seed, tool='gt', is_continuous=args.is_continuous))
 
         # random matrices
         rng = np.random.default_rng(seed)
@@ -110,17 +111,16 @@ if args.is_continuous:
             columns=pseudospots
         )
 
-        ad.AnnData(prob_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random'))
+        ad.AnnData(prob_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random', is_continuous=args.is_continuous))
 
         if set(pseudospots) != set(spot_gt.obs_names):
             raise ValueError(f"A spot might be missing!")
 else:
-    sc_gt = ad.read_h5ad(args.spot_gt)
-
+    sc_gt = ad.read_h5ad(args.ground_truth)
     gt_coords = sc_gt.obsm['spatial']
 
     for seed in args.seeds:
-        sc_gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt'))
+        sc_gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt', is_continuous=args.is_continuous))
 
         rng = np.random.default_rng(seed)
 
@@ -131,7 +131,7 @@ else:
 
         random_sc = sc_gt.copy()
         random_sc.obsm['spatial'] = random_coords
-        random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool='random'))
+        random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool='random', is_continuous=args.is_continuous))
 
 # -------------------------------------- versions ----------------------------------
 

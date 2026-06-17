@@ -118,8 +118,8 @@ class Arguments:
             print(f"{attr}: {getattr(self, attr)}")
 
 def extract_seed_number(path: Path) -> int:
-    # TODO try to solve with regex later
-    return int(path.name.split("_")[-5][4:])
+    match = re.search(r'seed(\\d+)', path.name)
+    return int(match.group(1))
 
 class Metrics:
     def __init__(self) -> None:
