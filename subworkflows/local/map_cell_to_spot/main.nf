@@ -1,5 +1,6 @@
 include { TANGRAM                    } from '../../../modules/local/tangram'
 include { TANGRAM as TANGRAM_REFINED } from '../../../modules/local/tangram'
+include { TANGRAM2                   } from '../../../modules/local/tangram2'
 include { CONVERT_TO_CATEGORICAL     } from '../../../modules/local/convert_to_categorical'
 include { CATEGORICAL_METRICS        } from '../../../modules/local/categorical_metrics'
 include { CONTINUOUS_METRICS         } from '../../../modules/local/continuous_metrics'
@@ -9,6 +10,7 @@ include { GRAPHST                    } from '../../../modules/local/graphst'
 include { CYTOSPACE_PRE              } from '../../../modules/local/cytospace_pre'
 include { CYTOSPACE                  } from '../../../modules/local/cytospace'
 include { CYTOSPACE_POST             } from '../../../modules/local/cytospace_post'
+
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -49,6 +51,15 @@ workflow MAP_CELL_TO_SPOT {
         )
         ch_versions = ch_versions.mix(TANGRAM_REFINED.out.versions)
     }
+    if(tools.contains('tangram2')) {
+        TANGRAM2(ch_tool_inputs)
+        ch_cell_x_spot = ch_cell_x_spot.mix(
+            TANGRAM2.out.h5ad
+            .groupTuple()
+            .map { meta, cell_x_spot -> [ meta, "tangram2", cell_x_spot ] }
+        )
+        ch_versions = ch_versions.mix(TANGRAM2.out.versions)
+    }
     if(tools.contains('polyomino')) {
         POLYOMINO(
             ch_tool_inputs,
@@ -72,7 +83,7 @@ workflow MAP_CELL_TO_SPOT {
         ch_versions = ch_versions.mix(GRAPHST.out.versions)
     }
     if(tools.contains('cytospace')) {
-        // check if adata.var['cell_type'] exists with anndata plugin
+        // TODO check if adata.var['cell_type'] exists with anndata plugin
         CYTOSPACE_PRE(ch_tool_inputs.map{ meta, sc, sp, seed -> [meta + [seed:seed], sc, sp]})
         ch_cytospace_input = CYTOSPACE_PRE.out.sc_rna
             .join(CYTOSPACE_PRE.out.cell_type)
