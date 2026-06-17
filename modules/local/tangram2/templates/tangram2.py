@@ -77,7 +77,6 @@ class Arguments:
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
-args.print()
 
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
