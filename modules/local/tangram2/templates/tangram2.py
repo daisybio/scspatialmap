@@ -76,12 +76,13 @@ class Arguments:
 
 # ---------------------------------------- main ------------------------------------
 
-args = Arguments()
+# the script follows the tutorial at https://github.com/Genentech/tangram2/blob/main/tutorial/tutorial_tangram2_mapping.ipynb
 
+args = Arguments()
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
-
 mapping_utils.solid_random_seed(seed=args.seed,use_deterministic=True)
+
 # preprocess
 ad_sc.raw = ad_sc
 sc.pp.normalize_total(ad_sc)
@@ -92,38 +93,31 @@ markers = list(np.unique(markers_df.melt().value.values))
 ad_sc.X = ad_sc.raw.X.copy()
 tg2.mapping.pp_adatas(ad_sc, ad_sp, genes=markers)
 
-# mapping
-ad_map = tg2.mapping.map_cells_to_space(ad_sc, ad_sp,
+# map
+ad_map = tg2.mapping.map_cells_to_space(
+    ad_sc,
+    ad_sp,
     mode="cells",
-#     mode="clusters",
-#     cluster_label='cell_subclass',  # .obs field w cell types
     density_prior='rna_count_based',
     num_epochs=1000,
-    # device="cuda:0",
     device='cpu',
     random_state=args.seed
 )
 
-
-# saving
+# save results
 ad_map.to_df().to_csv(args.csv)
-
-# only keep info from cell x spot matrix
 ad_map = ad.AnnData(
     X=ad_map.X.copy(),
     obs=pd.DataFrame(index=ad_map.obs_names),
     var=pd.DataFrame(index=ad_map.var_names),
 )
-
 coords = pd.DataFrame(
     ad_sp.obsm["spatial"],
     index=ad_sp.obs_names,
     columns=["x", "y"]
 )
-
 ad_map.var["x"] = coords.loc[ad_map.var_names, "x"]
 ad_map.var["y"] = coords.loc[ad_map.var_names, "y"]
-
 ad_map.write_h5ad(args.h5ad)
 
 # -------------------------------------- versions ----------------------------------

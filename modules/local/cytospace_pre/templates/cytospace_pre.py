@@ -81,6 +81,7 @@ sc_expr = pd.DataFrame(
     columns=ad_sc.obs_names,
 )
 sc_expr.index.name = "Gene"
+sc_expr = sc_expr.astype(float)
 write(sc_expr, args.sc_rna)
 
 # 2. Cell type labels
@@ -93,6 +94,7 @@ st_expr = pd.DataFrame(
     columns=ad_sp.obs_names,
 )
 st_expr.index.name = "Gene"
+st_expr = st_expr.astype(float)
 write(st_expr, args.st)
 
 # 4. Coordinates
