@@ -40,13 +40,14 @@
                 "cytospace/test1_seed1_cytospace_cell_x_spot.h5ad",
                 "cytospace/test1_seed2_cytospace_cell_x_spot.csv",
                 "cytospace/test1_seed2_cytospace_cell_x_spot.h5ad",
-                "get",
-                "get/test1_seed1_gt_cell_x_spot.h5ad",
-                "get/test1_seed1_random_cell_x_spot.h5ad",
-                "get/test1_seed2_gt_cell_x_spot.h5ad",
-                "get/test1_seed2_random_cell_x_spot.h5ad",
+                "ground",
+                "ground/test1_seed1_gt_cell_x_spot.h5ad",
+                "ground/test1_seed2_gt_cell_x_spot.h5ad",
                 "pipeline_info",
-                "pipeline_info/nf_core_scspatialmap_software_versions.yml"
+                "pipeline_info/nf_core_scspatialmap_software_versions.yml",
+                "random",
+                "random/test1_seed1_random_cell_x_spot.h5ad",
+                "random/test1_seed2_random_cell_x_spot.h5ad"
             ],
             [
                 "test1_norm_value_summary.csv:md5,a11cc9e4b972a71a09f4559292029188",
@@ -72,22 +73,22 @@
                 "test1_seed2_assigned_locations.csv:md5,2425ded6eab01e59fc46359be7292c98",
                 "test1_cytospace_cell_type.txt:md5,34c45d4587512057c998f4b8d0159a6e",
                 "test1_cytospace_coordinates.txt:md5,35c07a85e44f0108a9b9c6b50abcad0d",
-                "test1_cytospace_sc_rna.txt:md5,7cec8c3a4ba03820695e3b95bbebb31a",
-                "test1_cytospace_st.txt:md5,c27628115ffe9d665b62f747f6b700af",
+                "test1_cytospace_sc_rna.txt:md5,b78765acb68210a2c24b6c67e29d04cf",
+                "test1_cytospace_st.txt:md5,b1141409a019133d1a63d62602ee8479",
                 "test1_seed1_cytospace_cell_x_spot.csv:md5,902dfc2fe55444c161ec5213c7038aa9",
                 "test1_seed1_cytospace_cell_x_spot.h5ad:md5,743dfabb9b29871c068c0b58cc872120",
                 "test1_seed2_cytospace_cell_x_spot.csv:md5,5b9472459ab36f53903a992019976cd4",
                 "test1_seed2_cytospace_cell_x_spot.h5ad:md5,345bc050a8543b965d5ef7d8295f8081",
                 "test1_seed1_gt_cell_x_spot.h5ad:md5,9c92bdaba74888944db96a54814c838d",
-                "test1_seed1_random_cell_x_spot.h5ad:md5,78e27d54c2e57f276aaf877cfef206ed",
                 "test1_seed2_gt_cell_x_spot.h5ad:md5,9c92bdaba74888944db96a54814c838d",
+                "test1_seed1_random_cell_x_spot.h5ad:md5,78e27d54c2e57f276aaf877cfef206ed",
                 "test1_seed2_random_cell_x_spot.h5ad:md5,0b69d48068bd0c038b5cf057688ee493"
             ]
         ],
-        "timestamp": "2026-06-17T04:44:42.490074604",
+        "timestamp": "2026-06-20T06:40:32.425268292",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.3"
+            "nextflow": "26.04.4"
         }
     }
 }

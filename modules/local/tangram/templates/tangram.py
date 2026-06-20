@@ -15,6 +15,7 @@ import anndata as ad
 import scanpy as sc
 import tangram as tg
 import pandas as pd
+import numpy as np
 
 class Arguments:
     """Parses the input arguments coming from nextflow"""
@@ -84,60 +85,62 @@ class Arguments:
 
 # ---------------------------------------- main ------------------------------------
 
-args = Arguments()
+# the script follows the tutorial at https://tangram-sc.readthedocs.io/en/latest/tutorial_sq_link.html
 
+args = Arguments()
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
-# TODO remove when gene selection module was added to the pipeline
+# preprocess
 ad_sc.raw = ad_sc
 sc.pp.normalize_total(ad_sc)
 sc.pp.log1p(ad_sc)
-sc.pp.highly_variable_genes(ad_sc, flavor="cell_ranger",n_top_genes=500)
+sc.tl.rank_genes_groups(ad_sc, groupby="cell_type", use_raw=False)
+markers_df = pd.DataFrame(ad_sc.uns["rank_genes_groups"]["names"]).iloc[0:100, :]
+markers = list(np.unique(markers_df.melt().value.values))
 ad_sc.X = ad_sc.raw.X.copy()
+tg.pp_adatas(ad_sc, ad_sp, genes=markers)
 
-if 'highly_variable' in ad_sc.var:
-    genes = ad_sc.var[ad_sc.var['highly_variable']].index.tolist()
-else:
-    genes = None
-    # TODO uncomment when gene selection module was added to the pipeline
-    # add a comment to the module description
-    # raise ValueError("Please add the genes you want to run Tangram on to the 'highly_variable' column in ad_sc.var.")
-
-tg.pp_adatas(ad_sc, ad_sp, genes=genes)
+# map
 if args.refined:
     #TODO add an error/warning if input anndata doesn't provide cell types then also use lambda_ct_islands
     ad_map = tg.map_cells_to_space(
-    ad_sc,
-    ad_sp,
-    mode='cells',
-    cluster_label='cell_type',
-    lambda_r = 2.95e-9,
-    lambda_l2 = 1.00e-18,
-    lambda_neighborhood_g1 = 0.96,
-    lambda_ct_islands = 0.17,
-    lambda_getis_ord = 0.71)
+        ad_sc,
+        ad_sp,
+        mode='cells',
+        cluster_label='cell_type',
+        lambda_r = 2.95e-9,
+        lambda_l2 = 1.00e-18,
+        lambda_neighborhood_g1 = 0.96,
+        lambda_ct_islands = 0.17,
+        lambda_getis_ord = 0.71,
+        random_state=args.seed
+    )
 else:
-    ad_map = tg.map_cells_to_space(ad_sc, ad_sp,random_state=args.seed)
+    ad_map = tg.map_cells_to_space(
+        ad_sc,
+        ad_sp,
+        mode="cells",
+        density_prior='rna_count_based',
+        num_epochs=1000,
+        device="cpu",
+        random_state=args.seed
+    )
 
+# save results
 ad_map.to_df().to_csv(args.csv)
-
-# only keep info from cell x spot matrix
 ad_map = ad.AnnData(
     X=ad_map.X.copy(),
     obs=pd.DataFrame(index=ad_map.obs_names),
     var=pd.DataFrame(index=ad_map.var_names),
 )
-
 coords = pd.DataFrame(
     ad_sp.obsm["spatial"],
     index=ad_sp.obs_names,
     columns=["x", "y"]
 )
-
 ad_map.var["x"] = coords.loc[ad_map.var_names, "x"]
 ad_map.var["y"] = coords.loc[ad_map.var_names, "y"]
-
 ad_map.write_h5ad(args.h5ad)
 
 # -------------------------------------- versions ----------------------------------

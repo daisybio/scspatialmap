@@ -12,7 +12,9 @@ include { CREATE_PSEUDOSPOTS            } from '../modules/local/create_pseudosp
 include { METRICS as CONTINUOUS_METRICS } from '../modules/local/metrics'
 include { METRICS as CATEGORIAL_METRICS } from '../modules/local/metrics'
 include { BENCHMARK                     } from '../modules/local/benchmark'
-include { GET_REFERENCE                 } from '../modules/local/get_reference'
+include { GET_REFERENCE as RANDOM       } from '../modules/local/get_reference'
+include { GET_REFERENCE as GROUND_TRUTH } from '../modules/local/get_reference'
+
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -69,14 +71,21 @@ workflow SCSPATIALMAP {
 
     if(params.mode == 'bench'){
         if(params.tool == 'spot') {
-            GET_REFERENCE(
-                ch_input_metrics.map{ meta, _sc_gt, spot_gt-> [ meta, spot_gt ]},
-                [true, params.random_seeds]
+            ch_get_reference = ch_input_metrics.map{ meta, _sc_gt, spot_gt -> [ meta, spot_gt ]}
+            RANDOM(
+                ch_get_reference,
+                ["random",true, params.random_seeds]
             )
-            ch_versions = ch_versions.mix(GET_REFERENCE.out.versions)
+            GROUND_TRUTH(
+                ch_get_reference,
+                ["gt",true, params.random_seeds]
+            )
+            ch_versions = ch_versions.mix(RANDOM.out.versions)
+            ch_versions = ch_versions.mix(GROUND_TRUTH.out.versions)
+
             ch_cell_x_spot = ch_cell_x_spot
-                .mix(GET_REFERENCE.out.random.map{ [it[0], "random", it[1]]})
-                .mix(GET_REFERENCE.out.gt.map{ [it[0], "gt", it[1]]})
+                .mix(RANDOM.out.h5ad.map{ [it[0], "random", it[1]]})
+                .mix(GROUND_TRUTH.out.h5ad.map{ [it[0], "gt", it[1]]})
 
             ch_input_metrics = ch_cell_x_spot
                 .combine(ch_input_metrics)

@@ -89,14 +89,14 @@ class Arguments:
 def preprocess(adata):
     sc.pp.normalize_total(adata, target_sum=1e4)
     sc.pp.log1p(adata)
-    sc.pp.highly_variable_genes(adata, flavor="cell_ranger", n_top_genes=500)
+    sc.pp.highly_variable_genes(adata, flavor="cell_ranger", n_top_genes=3000)
     sc.pp.scale(adata, zero_center=False, max_value=10)
 
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
 
-# the script mainly follows the tutorial at https://deepst-tutorials.readthedocs.io/en/latest/Tutorial%202_scRNA%20and%20ST%20data%20integration.html
+# the script follows the tutorial at https://deepst-tutorials.readthedocs.io/en/latest/Tutorial%202_scRNA%20and%20ST%20data%20integration.html
 adata_sc = ad.read_h5ad(args.sc_path)
 adata_sp = ad.read_h5ad(args.sp_path)
 
@@ -122,7 +122,7 @@ GraphST.get_feature(adata_sp)
 device = torch.device('cuda:1' if torch.cuda.is_available() else 'cpu')
 
 # train model
-model = GraphST.GraphST(adata_sp, adata_sc, device=device, deconvolution=True)
+model = GraphST.GraphST(adata_sp, adata_sc, epochs=1200, random_seed=args.seed, device=device, deconvolution=True)
 adata_sp, adata_sc = model.train_map()
 
 # only keep info from cell x spot matrix

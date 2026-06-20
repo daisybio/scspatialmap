@@ -118,6 +118,8 @@ width = 1
 
 configure_determinism(args.seed)
 
+# followed tutorial at https://github.com/JiekaiLab/Polyomino
+
 adata_sc = ad.read_h5ad(args.sc_path)
 adata_sp = ad.read_h5ad(args.sp_path)
 
