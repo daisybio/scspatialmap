@@ -9,12 +9,11 @@ process GET_REFERENCE {
 
     input:
     tuple val(meta), path(spot_gt)
-    tuple val(is_continuous), val(seeds)
+    tuple val(type), val(is_continuous), val(seeds)
 
     output:
-    tuple val(meta), path("*_gt_cell_x_spot.h5ad")    , emit: gt
-    tuple val(meta), path("*_random_cell_x_spot.h5ad"), emit: random
-    path("versions.yml")                              , emit: versions
+    tuple val(meta), path("*_cell_x_spot.h5ad"), emit: h5ad
+    path("versions.yml")                       , emit: versions
 
     when:
     task.ext.when == null || task.ext.when
