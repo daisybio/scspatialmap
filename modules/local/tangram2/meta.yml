@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "tangram"
+description: A module for mapping single cell data onto spatial data, generating a probability matrix representing the likelihood of each cell in each spatial location (cell × spot).
+keywords:
+  - single-cell
+  - spatial transcriptomics
+  - mapping
+tools:
+  - "tangram":
+      description: "Tangram is a Python package for mapping single-cell (or single-nucleus) gene expression data onto spatial gene expression data."
+      homepage: "https://tangram-sc.readthedocs.io/en/latest/index.html"
+      documentation: "https://tangram-sc.readthedocs.io/en/latest/index.html"
+      tool_dev_url: "https://github.com/broadinstitute/Tangram?tab=readme-ov-file"
+      doi: "10.1038/s41592-021-01264-7"
+      licence: ["BSD 3-clause"]
+      identifier: ""
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. `[ id:'sample1' ]`
+    - single_cell:
+        type: file
+        description: Single-cell gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+    - spatial:
+        type: file
+        description: Spatial gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+    - seed:
+        type: integer
+        description: Random seed for reproducibility. You can skip this parameters by leaving it empty with `[]`.
+
+output:
+  cell_x_spot:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1' ]`
+      - "*.h5ad":
+          type: file
+          description: Output file containing the cell × spot (obs x vars) probability matrix in h5ad format. The coordinates of the spots are store in `.var["x"]` and `.var["y"]`.
+          pattern: "*.h5ad"
+          ontologies:
+            - edam: "http://edamontology.org/format_3590" # HDF5 format
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software version
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+
+authors:
+  - "@LuisHeinzlmeier"
+maintainers:
+  - "@LuisHeinzlmeier"

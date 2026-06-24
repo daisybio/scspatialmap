@@ -12,13 +12,13 @@ include { CREATE_PSEUDOSPOTS                  } from '../modules/local/create_ps
 include { METRICS as CONTINUOUS_METRICS       } from '../modules/local/metrics'
 include { METRICS as CATEGORIAL_METRICS       } from '../modules/local/metrics'
 include { BENCHMARK                           } from '../modules/local/benchmark'
-include { GET_REFERENCE as GET_REFERENCE_SC   } from '../modules/local/get_reference'
-include { GET_REFERENCE as GET_REFERENCE_SPOT } from '../modules/local/get_reference'
-include {ASSIGN_SPOTS as ASSIGN_SPOTS_PRED    } from '../modules/local/assign_spots'
-include {ASSIGN_SPOTS as ASSIGN_SPOTS_RANDOM  } from '../modules/local/assign_spots'
-include {ASSIGN_SPOTS as ASSIGN_SPOTS_GT      } from '../modules/local/assign_spots'
-
-
+include { GET_REFERENCE as RANDOM_SC          } from '../modules/local/get_reference'
+include { GET_REFERENCE as GROUND_TRUTH_SC    } from '../modules/local/get_reference'
+include { GET_REFERENCE as RANDOM_SPOT        } from '../modules/local/get_reference'
+include { GET_REFERENCE as GROUND_TRUTH_SPOT  } from '../modules/local/get_reference'
+include { ASSIGN_SPOTS as ASSIGN_SPOTS_PRED   } from '../modules/local/assign_spots'
+include { ASSIGN_SPOTS as ASSIGN_SPOTS_RANDOM } from '../modules/local/assign_spots'
+include { ASSIGN_SPOTS as ASSIGN_SPOTS_GT     } from '../modules/local/assign_spots'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -90,14 +90,21 @@ workflow SCSPATIALMAP {
 
     if(params.mode == 'bench'){
         if(params.tool == 'spot') {
-            GET_REFERENCE_SPOT(
-                ch_input_metrics.map{ meta, _sc_gt, spot_gt-> [ meta, spot_gt ]},
-                [true, params.random_seeds]
+            ch_get_reference = ch_input_metrics.map{ meta, _sc_gt, spot_gt -> [ meta, spot_gt ]}
+            RANDOM_SPOT(
+                ch_get_reference,
+                ["random",true, params.random_seeds]
             )
-            ch_versions = ch_versions.mix(GET_REFERENCE_SPOT.out.versions)
+            GROUND_TRUTH_SPOT(
+                ch_get_reference,
+                ["gt",true, params.random_seeds]
+            )
+            ch_versions = ch_versions.mix(RANDOM_SPOT.out.versions)
+            ch_versions = ch_versions.mix(GROUND_TRUTH_SPOT.out.versions)
+
             ch_cell_x_spot = ch_cell_x_spot
-                .mix(GET_REFERENCE_SPOT.out.random.map{ [it[0], "random", it[1]]})
-                .mix(GET_REFERENCE_SPOT.out.gt.map{ [it[0], "gt", it[1]]})
+                .mix(RANDOM_SPOT.out.h5ad.map{ [it[0], "random", it[1]]})
+                .mix(GROUND_TRUTH_SPOT.out.h5ad.map{ [it[0], "gt", it[1]]})
 
             ch_input_metrics = ch_cell_x_spot
                 .combine(ch_input_metrics)
@@ -114,15 +121,23 @@ workflow SCSPATIALMAP {
                 .join(CONTINUOUS_METRICS.out.cell_type.groupTuple())
         }
         else if (params.tool == 'sc') {
+            ch_get_reference = ch_input_metrics.map{ meta, sc_gt, _spot_gt -> [ meta, sc_gt ]}
 
-            GET_REFERENCE_SC(
-                ch_input_metrics.map{ meta, sc_gt, _spot_gt-> [ meta, sc_gt ]},
-                [false, params.random_seeds]
+            RANDOM_SC(
+                ch_get_reference,
+                ["random", false, params.random_seeds]
             )
-            ch_versions = ch_versions.mix(GET_REFERENCE_SC.out.versions)
+
+            GROUND_TRUTH_SC(
+                ch_get_reference,
+                ["gt", false, params.random_seeds]
+            )
+
+            ch_versions = ch_versions.mix(RANDOM_SC.out.versions)
+            ch_versions = ch_versions.mix(GROUND_TRUTH_SC.out.versions)
 
             ASSIGN_SPOTS_RANDOM(
-                GET_REFERENCE_SC.out.random
+                RANDOM_SC.out.h5ad
                     .join(ch_spatial)
                     .map { meta, ref_h5ad, spatial -> [ meta, spatial, ref_h5ad ] },
                 [ params.method, params.min_barcodes, params.max_barcodes, params.x_num, params.y_num ]
@@ -133,7 +148,7 @@ workflow SCSPATIALMAP {
             ch_versions  = ch_versions.mix(ASSIGN_SPOTS_RANDOM.out.versions)
 
             ASSIGN_SPOTS_GT(
-                GET_REFERENCE_SC.out.gt
+                GROUND_TRUTH_SC.out.h5ad
                     .join(ch_spatial)
                     .map { meta, ref_h5ad, spatial -> [ meta, spatial, ref_h5ad ] },
                 [ params.method, params.min_barcodes, params.max_barcodes, params.x_num, params.y_num ]

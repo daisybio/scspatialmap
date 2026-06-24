@@ -24,6 +24,7 @@ class Arguments:
         self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
         self.ground_truth = "${ground_truth}"
         self.is_continuous = "${is_continuous}"
+        self.type = "${type}"
         self.seeds = "${seeds}"
 
         path_vars ={
@@ -32,7 +33,8 @@ class Arguments:
 
         other_vars = {
             "is_continuous",
-            "seeds"
+            "seeds",
+            "type"
         }
 
         def _tranlate_to_python(input_str, value_str):
@@ -53,6 +55,11 @@ class Arguments:
                         raise ValueError(f"Invalid value for is_continuous: {value_str}. Only 'false' and 'true' is allowed.")
                 if input_str == "seeds":
                     return [int(x.strip()) for x in value_str.split(",")]
+                if input_str == "type":
+                    if value_str == "random" or value_str == "gt":
+                        return value_str.strip()
+                    else:
+                        raise ValueError(f"Invalid value for type: {value_str}. Only 'random' and 'gt' is allowed.")
 
                 else:
                     return value_str.strip()
@@ -85,55 +92,51 @@ if args.is_continuous:
             .reset_index()
             .rename(columns={'index': 'pseudospot', 'list_of_barcodes': 'barcode'})
     )
-    df['value'] = 1
 
-    # ground truth matrices
-    c_gt = df.pivot_table(
-        index='pseudospot',
-        columns='barcode',
-        values='value',
-        fill_value=0,
-        aggfunc='max'
-    ).astype(int).T.loc[:,spot_gt.obs_names]
+    if set(df['pseudospot'].unique()) != set(spot_gt.obs_names):
+        raise ValueError(f"A spot might be missing!")
+
+    if args.type == "gt":
+        df['value'] = 1
+        c_gt = df.pivot_table(
+            index='pseudospot',
+            columns='barcode',
+            values='value',
+            fill_value=0,
+            aggfunc='max'
+        ).astype(int).T.loc[:,spot_gt.obs_names]
 
     for seed in args.seeds:
-        ad.AnnData(c_gt).write_h5ad(args.creat_output_dir(seed=seed, tool='gt', is_continuous=args.is_continuous))
+        if args.type == "gt":
+            ad.AnnData(c_gt).write_h5ad(args.creat_output_dir(seed=seed, tool='gt'))
+        elif args.type == "random":
+            rng = np.random.default_rng(seed)
+            barcodes = df['barcode'].unique()
+            pseudospots = df['pseudospot'].unique()
+            mat = rng.random((len(barcodes), len(pseudospots)))
+            mat = mat / mat.sum(axis=1, keepdims=True)
+            prob_matrix = pd.DataFrame(
+                mat,
+                index=barcodes,
+                columns=pseudospots
+            )
+            ad.AnnData(prob_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random'))
 
-        # random matrices
-        rng = np.random.default_rng(seed)
-        barcodes = df['barcode'].unique()
-        pseudospots = df['pseudospot'].unique()
-        mat = rng.random((len(barcodes), len(pseudospots)))
-        mat = mat / mat.sum(axis=1, keepdims=True)
-        prob_matrix = pd.DataFrame(
-            mat,
-            index=barcodes,
-            columns=pseudospots
-        )
-
-        ad.AnnData(prob_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random', is_continuous=args.is_continuous))
-
-        if set(pseudospots) != set(spot_gt.obs_names):
-            raise ValueError(f"A spot might be missing!")
 else:
     sc_gt = ad.read_h5ad(args.ground_truth)
     gt_coords = sc_gt.obsm['spatial']
 
     for seed in args.seeds:
-        sc_gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt', is_continuous=args.is_continuous), compression='gzip')
-
-        rng = np.random.default_rng(seed)
-
-        min_coords = gt_coords.min(axis=0)
-        max_coords = gt_coords.max(axis=0)
-
-        random_coords = rng.uniform(low=min_coords, high=max_coords, size=gt_coords.shape)
-
-        print(f"[DEBUG] seed={seed}, first 3 coords: {random_coords[:3]}")
-
-        random_sc = sc_gt.copy()
-        random_sc.obsm['spatial'] = random_coords
-        random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool='random', is_continuous=args.is_continuous), compression='gzip')
+        if args.type == "gt":
+            sc_gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt', is_continuous=args.is_continuous), compression='gzip')
+        elif args.type == "random":
+            rng = np.random.default_rng(seed)
+            min_coords = gt_coords.min(axis=0)
+            max_coords = gt_coords.max(axis=0)
+            random_coords = rng.uniform(low=min_coords, high=max_coords, size=gt_coords.shape)
+            random_sc = sc_gt.copy()
+            random_sc.obsm['spatial'] = random_coords
+            random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool='random', is_continuous=args.is_continuous), compression='gzip')
 
 # -------------------------------------- versions ----------------------------------
 

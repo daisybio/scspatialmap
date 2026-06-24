@@ -30,7 +30,7 @@ process CYTOSPACE {
         --st-path ${st} \
         --coordinates-path ${coordinates} \
         --solver-method lap_CSPR \
-        --seed ${seed}
+        --seed ${seed} \
         ${args}
 
     mv cytospace_results/assigned_locations.csv "cytospace_results/${prefix}_seed${seed}_assigned_locations.csv"

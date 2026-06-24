@@ -32,7 +32,7 @@
                     "default": "come,cytospace,graphst,seutca,tangram,tangram+,polyomino",
                     "description": "Tools used for mapping at spot resolution.",
                     "fa_icon": "fas fa-th",
-                    "pattern": "^(come|cytospace|graphst|seutca|tangram|tangram\\+|polyomino)(,(come|cytospace|graphst|seutca|tangram|tangram\\+|polyomino))*$"
+                    "pattern": "^(come|cytospace|graphst|seutca|tangram|tangram\\+|tangram2|polyomino)(,(come|cytospace|graphst|seutca|tangram|tangram\\+|tangram2|polyomino))*$"
                 },
                 "sc_tools": {
                     "type": "string",

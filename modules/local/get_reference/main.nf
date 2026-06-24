@@ -9,12 +9,11 @@ process GET_REFERENCE {
 
     input:
     tuple val(meta), path(ground_truth)
-    tuple val(is_continuous), val(seeds)
+    tuple val(type), val(is_continuous), val(seeds)
 
     output:
-    tuple val(meta), path("*_gt_*.h5ad")    , emit: gt
-    tuple val(meta), path("*_random_*.h5ad"), emit: random
-    path("versions.yml")                    , emit: versions
+    tuple val(meta), path("*.h5ad"), emit: h5ad
+    path("versions.yml")                       , emit: versions
 
     when:
     task.ext.when == null || task.ext.when
@@ -28,11 +27,10 @@ process GET_REFERENCE {
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
     if [ "${is_continuous}" = "true" ]; then
-        touch ${prefix}_gt_cell_x_spot.h5ad
-        touch ${prefix}_random_cell_x_spot.h5ad
+        touch ${prefix}_${type}_cell_x_spot.h5ad
     else
-        touch ${prefix}_gt_positions.h5ad
-        touch ${prefix}_random_positions.h5ad
+        touch ${prefix}_${type}_positions.h5ad
+    fi
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":
