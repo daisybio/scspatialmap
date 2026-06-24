@@ -1,7 +1,84 @@
 {
-    "-profile test_sc": {
+    "bench mode -profile test_sc": {
         "content": [
             [
+                "assign",
+                "assign/assignment_test1_seed1_gt_positions.h5ad",
+                "assign/assignment_test1_seed1_random_positions.h5ad",
+                "assign/assignment_test1_seed2_gt_positions.h5ad",
+                "assign/assignment_test1_seed2_random_positions.h5ad",
+                "benchmark",
+                "benchmark/test1_cat_c_nbr_c_summary.csv",
+                "benchmark/test1_cat_c_nbr_ct_summary.csv",
+                "benchmark/test1_cat_c_nbr_g_summary.csv",
+                "benchmark/test1_norm_value_heatmap.png",
+                "benchmark/test1_norm_value_summary.csv",
+                "benchmark/test1_value_heatmap.png",
+                "benchmark/test1_value_summary.csv",
+                "categorial",
+                "categorial/test1_gt_c_metrics.csv",
+                "categorial/test1_gt_ct_metrics.csv",
+                "categorial/test1_gt_g_metrics.csv",
+                "categorial/test1_gt_s_metrics.csv",
+                "categorial/test1_random_c_metrics.csv",
+                "categorial/test1_random_ct_metrics.csv",
+                "categorial/test1_random_g_metrics.csv",
+                "categorial/test1_random_s_metrics.csv",
+                "create",
+                "create/test1_grid.png",
+                "create/test1_sc.h5ad",
+                "create/test1_sc_gt.h5ad",
+                "create/test1_sp.h5ad",
+                "create/test1_spot_gt.h5ad",
+                "ground",
+                "ground/test1_seed1_gt_positions.h5ad",
+                "ground/test1_seed2_gt_positions.h5ad",
+                "pipeline_info",
+                "pipeline_info/nf_core_scspatialmap_software_versions.yml",
+                "random",
+                "random/test1_seed1_random_positions.h5ad",
+                "random/test1_seed2_random_positions.h5ad"
+            ],
+            [
+                "assignment_test1_seed1_gt_positions.h5ad:md5,dd6f4245b22e9b44c22fae0d3d874e98",
+                "assignment_test1_seed1_random_positions.h5ad:md5,fc3695ce6d05bedfd21c2447fdb31ae4",
+                "assignment_test1_seed2_gt_positions.h5ad:md5,dd6f4245b22e9b44c22fae0d3d874e98",
+                "assignment_test1_seed2_random_positions.h5ad:md5,236407693addd3a2112c91d87f65966d",
+                "test1_cat_c_nbr_c_summary.csv:md5,19b3ea6e7985094852703e209125972c",
+                "test1_cat_c_nbr_ct_summary.csv:md5,4bee19d5b15160452ef223b015054ae5",
+                "test1_cat_c_nbr_g_summary.csv:md5,1540d927c7635155cf6f774c16bd690c",
+                "test1_norm_value_summary.csv:md5,b019657366bfa16635b28bbe253e7a5b",
+                "test1_value_summary.csv:md5,e50ac03ad276e771e908a6f0f64ff51e",
+                "test1_gt_c_metrics.csv:md5,0e47fc0d8d2ecc94542aa404b5c16fe2",
+                "test1_gt_ct_metrics.csv:md5,53a51f79d7e839fa10119fb8f9752e5d",
+                "test1_gt_g_metrics.csv:md5,53a51f79d7e839fa10119fb8f9752e5d",
+                "test1_gt_s_metrics.csv:md5,41605d1d7d7324fe14823ab25ad887c4",
+                "test1_random_c_metrics.csv:md5,100fe64c5689ab5d03e9510bae9f8626",
+                "test1_random_ct_metrics.csv:md5,53a51f79d7e839fa10119fb8f9752e5d",
+                "test1_random_g_metrics.csv:md5,53a51f79d7e839fa10119fb8f9752e5d",
+                "test1_random_s_metrics.csv:md5,44d51761c48267ee7d49b4996b5722b4",
+                "test1_sc.h5ad:md5,1f1b001c0fcb33715a93a2611092ae77",
+                "test1_sc_gt.h5ad:md5,10cfa4cb6a8169d2b028e27301aea794",
+                "test1_sp.h5ad:md5,4a7316860dd0299cb4bfd8afc33a3dc6",
+                "test1_spot_gt.h5ad:md5,014af110b6639b010b122b335e7d3987",
+                "test1_seed1_gt_positions.h5ad:md5,10cfa4cb6a8169d2b028e27301aea794",
+                "test1_seed2_gt_positions.h5ad:md5,10cfa4cb6a8169d2b028e27301aea794",
+                "test1_seed1_random_positions.h5ad:md5,90e81c4d32ba92cf26439bfa911c32c3",
+                "test1_seed2_random_positions.h5ad:md5,7dbf3898a55823a71c1b7c4dc8a1ae3b"
+            ]
+        ],
+        "timestamp": "2026-06-24T11:27:52.48629525",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.04.4"
+        }
+    },
+    "map mode -profile test_sc": {
+        "content": [
+            [
+                "assign",
+                "assign/assignment_test1_seed1_positions.h5ad",
+                "assign/assignment_test1_seed2_positions.h5ad",
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml",
                 "stem",
@@ -11,7 +88,8 @@
                 "stem/test1_seed2_positions.h5ad"
             ],
             [
-                
+                "assignment_test1_seed1_positions.h5ad:md5,bfc0dc3e2ba4594e94ebe7533a7de338",
+                "assignment_test1_seed2_positions.h5ad:md5,ae53a7b6ab1c4db7df01ed956949f360"
             ],
             [
                 {
@@ -848,10 +926,10 @@
                 }
             ]
         ],
-        "timestamp": "2026-06-17T18:27:13.845050871",
+        "timestamp": "2026-06-24T11:27:23.253908101",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.3"
+            "nextflow": "26.04.4"
         }
     }
 }

@@ -6,10 +6,11 @@ nextflow_pipeline {
     tag "test_sc"
     profile "test_sc"
 
-    test("-profile test_sc") {
+    test("map mode -profile test_sc") {
 
         when {
             params {
+                outdir       = "$outputDir"
                 input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_single_sample.csv'
                 sc_tools     = 'stem'
                 tool         = 'sc'
@@ -65,10 +66,11 @@ nextflow_pipeline {
         }
     }
 
-    test("-profile test_sc") {
+    test("bench mode -profile test_sc") {
 
         when {
             params {
+                outdir       = "$outputDir"
                 input               = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
                 method              = 'grid'
                 min_barcodes        = 1

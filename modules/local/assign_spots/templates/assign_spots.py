@@ -12,6 +12,7 @@ from pandas import DataFrame
 
 # main
 import anndata as ad
+ad.settings.allow_write_nullable_strings = True
 
 import numpy as np
 import pandas as pd
