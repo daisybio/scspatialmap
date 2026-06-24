@@ -88,8 +88,7 @@
                 "stem/test1_seed2_positions.h5ad"
             ],
             [
-                "assignment_test1_seed1_positions.h5ad:md5,bfc0dc3e2ba4594e94ebe7533a7de338",
-                "assignment_test1_seed2_positions.h5ad:md5,ae53a7b6ab1c4db7df01ed956949f360"
+                
             ],
             [
                 {
@@ -926,7 +925,7 @@
                 }
             ]
         ],
-        "timestamp": "2026-06-24T11:27:23.253908101",
+        "timestamp": "2026-06-24T12:57:22.224807175",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.4"

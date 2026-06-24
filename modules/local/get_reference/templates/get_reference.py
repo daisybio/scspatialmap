@@ -108,7 +108,7 @@ if args.is_continuous:
 
     for seed in args.seeds:
         if args.type == "gt":
-            ad.AnnData(c_gt).write_h5ad(args.creat_output_dir(seed=seed, tool='gt'))
+            ad.AnnData(c_gt).write_h5ad(args.creat_output_dir(seed=seed, tool='gt', is_continuous=args.is_continuous))
         elif args.type == "random":
             rng = np.random.default_rng(seed)
             barcodes = df['barcode'].unique()
@@ -120,7 +120,7 @@ if args.is_continuous:
                 index=barcodes,
                 columns=pseudospots
             )
-            ad.AnnData(prob_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random'))
+            ad.AnnData(prob_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random', is_continuous=args.is_continuous))
 
 else:
     sc_gt = ad.read_h5ad(args.ground_truth)

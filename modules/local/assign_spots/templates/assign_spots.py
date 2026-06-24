@@ -12,7 +12,6 @@ from pandas import DataFrame
 
 # main
 import anndata as ad
-ad.settings.allow_write_nullable_strings = True
 
 import numpy as np
 import pandas as pd
@@ -22,6 +21,8 @@ import re
 from anndata import AnnData
 from scipy.spatial import cKDTree
 from typing import Tuple, List
+
+ad.settings.allow_write_nullable_strings = True
 
 # ------------------------------------- functions ----------------------------------
 
