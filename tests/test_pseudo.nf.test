@@ -3,7 +3,7 @@ nextflow_pipeline {
     name "Test pipeline with mode pseudo"
     script "../main.nf"
 
-    test("-profile test_pseudo chunk") {
+    test("-profile test_spot chunk") {
 
         tag 'chunk'
 
@@ -41,11 +41,10 @@ nextflow_pipeline {
     }
 
 
-    test("-profile test_pseudo grid") {
+    test("-profile test_sc grid") {
 
         when {
             params {
-                outdir       = "$outputDir"
                 mode         = 'pseudo'
                 input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
                 method       = "grid"
@@ -53,34 +52,6 @@ nextflow_pipeline {
                 y_num        = 37
                 min_barcodes = 1
                 max_barcodes = 20
-            }
-        }
-
-        then {
-            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
-            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
-
-            assertAll(
-                { assert workflow.success },
-                { assert snapshot(
-                    stable_name,
-                    stable_path
-                ).match() }
-            )
-        }
-    }
-
-    test("-profile test_pseudo cluster") {
-
-        when {
-            params {
-                outdir             = "$outputDir"
-                mode               = 'pseudo'
-                input              = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
-                method             = "cluster"
-                avg_cells_per_spot = 10
-                min_barcodes       = 1
-                max_barcodes       = 20
             }
         }
 

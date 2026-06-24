@@ -14,7 +14,7 @@ process GET_REFERENCE {
     output:
     tuple val(meta), path("*_gt_*.h5ad")    , emit: gt
     tuple val(meta), path("*_random_*.h5ad"), emit: random
-    path("versions.yml")                              , emit: versions
+    path("versions.yml")                    , emit: versions
 
     when:
     task.ext.when == null || task.ext.when

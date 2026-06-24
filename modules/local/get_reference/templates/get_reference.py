@@ -120,7 +120,7 @@ else:
     gt_coords = sc_gt.obsm['spatial']
 
     for seed in args.seeds:
-        sc_gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt', is_continuous=args.is_continuous))
+        sc_gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt', is_continuous=args.is_continuous), compression='gzip')
 
         rng = np.random.default_rng(seed)
 
@@ -129,9 +129,11 @@ else:
 
         random_coords = rng.uniform(low=min_coords, high=max_coords, size=gt_coords.shape)
 
+        print(f"[DEBUG] seed={seed}, first 3 coords: {random_coords[:3]}")
+
         random_sc = sc_gt.copy()
         random_sc.obsm['spatial'] = random_coords
-        random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool='random', is_continuous=args.is_continuous))
+        random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool='random', is_continuous=args.is_continuous), compression='gzip')
 
 # -------------------------------------- versions ----------------------------------
 

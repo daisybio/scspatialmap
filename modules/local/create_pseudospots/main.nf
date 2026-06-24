@@ -4,12 +4,12 @@ process CREATE_PSEUDOSPOTS {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/anndata_matplotlib_numpy_pandas_pruned:e90411b8d23d17f1':
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/ab/ab0d744b7ba0d94db7f09e6692916f2dda859db5705905876a4d61cdbfc97afd/data':
         'community.wave.seqera.io/library/anndata_matplotlib_numpy_pandas_pruned:d885194c219f36fa' }"
 
     input:
     tuple val(meta), path(single_cell), path(spatial), path(ground_truth)
-    tuple val(method), val(x_chunk_size), val(y_chunk_size), val(min_barcodes), val(max_barcodes), val(avg_cells_per_spot), val(x_num), val(y_num)
+    tuple val(method), val(x_chunk_size), val(y_chunk_size), val(min_barcodes), val(max_barcodes), val(x_num), val(y_num)
 
     output:
     tuple val(meta), path("*_sc_gt.h5ad")  , emit: sc_gt

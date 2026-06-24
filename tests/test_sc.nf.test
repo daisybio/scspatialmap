@@ -10,7 +10,6 @@ nextflow_pipeline {
 
         when {
             params {
-                outdir = "$outputDir"
                 input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_single_sample.csv'
                 sc_tools     = 'stem'
                 tool         = 'sc'
@@ -61,6 +60,46 @@ nextflow_pipeline {
                     stable_path,
                     // All stem output with unstable predicted coordinates across systems
                     stem_checks
+                ).match() }
+            )
+        }
+    }
+
+    test("-profile test_sc") {
+
+        when {
+            params {
+                input               = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
+                method              = 'grid'
+                min_barcodes        = 1
+                max_barcodes        = 20
+                x_num               = 27
+                y_num               = 37
+                sc_tools            = ''
+                tool                = 'sc'
+                mode                = 'bench'
+                runs                = 2
+                random_seeds        = '1,2'
+                metrics_continuous  = 'all'
+                metrics_categorial  = 'all'
+            }
+        }
+
+        then {
+            // stable_name: All files + folders in ${params.outdir}/ with a stable name
+            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            // stable_path: All files in ${params.outdir}/ with stable content
+            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            assertAll(
+                { assert workflow.success},
+                { assert snapshot(
+                    // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
+                    // TODO add if we will use mqc
+                    // removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
+                    // All stable path name, with a relative path
+                    stable_name,
+                    // All files with stable contents
+                    stable_path
                 ).match() }
             )
         }

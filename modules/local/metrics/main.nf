@@ -4,7 +4,7 @@ process METRICS {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'oras://community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:dd772c9cba11188c':
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/c5/c5dc517f3f1436a445b42b9853805169379b1b4520189cf1bb1d1a7d623e3ab9/data':
         'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:107bcc4e7f5542c0' }"
 
     input:
