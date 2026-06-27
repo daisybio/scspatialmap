@@ -86,17 +86,18 @@ workflow SCSPATIALMAP {
                 ch_all_positions = ch_all_positions
                     .mix(RANDOM_SC.out.h5ad.map      { meta, h5ad -> [ meta, "random", h5ad ] })
                     .mix(GROUND_TRUTH_SC.out.h5ad.map { meta, h5ad -> [ meta, "gt",     h5ad ] })
-            }
 
-            ASSIGN_SPOTS(
+                ASSIGN_SPOTS(
                 ch_all_positions
                     .combine(ch_pseudospots)
                     .filter { meta1, _tool, _pred_h5ad, meta2, _pseudospots -> meta1 == meta2 }
                     .map { meta1, tool, pred_h5ad, _meta2, pseudospots -> [ meta1, pseudospots, pred_h5ad, tool ] }
-            )
+                )
 
-            ch_positions = ch_positions.mix(ASSIGN_SPOTS.out.predictions)
-            ch_versions = ch_versions.mix(ASSIGN_SPOTS.out.versions)
+                ch_positions = ch_positions.mix(ASSIGN_SPOTS.out.predictions)
+                ch_versions = ch_versions.mix(ASSIGN_SPOTS.out.versions)
+            }
+
 
         }
     }
