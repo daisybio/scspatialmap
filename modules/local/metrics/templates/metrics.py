@@ -43,7 +43,6 @@ class Arguments:
         self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
 
         self.tool = "${tool}"
-        self.tool_type = "${tool_type}"
         self.predictions = "${predictions}"
         self.sc_gt = "${sc_gt}"
         self.spot_gt = "${spot_gt}"
@@ -59,7 +58,6 @@ class Arguments:
 
         other_vars = {
             "tool",
-            "tool_type",
             "metrics",
             "is_continuous",
             "k_values"
@@ -470,35 +468,35 @@ class Metrics:
         """
         return BallTree(coords).query(coords, k=k + 1, return_distance=False)[:, 1:]
 
-    def _build_celltype_composition(nbrs: np.ndarray, type_ids: np.ndarray, T: int) -> np.ndarray:
+    def _build_celltype_composition(nbrs: np.ndarray, cell_types: np.ndarray) -> np.ndarray:
         """
         Compute cell type count vectors from precomputed neighbor indices.
 
         Args:
-            nbrs     (np.ndarray) : Neighbor indices (C, K)
-            type_ids (np.ndarray) : Integer encoded cell type per cell (C,)
-            T        (int)        : Number of unique cell types
+            nbrs     (np.ndarray)   : Neighbor indices (C, K)
+            cell_types (np.ndarray) : Cell type strings or categories per cell (C,)
 
         Returns:
             np.ndarray : Count of each cell type in each cell's neighbourhood (C, T)
         """
+        unique_types, type_ids = np.unique(cell_types, return_inverse=True)
+        T = len(unique_types)
         nbr_ids = type_ids[nbrs]
         one_hot = (nbr_ids[:, :, None] == np.arange(T))
         return one_hot.sum(axis=1).astype(float)
 
-    def _build_mean_neighborhood_expr(nbrs: np.ndarray, cell_x_gene: np.ndarray, global_mean: np.ndarray) -> np.ndarray:
+    def _build_mean_neighborhood_expr(nbrs: np.ndarray, cell_x_gene: np.ndarray) -> np.ndarray:
         """
         Compute mean neighborhood gene expression centered against a global tissue baseline.
 
         Args:
             nbrs         (np.ndarray) : Neighbor indices (C, K)
             cell_x_gene  (np.ndarray) : Gene expression matrix (C, G)
-            global_mean  (np.ndarray) : Global mean expression vector (G,)
 
         Returns:
             np.ndarray : Baseline-centered mean neighborhood expression (C, G)
         """
-        return cell_x_gene[nbrs].mean(axis=1) - global_mean[np.newaxis, :]
+        return cell_x_gene[nbrs].mean(axis=1) - cell_x_gene.mean(axis=0)[np.newaxis, :]
 
     def euclidean_distance(gt_coords: np.ndarray, pred_coords: np.ndarray) -> np.ndarray:
         """
@@ -732,10 +730,6 @@ else:
     cell_types_array = sc_gt[c_idx].obs["cell_type"].values
     cell_x_gene_dense = cell_x_gene.toarray()
 
-    unique_types, type_ids = np.unique(cell_types_array, return_inverse=True)
-    T = len(unique_types)
-    global_mean = cell_x_gene_dense.mean(axis=0)
-
     cosine  = lambda gt, pred: Metrics.cosine_similarity(gt, pred, axis=1)
     barcode = lambda gt, pred: np.array([len(set(g) & set(p)) for g, p in zip(gt, pred)])
 
@@ -755,10 +749,10 @@ else:
                 lambda nbrs: nbrs,
                 barcode)),
             f"cat_c_nbr_ct_{k}": (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
-                lambda nbrs: Metrics._build_celltype_composition(nbrs, type_ids, T),
+                lambda nbrs: Metrics._build_celltype_composition(nbrs, cell_types_array),
                 cosine)),
             f"cat_c_nbr_g_{k}":  (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
-                lambda nbrs: Metrics._build_mean_neighborhood_expr(nbrs, cell_x_gene_dense, global_mean),
+                lambda nbrs: Metrics._build_mean_neighborhood_expr(nbrs, cell_x_gene_dense),
                 cosine)),
         })
 
@@ -772,10 +766,6 @@ for name, (func, inputs) in tasks.items():
 # --- save metrics ---
 for layer in list(m.layer_to_dict.keys()):
     df = DataFrame()
-    if not m.layer_to_dict[layer]:
-        empty = DataFrame(columns=['run', 'index', 'value', 'metric'])
-        empty.to_csv(getattr(args, layer), index=False)
-        continue
 
     for metric in m.layer_to_dict[layer]:
         res = m.layer_to_dict[layer][metric]
@@ -792,6 +782,9 @@ for layer in list(m.layer_to_dict.keys()):
 
         tmp["metric"] = metric
         df = pd.concat([df, tmp])
+
+    if df.empty:
+        continue
 
     df['value'] = df['value'].round(10)
     df = df.sort_values(by=['metric', 'run', 'index', 'value'])

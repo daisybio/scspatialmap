@@ -16,9 +16,8 @@ include { GET_REFERENCE as RANDOM_SC          } from '../modules/local/get_refer
 include { GET_REFERENCE as GROUND_TRUTH_SC    } from '../modules/local/get_reference'
 include { GET_REFERENCE as RANDOM_SPOT        } from '../modules/local/get_reference'
 include { GET_REFERENCE as GROUND_TRUTH_SPOT  } from '../modules/local/get_reference'
-include { ASSIGN_SPOTS as ASSIGN_SPOTS_PRED   } from '../modules/local/assign_spots'
-include { ASSIGN_SPOTS as ASSIGN_SPOTS_RANDOM } from '../modules/local/assign_spots'
-include { ASSIGN_SPOTS as ASSIGN_SPOTS_GT     } from '../modules/local/assign_spots'
+include { ASSIGN_SPOTS                        } from '../modules/local/assign_spots'
+
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -40,12 +39,11 @@ workflow SCSPATIALMAP {
     ch_positions = Channel.empty()
     ch_cell_x_spot = Channel.empty()
     ch_metrics = Channel.empty()
-    ch_spatial = ch_samplesheet.map { meta, _sc, spatial, _gt -> [ meta, spatial ] }
 
     if(params.mode == 'pseudo' | params.mode == 'bench'){
         CREATE_PSEUDOSPOTS(
             ch_samplesheet,
-            [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes, params.x_num, params.y_num]
+            [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes, params.grid_spacing]
         )
 
         ch_input_metrics = CREATE_PSEUDOSPOTS.out.sc_gt.join(CREATE_PSEUDOSPOTS.out.spot_gt)
@@ -53,6 +51,9 @@ workflow SCSPATIALMAP {
         ch_tools = ch_tools.mix(
             CREATE_PSEUDOSPOTS.out.sc.join(CREATE_PSEUDOSPOTS.out.sp)
         )
+
+        ch_pseudospots = CREATE_PSEUDOSPOTS.out.pseudospots
+
         ch_versions = ch_versions.mix(CREATE_PSEUDOSPOTS.out.versions)
     }
 
@@ -71,19 +72,31 @@ workflow SCSPATIALMAP {
             MAP_CELL_TO_POSITION(ch_tools,params.sc_tools.split(','))
             ch_versions = ch_versions.mix(MAP_CELL_TO_POSITION.out.versions)
 
-            ASSIGN_SPOTS_PRED(
-                MAP_CELL_TO_POSITION.out.positions
-                .join(ch_spatial)
-                .map { meta, _tool, pred_h5ad, spatial -> [ meta, spatial, pred_h5ad ] },
-                [ params.method, params.min_barcodes, params.max_barcodes, params.x_num, params.y_num ]
+            ch_all_positions = MAP_CELL_TO_POSITION.out.positions
+
+            if (params.mode == 'bench') {
+                ch_get_reference = ch_input_metrics.map{ meta, sc_gt, _spot_gt -> [ meta, sc_gt ]}
+
+                RANDOM_SC(ch_get_reference, ["random", false, params.random_seeds])
+                GROUND_TRUTH_SC(ch_get_reference, ["gt", false, params.random_seeds])
+
+                ch_versions = ch_versions.mix(RANDOM_SC.out.versions)
+                ch_versions = ch_versions.mix(GROUND_TRUTH_SC.out.versions)
+
+                ch_all_positions = ch_all_positions
+                    .mix(RANDOM_SC.out.h5ad.map      { meta, h5ad -> [ meta, "random", h5ad ] })
+                    .mix(GROUND_TRUTH_SC.out.h5ad.map { meta, h5ad -> [ meta, "gt",     h5ad ] })
+            }
+
+            ASSIGN_SPOTS(
+                ch_all_positions
+                    .combine(ch_pseudospots)
+                    .filter { meta1, _tool, _pred_h5ad, meta2, _pseudospots -> meta1 == meta2 }
+                    .map { meta1, tool, pred_h5ad, _meta2, pseudospots -> [ meta1, pseudospots, pred_h5ad, tool ] }
             )
 
-            ch_positions = ch_positions.mix(
-                ASSIGN_SPOTS_PRED.out.predictions
-                .join(MAP_CELL_TO_POSITION.out.positions)
-                .map { meta, assigned_h5ad, tool, _old_h5ad -> [ meta, tool, assigned_h5ad ] }
-            )
-            ch_versions = ch_versions.mix(ASSIGN_SPOTS_PRED.out.versions)
+            ch_positions = ch_positions.mix(ASSIGN_SPOTS.out.predictions)
+            ch_versions = ch_versions.mix(ASSIGN_SPOTS.out.versions)
 
         }
     }
@@ -112,7 +125,7 @@ workflow SCSPATIALMAP {
                 .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
             CONTINUOUS_METRICS(
                 ch_input_metrics,
-                [true, params.metrics_continuous, "", params.tool]
+                [true, params.metrics_continuous, ""]
             )
             ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
             ch_metrics = CONTINUOUS_METRICS.out.cell.groupTuple()
@@ -121,42 +134,6 @@ workflow SCSPATIALMAP {
                 .join(CONTINUOUS_METRICS.out.cell_type.groupTuple())
         }
         else if (params.tool == 'sc') {
-            ch_get_reference = ch_input_metrics.map{ meta, sc_gt, _spot_gt -> [ meta, sc_gt ]}
-
-            RANDOM_SC(
-                ch_get_reference,
-                ["random", false, params.random_seeds]
-            )
-
-            GROUND_TRUTH_SC(
-                ch_get_reference,
-                ["gt", false, params.random_seeds]
-            )
-
-            ch_versions = ch_versions.mix(RANDOM_SC.out.versions)
-            ch_versions = ch_versions.mix(GROUND_TRUTH_SC.out.versions)
-
-            ASSIGN_SPOTS_RANDOM(
-                RANDOM_SC.out.h5ad
-                    .join(ch_spatial)
-                    .map { meta, ref_h5ad, spatial -> [ meta, spatial, ref_h5ad ] },
-                [ params.method, params.min_barcodes, params.max_barcodes, params.x_num, params.y_num ]
-            )
-
-
-            ch_positions = ch_positions.mix(ASSIGN_SPOTS_RANDOM.out.predictions.map { meta, h5ad -> [meta, "random", h5ad] })
-            ch_versions  = ch_versions.mix(ASSIGN_SPOTS_RANDOM.out.versions)
-
-            ASSIGN_SPOTS_GT(
-                GROUND_TRUTH_SC.out.h5ad
-                    .join(ch_spatial)
-                    .map { meta, ref_h5ad, spatial -> [ meta, spatial, ref_h5ad ] },
-                [ params.method, params.min_barcodes, params.max_barcodes, params.x_num, params.y_num ]
-            )
-            ch_positions = ch_positions.mix(ASSIGN_SPOTS_GT.out.predictions.map { meta, h5ad -> [meta, "gt", h5ad] })
-            ch_versions  = ch_versions.mix(ASSIGN_SPOTS_GT.out.versions)
-
-
             ch_input_metrics = ch_positions
                 .combine(ch_input_metrics)
                 .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
@@ -164,13 +141,16 @@ workflow SCSPATIALMAP {
 
             CATEGORIAL_METRICS(
                 ch_input_metrics,
-                [false, params.metrics_categorial, params.k_values, params.tool]
+                [false, params.metrics_categorial, params.k_values]
             )
 
             ch_metrics = CATEGORIAL_METRICS.out.cell.groupTuple()
-                .join(CATEGORIAL_METRICS.out.spot.groupTuple())
-                .join(CATEGORIAL_METRICS.out.gene.groupTuple())
-                .join(CATEGORIAL_METRICS.out.cell_type.groupTuple())
+                .join(CATEGORIAL_METRICS.out.spot.groupTuple(), remainder: true)
+                .join(CATEGORIAL_METRICS.out.gene.groupTuple(), remainder: true)
+                .join(CATEGORIAL_METRICS.out.cell_type.groupTuple(), remainder: true)
+                .map { meta, cell, spot, gene, cell_type ->
+                    [ meta, cell, spot, gene ?: [], cell_type ?: [] ]
+                }
 
             ch_versions = ch_versions.mix(CATEGORIAL_METRICS.out.versions)
         }

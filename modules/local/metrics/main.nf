@@ -9,13 +9,13 @@ process METRICS {
 
     input:
     tuple val(meta), val(tool), path(predictions), path(sc_gt), path(spot_gt)
-    tuple val(is_continuous), val(metrics), val(k_values), val(tool_type)
+    tuple val(is_continuous), val(metrics), val(k_values)
 
     output:
-    tuple val(meta), path("*_c_metrics.csv") , emit: cell
-    tuple val(meta), path("*_s_metrics.csv") , emit: spot
-    tuple val(meta), path("*_g_metrics.csv") , emit: gene
-    tuple val(meta), path("*_ct_metrics.csv"), emit: cell_type
+    tuple val(meta), path("*_c_metrics.csv") , emit: cell     , optional: true
+    tuple val(meta), path("*_s_metrics.csv") , emit: spot     , optional: true
+    tuple val(meta), path("*_g_metrics.csv") , emit: gene     , optional: true
+    tuple val(meta), path("*_ct_metrics.csv"), emit: cell_type, optional: true
     path("versions.yml")                     , emit: versions
 
     when:

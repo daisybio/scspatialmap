@@ -9,13 +9,14 @@ process CREATE_PSEUDOSPOTS {
 
     input:
     tuple val(meta), path(single_cell), path(spatial), path(ground_truth)
-    tuple val(method), val(x_chunk_size), val(y_chunk_size), val(min_barcodes), val(max_barcodes), val(x_num), val(y_num)
+    tuple val(method), val(x_chunk_size), val(y_chunk_size), val(min_barcodes), val(max_barcodes), val(grid_spacing)
 
     output:
     tuple val(meta), path("*_sc_gt.h5ad")  , emit: sc_gt
     tuple val(meta), path("*_spot_gt.h5ad"), emit: spot_gt
     tuple val(meta), path("*_sc.h5ad")     , emit: sc
     tuple val(meta), path("*_sp.h5ad")     , emit: sp
+    tuple val(meta), path("*.csv")         , emit: pseudospots, optional: true
     tuple val(meta), path("*.png")         , emit: png
     path("versions.yml")                   , emit: versions
 
@@ -34,6 +35,7 @@ process CREATE_PSEUDOSPOTS {
     touch ${prefix}_spot_gt.h5ad
     touch ${prefix}_sc.h5ad
     touch ${prefix}_sp.h5ad
+    touch ${prefix}.csv
     touch ${prefix}.png
 
     cat <<END_VERSIONS > versions.yml

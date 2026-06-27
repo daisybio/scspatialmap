@@ -88,6 +88,8 @@ args = Arguments()
 data = {}
 
 for layer in args.layers:
+    if getattr(args, layer) is None:
+        continue
     for path in getattr(args, layer):
         df = pd.read_csv(path)
         df['tool'] = extract_tool_name(path)
@@ -138,11 +140,12 @@ if not df_k.empty:
 
         summary_k.to_csv(args.creat_output_dir(type=nbr_metric, out="summary", ext="csv"))
 
-if not df_standard.empty:
-    tmp = df_standard.groupby(['metric', 'tool'], as_index=False)['value'].mean()
+if not all_df.empty:
+    tmp = all_df.groupby(['metric', 'tool'], as_index=False)['value'].mean()
     tmp['norm_value'] = tmp.groupby('metric')['value'].transform(
-        lambda x: (x - x.min()) / (x.max() - x.min()) if (x.max() - x.min()) != 0 else 0.0
+        lambda x: (x - x.min()) / (x.max() - x.min())
     )
+
 
     mask = tmp['metric'].isin(flipable)
     tmp.loc[mask, 'norm_value'] = 1 - tmp.loc[mask, 'norm_value']

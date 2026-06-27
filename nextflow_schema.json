@@ -121,14 +121,9 @@
                     "default": 4,
                     "fa_icon": "fas fa-less-than-equal"
                 },
-                "x_num": {
+                "grid_spacing": {
                     "type": "integer",
-                    "default": 25,
-                    "fa_icon": "fas fa-less-than-equal"
-                },
-                "y_num": {
-                    "type": "integer",
-                    "default": 25,
+                    "default": 100,
                     "fa_icon": "fas fa-less-than-equal"
                 }
             },

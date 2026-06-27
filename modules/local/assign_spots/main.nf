@@ -8,12 +8,11 @@ process ASSIGN_SPOTS {
         'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:97eca2a554890c94' }"
 
     input:
-    tuple val(meta), path(ground_truth), path(predictions)
-    tuple val(method), val(min_barcodes), val(max_barcodes), val(x_num), val(y_num)
+    tuple val(meta), path(pseudospots), path(predictions), val(tool)
 
     output:
-    tuple val(meta), path("*.h5ad"), emit: predictions
-    path("versions.yml")           , emit: versions
+    tuple val(meta), val(tool), path("*.h5ad"), emit: predictions
+    path("versions.yml")                      , emit: versions
 
     when:
     task.ext.when == null || task.ext.when

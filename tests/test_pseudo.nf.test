@@ -49,8 +49,7 @@ nextflow_pipeline {
                 mode         = 'pseudo'
                 input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
                 method       = "grid"
-                x_num        = 27
-                y_num        = 37
+                grid_spacing = 10
                 min_barcodes = 1
                 max_barcodes = 20
             }
