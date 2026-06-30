@@ -296,7 +296,7 @@ def create_grid_pseudospot_positions(adata: AnnData, grid_spacing: int) -> DataF
     """
     Voxelize single cells into pseudospots using a square grid,
     following the approach of Stahl et al. (2025). Grid centers are evenly
-    distributed over the tissue bounding box spaced by grid_spacning, and each cell is assigned to
+    distributed over the tissue bounding box spaced by grid_spacing, and each cell is assigned to
     its nearest grid center.
 
     Args:
