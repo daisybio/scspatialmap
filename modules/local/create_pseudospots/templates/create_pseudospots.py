@@ -20,7 +20,10 @@ import scipy
 
 from anndata import AnnData
 from scipy.sparse import issparse, csr_matrix
-from typing import Tuple
+from scipy.spatial import cKDTree
+from matplotlib.patches import Rectangle
+from matplotlib.collections import PatchCollection
+from typing import Tuple, Literal
 
 # ------------------------------------- functions ----------------------------------
 
@@ -43,6 +46,7 @@ class Arguments:
         self.y_chunk_size = "${y_chunk_size}"
         self.min_barcodes = "${min_barcodes}"
         self.max_barcodes = "${max_barcodes}"
+        self.grid_spacing = "${grid_spacing}"
 
         self.path_vars ={
             "single_cell",
@@ -54,10 +58,11 @@ class Arguments:
             "x_chunk_size",
             "y_chunk_size",
             "max_barcodes",
-            "min_barcodes"
+            "min_barcodes",
+            "grid_spacing"
         }
 
-        self.allowed_methods = {"chunk", "cluster"}
+        self.allowed_methods = {"chunk", "grid"}
         def _tranlate_to_python(input_str, value_str):
             if value_str == "":
                 return None
@@ -287,6 +292,56 @@ def create_speudospot_positions(chunked_positions: DataFrame, chunk_size: int) -
 
     return pseudospot_positions
 
+def create_grid_pseudospot_positions(adata: AnnData, grid_spacing: int) -> DataFrame:
+    """
+    Voxelize single cells into pseudospots using a square grid,
+    following the approach of Stahl et al. (2025). Grid centers are evenly
+    distributed over the tissue bounding box spaced by grid_spacing, and each cell is assigned to
+    its nearest grid center.
+
+    Args:
+        adata (AnnData): AnnData object containing spatial coordinates [x, y]
+            in `adata.obsm['spatial']`.
+        grid_spacing (int): Spacing of grid spot centers.
+
+    Returns:
+        DataFrame:
+            DataFrame containing pseudospot metadata. Includes:
+            - 'x', 'y': spatial coordinates of each pseudospot center
+            - 'n_barcodes': number of cells assigned to each pseudospot
+            - 'ground_truth': list of cell barcodes assigned to each pseudospot
+    """
+    coords = adata.obsm['spatial']
+    barcodes = np.array(adata.obs_names)
+
+    x_min, y_min = coords.min(axis=0)
+    x_max, y_max = coords.max(axis=0)
+
+    x_centers = np.arange(x_min + grid_spacing / 2, x_max + grid_spacing, grid_spacing)
+    y_centers = np.arange(y_min + grid_spacing / 2, y_max + grid_spacing, grid_spacing)
+
+    xgrid, ygrid = np.meshgrid(x_centers, y_centers)
+    centers = np.column_stack([xgrid.ravel(), ygrid.ravel()])
+
+    _, assignments = cKDTree(centers).query(coords, k=1)
+
+    rows = []
+    for spot_idx in range(len(centers)):
+        mask = assignments == spot_idx
+        if mask.sum() == 0:
+            continue
+        rows.append({
+            'x': centers[spot_idx, 0],
+            'y': centers[spot_idx, 1],
+            'ground_truth': list(barcodes[mask]),
+            'n_barcodes': int(mask.sum()),
+        })
+
+    pseudospot_positions = pd.DataFrame(rows)
+    pseudospot_positions.index = [f"pseudospot_{i + 1}" for i in range(len(pseudospot_positions))]
+
+    return pseudospot_positions
+
 def create_anndata_objects(adata: AnnData, pseudospot_positions: DataFrame, min_barcodes: int, max_barcodes: int) -> Tuple[AnnData, AnnData, AnnData, AnnData]:
     """
     This function creates single-cell and spatial AnnData inputs for mapping tools,
@@ -431,6 +486,57 @@ def plot_pseudospots(adata: AnnData, x_chunk_size: int,  y_chunk_size: int, pref
 
             plt.close()
 
+def plot_pseudospots_sc(adata: AnnData, method: Literal["grid"], prefix: str, grid_spacing: int = None):
+    """
+    Plot spatial pseudospot assignments with an overlay of pseudospot boundaries.
+
+    Args:
+        adata (AnnData): AnnData object containing spatial coordinates in
+            `adata.obsm['spatial']`, pseudospot assignments in
+            `adata.obs['pseudospot']`, and pseudospot positions in
+            `adata.uns['pseudospot_positions']`.
+        method (str): The method used to generate pseudospot assignments.
+        prefix (str): Unique prefix for the data.
+        grid_spacing (int, optional): Spacing of the grid spot centes. Required for method='grid'.
+
+    Returns:
+        None: The function produces and saves plots.
+    """
+    coords = adata.obsm['spatial']
+    x_range = coords[:, 0].max() - coords[:, 0].min()
+    y_range = coords[:, 1].max() - coords[:, 1].min()
+    dot_size = np.clip((x_range * y_range / adata.shape[0]) * 0.5, 0.1, 20.0)
+
+    codes = pd.Categorical(adata.obs['pseudospot']).codes
+    shuffled_codes = np.argsort(np.random.permutation(codes.max() + 1))[codes]
+
+    fig, ax = plt.subplots(figsize=(10, 10))
+    ax.scatter(
+        coords[:, 0], coords[:, 1],
+        c=shuffled_codes, cmap='tab20b',
+        s=dot_size, edgecolors='none'
+    )
+
+    if 'pseudospot_positions' in adata.uns:
+        positions = adata.uns['pseudospot_positions']
+        xs = positions['x'].astype(float).values
+        ys = positions['y'].astype(float).values
+
+        if method == "grid":
+            patches = [Rectangle((x - grid_spacing / 2, y - grid_spacing / 2), grid_spacing, grid_spacing) for x, y in zip(xs, ys)]
+            pad = grid_spacing * 0.25
+            ax.set_xlim(xs.min() - grid_spacing / 2 - pad, xs.max() + grid_spacing / 2 + pad)
+            ax.set_ylim(ys.min() - grid_spacing / 2 - pad, ys.max() + grid_spacing / 2 + pad)
+
+        ax.add_collection(PatchCollection(
+            patches, facecolors='none', edgecolors='black', linewidths=0.3, alpha=0.5
+        ))
+
+    ax.set_aspect('equal')
+    ax.set_title(f"{method} pseudospot distribution")
+    plt.savefig(f"{prefix}_{method}.png", dpi=300, bbox_inches='tight')
+    plt.close()
+
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
@@ -467,12 +573,26 @@ else:
 
         plot_pseudospots(adata_gt,x_chunk_size=args.x_chunk_size,y_chunk_size=args.y_chunk_size,prefix=args.prefix)
 
-    elif args.method == "cluster":
-        #TODO @askmadsen
-        raise NotImplementedError("The cluster method is not implemented yet!")
     elif args.method == "grid":
-        #TODO @askmadsen
-        raise NotImplementedError("The refined tangram method is not implemented yet!")
+        pseudospot_positions = create_grid_pseudospot_positions(adata, grid_spacing=args.grid_spacing)
+
+        adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
+
+        adata_gt.write_h5ad(args.sc_gt, compression="gzip")
+        adata_ps_gt.write_h5ad(args.spot_gt, compression="gzip")
+        adata_sc.write_h5ad(args.sc, compression="gzip")
+        adata_sp.write_h5ad(args.sp, compression="gzip")
+
+        pseudospot_csv = pd.DataFrame({
+            'x':        adata_ps_gt.obsm['spatial'][:, 0],
+            'y':        adata_ps_gt.obsm['spatial'][:, 1],
+            'max_dist': args.grid_spacing / 2,
+            'distance_metric': 'chebyshev'
+        }, index=adata_ps_gt.obs_names)
+        pseudospot_csv.index.name = 'pseudospot'
+        pseudospot_csv.to_csv(f"{args.prefix}_pseudospots.csv")
+
+        plot_pseudospots_sc(adata_gt,method=args.method,prefix=args.prefix, grid_spacing=args.grid_spacing)
 
 # -------------------------------------- versions ----------------------------------
 

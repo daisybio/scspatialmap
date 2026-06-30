@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 
+import os
+os.environ["MPLCONFIGDIR"] = "/tmp/mpl"
+os.environ["NUMBA_CACHE_DIR"] = "/tmp/numba"
+os.environ["TORCHINDUCTOR_CACHE_DIR"] = "/tmp/torchinductor"
+
 # versions
 import platform
 import yaml
@@ -9,15 +14,20 @@ from pathlib import Path
 from pandas import DataFrame
 
 # main
-from typing import Literal
+from typing import Literal, Callable
 import pandas as pd
 import anndata as ad
 import numpy as np
 import scipy
 import torch
 import sklearn
+import re
 from sklearn.metrics import log_loss
+from sklearn.neighbors import BallTree
 import scipy.sparse as sp
+import scanpy as sc
+from scipy.spatial import KDTree
+from collections import Counter
 
 # ------------------------------------- functions ----------------------------------
 
@@ -38,6 +48,7 @@ class Arguments:
         self.spot_gt = "${spot_gt}"
         self.is_continuous = "${is_continuous}"
         self.metrics = "${metrics}"
+        self.k_values = "${k_values}"
 
         path_vars ={
             "predictions",
@@ -48,7 +59,8 @@ class Arguments:
         other_vars = {
             "tool",
             "metrics",
-            "is_continuous"
+            "is_continuous",
+            "k_values"
         }
 
         def _tranlate_to_python(input_str, value_str):
@@ -82,6 +94,8 @@ class Arguments:
                         return False
                     else:
                         raise ValueError(f"Invalid value for is_continuous: {value_str}. Only 'false' and 'true' is allowed.")
+                if input_str == "k_values":
+                    return [int(k.strip()) for k in value_str.split(",") if k.strip()]
                 else:
                     return value_str.strip()
 
@@ -92,9 +106,9 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "c": "c_metrics.csv",
-            "s": "s_metrics.csv",
-            "g": "g_metrics.csv",
+            "c":  "c_metrics.csv",
+            "s":  "s_metrics.csv",
+            "g":  "g_metrics.csv",
             "ct": "ct_metrics.csv",
         }
 
@@ -106,8 +120,8 @@ class Arguments:
             print(f"{attr}: {getattr(self, attr)}")
 
 def extract_seed_number(path: Path) -> int:
-    # TODO try to solve with regex later
-    return int(path.name.split("_")[-5][4:])
+    match = re.search(r'seed(\\d+)', path.name)
+    return int(match.group(1))
 
 class Metrics:
     def __init__(self) -> None:
@@ -133,6 +147,13 @@ class Metrics:
                 "con_c_rmse",
                 "con_c_hits",
                 "con_c_euc",
+
+                "cat_c_euc",
+                "cat_c_spatial_cons",
+                "cat_c_nbr_c",
+                "cat_c_nbr_ct",
+                "cat_c_nbr_g",
+                "cat_c_hits",
             },
             "s": {
                 "con_s_rmse_c",
@@ -140,6 +161,8 @@ class Metrics:
                 "con_s_rmse_ct",
                 "con_s_euc",
                 "con_s_hits",
+
+                "cat_s_hits",
             },
             "g": {
                 "con_g_corr",
@@ -151,10 +174,10 @@ class Metrics:
                 "con_ct_cons",
                 "con_ct_agre",
                 "con_ct_cert",
-
                 "con_ct_rmse",
             }
         }
+
 
         for layer_name, metric_list in self.layers.items():
             for metric in list(metric_list):
@@ -202,8 +225,13 @@ class Metrics:
         ])
 
     def assign_to_layer(self,metric_name,res):
-        layer = self.metric_to_layer.get(metric_name)
-        self.layer_to_dict.get(layer)[metric_name] = res
+        lookup = re.sub(r'_\\d+\$', '', metric_name)
+        layer = self.metric_to_layer.get(lookup)
+
+        if layer is None:
+            raise ValueError(f"Unknown metric: {metric_name!r}")
+
+        self.layer_to_dict[layer][metric_name] = res
 
     def euclidean_spot(c_cube: np.array, c_gt: np.array, dist_matrix: np.array, axis: Literal[1, 2] = 2) -> np.array:
         """
@@ -424,6 +452,122 @@ class Metrics:
         consensus_mapping = pred_probs_cube.mean(axis=0)
         return scipy.stats.entropy(np.array([consensus_mapping, 1 - consensus_mapping]), axis=0) / np.log(2)
 
+    def _knn(coords: np.ndarray, k: int) -> np.ndarray:
+        """
+        Compute the K nearest neighbor indices for each cell using a BallTree.
+
+        Finds the spatial neighbors for each point, explicitly excluding the
+        query point itself from the returned index list.
+
+        Args:
+            coords (np.ndarray) : Spatial coordinates (C, 2)
+            k (int)             : Neighborhood size
+
+        Returns:
+            np.ndarray: Indices of the K nearest neighbors for each cell (C, K)
+        """
+        return BallTree(coords).query(coords, k=k + 1, return_distance=False)[:, 1:]
+
+    def _build_celltype_composition(nbrs: np.ndarray, cell_types: np.ndarray) -> np.ndarray:
+        """
+        Compute cell type count vectors from precomputed neighbor indices.
+
+        Args:
+            nbrs     (np.ndarray)   : Neighbor indices (C, K)
+            cell_types (np.ndarray) : Cell type strings or categories per cell (C,)
+
+        Returns:
+            np.ndarray : Count of each cell type in each cell's neighbourhood (C, T)
+        """
+        unique_types, type_ids = np.unique(cell_types, return_inverse=True)
+        T = len(unique_types)
+        nbr_ids = type_ids[nbrs]
+        one_hot = (nbr_ids[:, :, None] == np.arange(T))
+        return one_hot.sum(axis=1).astype(float)
+
+    def _build_mean_neighborhood_expr(nbrs: np.ndarray, cell_x_gene: np.ndarray) -> np.ndarray:
+        """
+        Compute mean neighborhood gene expression centered against a global tissue baseline.
+
+        Args:
+            nbrs         (np.ndarray) : Neighbor indices (C, K)
+            cell_x_gene  (np.ndarray) : Gene expression matrix (C, G)
+
+        Returns:
+            np.ndarray : Baseline-centered mean neighborhood expression (C, G)
+        """
+        return cell_x_gene[nbrs].mean(axis=1) - cell_x_gene.mean(axis=0)[np.newaxis, :]
+
+    def euclidean_distance(gt_coords: np.ndarray, pred_coords: np.ndarray) -> np.ndarray:
+        """
+        Euclidean distance between predicted and ground truth position per cell.
+
+        Args:
+            gt_coords (np.ndarray)   : Ground truth coordinates (C, 2)
+            pred_coords (np.ndarray) : Predicted coordinates for R runs (R, C, 2)
+
+        Returns:
+            np.ndarray : Euclidean distance for each run and cell (R, C)
+        """
+        return np.linalg.norm(pred_coords - gt_coords[np.newaxis], axis=-1)
+
+    def spatial_consistency(pred_coords: np.ndarray) -> np.ndarray:
+        """
+        Mean pairwise Euclidean distance across runs per cell.
+
+        Measures how reproducible a tool's predictions are across multiple runs.
+        Lower values indicate more consistent predictions.
+
+        Args:
+            pred_coords (np.ndarray) :) Predicted coordinates for R runs (R, C, 2
+
+        Returns:
+            np.ndarray: Mean pairwise distance across all run pairs per cell (C,)
+        """
+        R = pred_coords.shape[0]
+
+        if R <= 1:
+            return np.zeros(pred_coords.shape[1])
+
+        pairs = [
+            np.linalg.norm(pred_coords[i] - pred_coords[j], axis=-1)
+            for i in range(R - 1)
+            for j in range(i + 1, R)
+        ]
+        return np.stack(pairs, axis=0).mean(axis=0)
+
+    def neighborhood_overlap(
+        gt_coords: np.ndarray,
+        pred_coords: np.ndarray,
+        k: int,
+        build_fn: Callable[[np.ndarray], np.ndarray],
+        compare_fn: Callable[[np.ndarray, np.ndarray], np.ndarray]
+    ) -> np.ndarray:
+        """
+        Generic neighborhood comparison between ground truth and R predicted runs.
+
+        Computes K-nearest-neighbor indices once for ground truth and once per predicted
+        run, builds a representation from each via build_fn, then scores the pair via compare_fn.
+
+        Args:
+            gt_coords   (np.ndarray)                                     : Ground truth coordinates (C, 2)
+            pred_coords (np.ndarray)                                     : Predicted coordinates (R, C, 2)
+            k           (int)                                            : Neighborhood size
+            build_fn    (Callable[[np.ndarray], np.ndarray])             : Maps neighbor indices (C, K) to a per-cell representation (C, *)
+            compare_fn  (Callable[[np.ndarray, np.ndarray], np.ndarray]) : Scores a gt/pred representation pair, returning per-cell scores (C,)
+
+        Returns:
+            np.ndarray : Per-run, per-cell score (R, C)
+        """
+        R, C, _ = pred_coords.shape
+        gt_repr  = build_fn(Metrics._knn(gt_coords, k))
+        results  = np.empty((R, C))
+
+        for r, coords in enumerate(pred_coords):
+            results[r] = compare_fn(gt_repr, build_fn(Metrics._knn(coords, k)))
+
+        return results
+
 # ---------------------------------------- main ------------------------------------
 
 m = Metrics()
@@ -479,122 +623,169 @@ if not sp.issparse(cell_x_gene):
 dist_mtx_cell = scipy.spatial.distance.cdist(sc_gt[c_idx].obsm['spatial'], sc_gt[c_idx].obsm['spatial'], metric='euclidean')
 dist_mtx_spot = scipy.spatial.distance.cdist(spot_gt[s_idx].obsm['spatial'], spot_gt[s_idx].obsm['spatial'], metric='euclidean')
 
-if args.is_continuous:
 
-    # ground truth
-    df = (
-        spot_gt.obs['list_of_barcodes']
-            .str
-            .split(',')
-            .explode()
-            .reset_index()
-            .rename(columns={'index': 'pseudospot', 'list_of_barcodes': 'barcode'})
+
+# ground truth
+df = (
+    spot_gt.obs['list_of_barcodes']
+        .str
+        .split(',')
+        .explode()
+        .reset_index()
+        .rename(columns={'index': 'pseudospot', 'list_of_barcodes': 'barcode'})
+)
+df['value'] = 1
+
+c_gt = df.pivot_table(
+    index='pseudospot',
+    columns='barcode',
+    values='value',
+    fill_value=0,
+    aggfunc='max'
+).astype(int).loc[s_idx,c_idx].values.T
+c_gt = sp.csr_matrix(c_gt)
+
+g_gt = (c_gt.T @ cell_x_gene).T
+
+ct_gt = (spot_gt[s_idx].obs[ct_idx].T).values
+ct_gt_tmp = (c_gt.T @ cell_x_ct).T.toarray()
+
+if not np.array_equal(ct_gt, ct_gt_tmp):
+    n_diff = np.count_nonzero(ct_gt != ct_gt_tmp)
+    raise ValueError(
+        f"Cell-type ground truth mismatch: "
+        f"{n_diff} entries differ between "
+        "`spot_gt[s_idx].obs[ct_idx]` and `c_gt.T @ cell_x_ct)`."
     )
-    df['value'] = 1
 
-    c_gt = df.pivot_table(
-        index='pseudospot',
-        columns='barcode',
-        values='value',
-        fill_value=0,
-        aggfunc='max'
-    ).astype(int).loc[s_idx,c_idx].values.T
-    c_gt = sp.csr_matrix(c_gt)
+vmin = ct_gt.min(axis=1, keepdims=True)
+vmax = ct_gt.max(axis=1, keepdims=True)
+ct_gt = (ct_gt - vmin) / (vmax - vmin)
 
-    g_gt = (c_gt.T @ cell_x_gene).T
+c_gt = c_gt.toarray()
+g_gt = g_gt.toarray()
 
-    ct_gt = (spot_gt[s_idx].obs[ct_idx].T).values
-    ct_gt_tmp = (c_gt.T @ cell_x_ct).T.toarray()
+# cubes
+sorted_preds = sorted(args.predictions, key=extract_seed_number)
+c_cube = np.empty((len(sorted_preds), len(c_idx), len(s_idx)))
+g_cube = np.empty((len(sorted_preds), len(g_idx), len(s_idx)))
+ct_cube = np.empty((len(sorted_preds), len(ct_idx), len(s_idx)))
 
-    if not np.array_equal(ct_gt, ct_gt_tmp):
-        n_diff = np.count_nonzero(ct_gt != ct_gt_tmp)
-        raise ValueError(
-            f"Cell-type ground truth mismatch: "
-            f"{n_diff} entries differ between "
-            "`spot_gt[s_idx].obs[ct_idx]` and `c_gt.T @ cell_x_ct)`."
-        )
+if not args.is_continuous:
+    gt_coords = sc_gt[c_idx].obsm['spatial']
+    pred_coords = np.empty((len(sorted_preds), len(c_idx), 2))
 
-    vmin = ct_gt.min(axis=1, keepdims=True)
-    vmax = ct_gt.max(axis=1, keepdims=True)
-    ct_gt = (ct_gt - vmin) / (vmax - vmin)
+for i, pred in enumerate(sorted_preds):
+    #TODO Luis also provide csv as input
+    pred_adata = ad.read_h5ad(pred)
 
-    c_gt = c_gt.toarray()
-    g_gt = g_gt.toarray()
+    if not args.is_continuous:
+        pred_coords[i] = pred_adata[c_idx].obsm['spatial']
 
-    # cubes
-    sorted_preds = sorted(args.predictions, key=extract_seed_number)
-    c_cube = np.empty((len(sorted_preds), len(c_idx), len(s_idx)))
-    g_cube = np.empty((len(sorted_preds), len(g_idx), len(s_idx)))
-    ct_cube = np.empty((len(sorted_preds), len(ct_idx), len(s_idx)))
-
-    for i, pred in enumerate(sorted_preds):
-        #TODO Luis also provide csv as input
-        cell_x_spot = ad.read_h5ad(pred)[c_idx, s_idx].X
-        c_cube[i] = cell_x_spot
-        g_cube[i] = (cell_x_spot.T @ cell_x_gene).T
-        ct_cube[i] = (cell_x_spot.T @ cell_x_ct).T
-        vmin = ct_cube[i].min(axis=1, keepdims=True)
-        vmax = ct_cube[i].max(axis=1, keepdims=True)
-        ct_cube[i] = (ct_cube[i] - vmin) / (vmax - vmin)
-
-else:
-    #TODO @askmadsen
-    raise NotImplementedError("Categorial metrics are not implemented yet!")
+    cell_x_spot = pred_adata[c_idx, s_idx].X
+    c_cube[i] = cell_x_spot
+    g_cube[i] = (cell_x_spot.T @ cell_x_gene).T
+    ct_cube[i] = (cell_x_spot.T @ cell_x_ct).T
+    vmin = ct_cube[i].min(axis=1, keepdims=True)
+    vmax = ct_cube[i].max(axis=1, keepdims=True)
+    ct_cube[i] = (ct_cube[i] - vmin) / (vmax - vmin)
 
 
 # --- compute metrics ---
-tasks = {
-    "con_c_rmse"   : (Metrics.rmse, (c_cube , c_gt , 1)),
-    "con_s_rmse_c" : (Metrics.rmse, (c_cube , c_gt , 0)),
-    "con_s_rmse_g" : (Metrics.rmse, (g_cube , g_gt , 0)),
-    "con_s_rmse_ct": (Metrics.rmse, (ct_cube, ct_gt, 0)),
-    "con_g_rmse"   : (Metrics.rmse, (g_cube , g_gt , 1)),
-    "con_ct_rmse"  : (Metrics.rmse, (ct_cube, ct_gt, 1)),
+tasks = {}
 
-    "con_c_euc": (Metrics.euclidean_spot, (c_cube, c_gt, dist_mtx_spot, 2)),
-    "con_s_euc": (Metrics.euclidean_spot, (c_cube, c_gt, dist_mtx_spot, 1)),
+if args.is_continuous:
+    tasks.update({
+        "con_c_rmse"   : (Metrics.rmse, (c_cube , c_gt , 1)),
+        "con_s_rmse_c" : (Metrics.rmse, (c_cube , c_gt , 0)),
+        "con_s_rmse_g" : (Metrics.rmse, (g_cube , g_gt , 0)),
+        "con_s_rmse_ct": (Metrics.rmse, (ct_cube, ct_gt, 0)),
+        "con_g_rmse"   : (Metrics.rmse, (g_cube , g_gt , 1)),
+        "con_ct_rmse"  : (Metrics.rmse, (ct_cube, ct_gt, 1)),
 
-    "con_c_hits": (Metrics.hits, (c_cube, c_gt, 1)),
-    "con_s_hits": (Metrics.hits, (c_cube, c_gt, 0)),
+        "con_c_euc": (Metrics.euclidean_spot, (c_cube, c_gt, dist_mtx_spot, 2)),
+        "con_s_euc": (Metrics.euclidean_spot, (c_cube, c_gt, dist_mtx_spot, 1)),
 
-    "con_g_cons": (Metrics.pearson_corr_over_axis, (g_cube, 1)),
-    "con_c_cons": (Metrics.pearson_corr_over_axis, (c_cube, 1)),
-    "con_ct_cons": (Metrics.pearson_corr_over_axis, (ct_cube, 1)),
+        "con_c_hits": (Metrics.hits, (c_cube, c_gt, 1)),
+        "con_s_hits": (Metrics.hits, (c_cube, c_gt, 0)),
 
-    "con_g_corr_s": (Metrics.cosine_similarity, (g_gt, g_cube, 2)),
-    "con_s_corr_g": (Metrics.cosine_similarity, (g_gt, g_cube, 1)),
+        "con_g_cons": (Metrics.pearson_corr_over_axis, (g_cube, 1)),
+        "con_c_cons": (Metrics.pearson_corr_over_axis, (c_cube, 1)),
+        "con_ct_cons": (Metrics.pearson_corr_over_axis, (ct_cube, 1)),
 
-    "con_c_agre": (Metrics.vote_entropy, (c_cube,)),
-    "con_ct_agre": (Metrics.multi_label_vote_entropy, (ct_cube,)),
+        "con_g_corr_s": (Metrics.cosine_similarity, (g_gt, g_cube, 2)),
+        "con_s_corr_g": (Metrics.cosine_similarity, (g_gt, g_cube, 1)),
 
-    "con_c_cert": (Metrics.consensus_entropy, (c_cube,)),
-    "con_ct_cert": (Metrics.multi_label_consensus_entropy, (ct_cube,)),
+        "con_c_agre": (Metrics.vote_entropy, (c_cube,)),
+        "con_ct_agre": (Metrics.multi_label_vote_entropy, (ct_cube,)),
 
-    "con_c_corr": (Metrics.categorical_cross_entropy, (c_gt, c_cube)),
-    "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, ct_cube)),
-}
+        "con_c_cert": (Metrics.consensus_entropy, (c_cube,)),
+        "con_ct_cert": (Metrics.multi_label_consensus_entropy, (ct_cube,)),
+
+        "con_c_corr": (Metrics.categorical_cross_entropy, (c_gt, c_cube)),
+        "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, ct_cube)),
+    })
+
+else:
+    cell_types_array = sc_gt[c_idx].obs["cell_type"].values
+    cell_x_gene_dense = cell_x_gene.toarray()
+
+    cosine  = lambda gt, pred: Metrics.cosine_similarity(gt, pred, axis=1)
+    barcode = lambda gt, pred: np.array([len(set(g) & set(p)) for g, p in zip(gt, pred)])
+
+
+    tasks.update({
+        "cat_c_euc": (Metrics.euclidean_distance, (gt_coords, pred_coords)),
+        "cat_c_spatial_cons": (Metrics.spatial_consistency, (pred_coords,)),
+
+        "cat_c_hits": (Metrics.hits, (c_cube, c_gt, 1)),
+        "cat_s_hits": (Metrics.hits, (c_cube, c_gt, 0)),
+    })
+
+
+    for k in args.k_values:
+        tasks.update({
+            f"cat_c_nbr_c_{k}":  (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
+                lambda nbrs: nbrs,
+                barcode)),
+            f"cat_c_nbr_ct_{k}": (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
+                lambda nbrs: Metrics._build_celltype_composition(nbrs, cell_types_array),
+                cosine)),
+            f"cat_c_nbr_g_{k}":  (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
+                lambda nbrs: Metrics._build_mean_neighborhood_expr(nbrs, cell_x_gene_dense),
+                cosine)),
+        })
+
 
 for name, (func, inputs) in tasks.items():
-    if name in args.metrics:
+    base_name = re.sub(r'_\\d+\$', '', name)
+    if base_name in args.metrics or name in args.metrics:
         result = func(*inputs)
         m.assign_to_layer(name,result)
 
 # --- save metrics ---
 for layer in list(m.layer_to_dict.keys()):
     df = DataFrame()
+
     for metric in m.layer_to_dict[layer]:
         res = m.layer_to_dict[layer][metric]
         idx = layer_to_idx[layer]
+
         if res.shape[0] == len(sorted_preds) and res.shape[1] == len(idx):
             tmp = DataFrame(res, columns=idx)
             tmp = tmp.reset_index(names="run").melt(id_vars="run", var_name="index", value_name="value")
-            tmp['metric'] = metric
-            df = pd.concat([df,tmp])
-        if len(res.shape) == 1 and res.shape[0] == len(idx):
-            tmp = DataFrame(res,columns=["value"])
-            tmp['metric'] = metric
+
+        elif len(res.shape) == 1 and res.shape[0] == len(idx):
+            tmp = DataFrame(res)
+            tmp.columns = ["value"]
             tmp['index'] = idx
-            df = pd.concat([df,tmp])
+
+        tmp["metric"] = metric
+        df = pd.concat([df, tmp])
+
+    if df.empty:
+        continue
+
     df['value'] = df['value'].round(10)
     df = df.sort_values(by=['metric', 'run', 'index', 'value'])
     df.to_csv(getattr(args, layer), index=False)

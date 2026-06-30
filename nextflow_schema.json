@@ -120,6 +120,11 @@
                     "type": "integer",
                     "default": 4,
                     "fa_icon": "fas fa-less-than-equal"
+                },
+                "grid_spacing": {
+                    "type": "integer",
+                    "default": 100,
+                    "fa_icon": "fas fa-less-than-equal"
                 }
             },
             "fa_icon": "fas fa-border-all"
@@ -146,7 +151,7 @@
                 },
                 "metrics_categorical": {
                     "type": "string",
-                    "default": "euclidean,pred_spot",
+                    "default": "all",
                     "description": "Metrics used for categorical data evaluation.",
                     "fa_icon": "fas fa-chart-bar"
                 },
@@ -155,6 +160,13 @@
                     "default": "all",
                     "description": "Metrics used for continuous data evaluation.",
                     "fa_icon": "fas fa-chart-line"
+                },
+                "k_values": {
+                    "type": "string",
+                    "default": "50,100,150",
+                    "description": "Comma-separated list of K nearest neighbor values for categorial neighborhood metrics.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
                 }
             }
         },
@@ -193,6 +205,12 @@
                     "description": "MMD batch size for STEM.",
                     "help_text": "Defaults to 1000 if not set.",
                     "default": 1000
+                },
+                "stem_dp": {
+                    "type": "number",
+                    "description": "Dropout rate for STEM.",
+                    "help_text": "Defaults to 0.4 if not set.",
+                    "default": 0.4
                 },
                 "stem_device": {
                     "type": "string",

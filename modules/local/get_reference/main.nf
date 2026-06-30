@@ -8,12 +8,12 @@ process GET_REFERENCE {
         'community.wave.seqera.io/library/anndata_python:91b25ce26cc266a3' }"
 
     input:
-    tuple val(meta), path(spot_gt)
+    tuple val(meta), path(ground_truth)
     tuple val(type), val(is_continuous), val(seeds)
 
     output:
-    tuple val(meta), path("*_cell_x_spot.h5ad"), emit: h5ad
-    path("versions.yml")                       , emit: versions
+    tuple val(meta), path("*.h5ad"), emit: h5ad
+    path("versions.yml")           , emit: versions
 
     when:
     task.ext.when == null || task.ext.when
@@ -26,8 +26,11 @@ process GET_REFERENCE {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch ${prefix}_gt_cell_x_spot.h5ad
-    touch ${prefix}_random_cell_x_spot.h5ad
+    if [ "${is_continuous}" = "true" ]; then
+        touch ${prefix}_${type}_cell_x_spot.h5ad
+    else
+        touch ${prefix}_${type}_positions.h5ad
+    fi
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":

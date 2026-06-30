@@ -50,18 +50,18 @@
                 "random/test1_seed2_random_cell_x_spot.h5ad"
             ],
             [
-                "test1_norm_value_summary.csv:md5,a11cc9e4b972a71a09f4559292029188",
-                "test1_value_summary.csv:md5,e0a6782c03f14e85db290bd9f3215359",
+                "test1_norm_value_summary.csv:md5,82efcb9e9b78e155e740d8fdc78ef67d",
+                "test1_value_summary.csv:md5,97817dcd0d09c7fd6ab03d895fe2d93f",
                 "test1_cytospace_c_metrics.csv:md5,9db759efe15b2fe09fca324e8eebc79f",
-                "test1_cytospace_ct_metrics.csv:md5,2cb62008c11b0d0336b4a6df1cfbe828",
+                "test1_cytospace_ct_metrics.csv:md5,e01411f530019dd932657cb7db146339",
                 "test1_cytospace_g_metrics.csv:md5,b1515ce4acfccda5c84409863551341e",
                 "test1_cytospace_s_metrics.csv:md5,9f385da98b5cb12dbc78f7b212b460d2",
                 "test1_gt_c_metrics.csv:md5,5e90ee88d7ceb290311822c4ac541bed",
-                "test1_gt_ct_metrics.csv:md5,14686754772a05e6ca4d6d3298a23b7d",
+                "test1_gt_ct_metrics.csv:md5,1004dc9d5fd3014bc1297e1ad09eb653",
                 "test1_gt_g_metrics.csv:md5,836c8c7f826223e1c900debf523294b8",
                 "test1_gt_s_metrics.csv:md5,9f7fc21056b060fbc72f29f817ddca70",
                 "test1_random_c_metrics.csv:md5,f6796d7a302e4713c7bb9fa4690fbe32",
-                "test1_random_ct_metrics.csv:md5,f3751b17ebd047776c39dbc156650230",
+                "test1_random_ct_metrics.csv:md5,1f25130e72b5330ec4fab70674ea63e8",
                 "test1_random_g_metrics.csv:md5,10b5141ac12e344a538ca16ee13c8885",
                 "test1_random_s_metrics.csv:md5,2961161d3ea89e66186b2430ccbf6de3",
                 "test1_cytospace_to_categorical_max.csv:md5,442253f5d5abc51e7c46f41210092eba",
@@ -85,7 +85,7 @@
                 "test1_seed2_random_cell_x_spot.h5ad:md5,0b69d48068bd0c038b5cf057688ee493"
             ]
         ],
-        "timestamp": "2026-06-20T06:40:32.425268292",
+        "timestamp": "2026-06-24T13:16:53.475125848",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.4"

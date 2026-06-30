@@ -117,6 +117,12 @@ class Arguments:
             default=1000
         )
         parser.add_argument(
+            "--dp",
+            help="Dropout rate for regularization",
+            type=float,
+            default=0.4
+        )
+        parser.add_argument(
             "--device",
             help="Device to use for computation (cpu or cuda).",
             type=str,
@@ -168,6 +174,12 @@ stem.seed_all(args.seed)
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
+sc.pp.normalize_total(ad_sc)
+sc.pp.log1p(ad_sc)
+
+sc.pp.normalize_total(ad_sp)
+sc.pp.log1p(ad_sp)
+
 # Convert to dataframes for STEM
 scdata = ad_sc.to_df()
 stdata = ad_sp.to_df()
@@ -178,10 +190,8 @@ spcoor = pd.DataFrame(
 )
 
 
-# Calculate the dropout rate
-sc.pp.calculate_qc_metrics(ad_sc, percent_top = None, log1p = False, inplace = True)
-sc.pp.calculate_qc_metrics(ad_sp, percent_top = None, log1p = False, inplace = True)
-dp = max(0, 1 - ad_sc.obs['n_genes_by_counts'].median() / ad_sp.obs['n_genes_by_counts'].median())
+stdata = stdata.loc[spcoor.index]
+
 
 # Initialize the STEM model
 opt = SimpleNamespace(
@@ -194,7 +204,7 @@ opt = SimpleNamespace(
     alpha    = args.alpha,
     verbose  = True,
     mmdbatch = args.mmdbatch,
-    dp       = dp,
+    dp       = args.dp,
 )
 
 testmodel = stem.SOmodel(opt)

@@ -8,6 +8,7 @@ dependencies:
   - conda-forge::matplotlib=3.10.8
   - conda-forge::numpy=2.4.3
   - conda-forge::pandas=2.3.3
-  - conda-forge::python=3.14.4
+  - conda-forge::python=3.13.13
   - conda-forge::pyyaml=6.0.3
   - conda-forge::scipy=1.17.1
+  - conda-forge::scikit-learn=1.6.0

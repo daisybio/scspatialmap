@@ -37,7 +37,7 @@ class Arguments:
             "c",
             "s",
             "g",
-            "ct",
+            "ct"
         }
 
         def _tranlate_to_python(input_str, value_str):
@@ -59,7 +59,7 @@ class Arguments:
             setattr(self, var, processed_value)
 
 
-    def creat_output_dir(self,type: str, out: str,ext: str) -> str:
+    def creat_output_dir(self, type: str, out: str, ext: str) -> str:
         return f"{self.prefix}_{type}_{out}.{ext}"
 
     def print(self) -> None:
@@ -68,7 +68,7 @@ class Arguments:
 
 def extract_tool_name(path: Path) -> int:
     # TODO try to solve with regex later
-    return path.name.split("_")[-3]
+    return path.name.split("_")[1]
 
 
 def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str, args: Arguments) -> None:
@@ -80,20 +80,24 @@ def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str, args: Argument
     plt.tight_layout()
     plt.savefig(args.creat_output_dir(type=value, out="heatmap", ext="png"))
 
+
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
 
-dict = {}
+data = {}
 
 for layer in args.layers:
+    if getattr(args, layer) is None:
+        continue
     for path in getattr(args, layer):
         df = pd.read_csv(path)
         df['tool'] = extract_tool_name(path)
-        if layer in list(dict.keys()):
-            dict[layer] = pd.concat([dict[layer], df], axis=0)
+
+        if layer in data:
+            data[layer] = pd.concat([data[layer], df], axis=0)
         else:
-            dict[layer] = df
+            data[layer] = df
 
 flipable = {
  'con_c_euc',
@@ -109,35 +113,47 @@ flipable = {
  'con_c_cert',
  'con_ct_cert',
  'con_c_agre',
- 'con_ct_agre'
- }
-
-heatmap_data = {
-    'norm_value':{},
-    'value':{}
+ 'con_ct_agre',
+ 'cat_c_euc',
+ 'cat_c_spatial_cons'
 }
 
-for layer in args.layers:
-    tmp = dict[layer].groupby(['metric', 'tool'], as_index=False)['value'].mean()
-    tmp['norm_value'] = tmp.groupby(['metric'], as_index=False)['value'].transform(
+all_df = pd.concat(data.values(), axis=0)
+
+all_df['value'] = pd.to_numeric(all_df['value'], errors='coerce')
+
+is_k_metric = all_df['metric'].str.contains(r'_\\d+\$')
+
+df_k = all_df[is_k_metric].copy()
+df_standard = all_df[~is_k_metric].copy()
+
+
+if not df_k.empty:
+    parsed = df_k['metric'].str.extract(r'^(.*)_(\\d+)\$')
+    df_k['base_metric'] = parsed[0]
+    df_k['k'] = parsed[1].astype(int)
+
+    for nbr_metric in df_k['base_metric'].unique():
+        summary_k = (df_k[df_k['base_metric'] == nbr_metric]
+        .groupby(['k', 'tool'], as_index=False)['value'].mean()
+        .pivot(index='k', columns='tool', values='value'))
+
+        summary_k.to_csv(args.creat_output_dir(type=nbr_metric, out="summary", ext="csv"))
+
+if not all_df.empty:
+    tmp = all_df.groupby(['metric', 'tool'], as_index=False)['value'].mean()
+    tmp['norm_value'] = tmp.groupby('metric')['value'].transform(
         lambda x: (x - x.min()) / (x.max() - x.min())
     )
 
+
     mask = tmp['metric'].isin(flipable)
-    tmp.loc[mask, 'norm_value'] = 1 -  tmp.loc[mask, 'norm_value']
+    tmp.loc[mask, 'norm_value'] = 1 - tmp.loc[mask, 'norm_value']
 
-    for value in list(heatmap_data.keys()):
-        heatmap_data[value][layer] = tmp.pivot(index='metric', columns='tool', values=value)
-        # heatmap_data[value][layer].to_csv(args.summary.format(value=value, layer=layer))
-        # plot_heatmap(heatmap_data[value][layer], layer, value, args)
-
-for value in list(heatmap_data.keys()):
-    tmp = pd.DataFrame()
-    for layer in args.layers:
-        tmp = pd.concat([heatmap_data[value][layer], tmp])
-    tmp = tmp.sort_values('metric')
-    tmp.to_csv(args.creat_output_dir(type=value, out="summary", ext="csv"))
-    plot_heatmap(tmp, 'all', value, args)
+    for value in ['value', 'norm_value']:
+        hm = tmp.pivot(index='metric', columns='tool', values=value).sort_index()
+        hm.to_csv(args.creat_output_dir(type=value, out="summary", ext="csv"))
+        plot_heatmap(hm, 'all', value, args)
 
 # -------------------------------------- versions ----------------------------------
 
