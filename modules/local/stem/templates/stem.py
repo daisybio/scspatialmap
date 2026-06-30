@@ -156,9 +156,9 @@ class Arguments:
 
         for output, directory in directories.items():
             if self.seed is None:
-                setattr(self, output, f"{self.prefix}_{directory}")
+                setattr(self, output, f"{self.prefix}_stem_{directory}")
             else:
-                setattr(self, output, f"{self.prefix}_seed{self.seed}_{directory}")
+                setattr(self, output, f"{self.prefix}_seed{self.seed}_stem_{directory}")
 
     def print_args(self) -> None:
         for attr in vars(self):

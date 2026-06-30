@@ -174,50 +174,106 @@
             "title": "STEM options",
             "type": "object",
             "fa_icon": "fas fa-map-marker-alt",
-            "description": "Options for the STEM cell mapping tool.",
+            "description": "Configuration options for the STEM neural network domain-adversarial mapping tool.",
             "properties": {
                 "stem_epochs": {
                     "type": "integer",
-                    "description": "Number of training epochs for STEM.",
+                    "description": "Total training epochs for neural network convergence.",
                     "help_text": "Defaults to 400 if not set.",
                     "default": 400
                 },
                 "stem_lr": {
                     "type": "number",
-                    "description": "Learning rate for STEM.",
+                    "description": "Learning rate for the optimizer.",
                     "help_text": "Defaults to 0.002 if not set.",
                     "default": 0.002
                 },
                 "stem_sigma": {
                     "type": "number",
-                    "description": "Sigma parameter for STEM.",
+                    "description": "Bandwidth variance parameter (Sigma) for the RBF kernel.",
                     "help_text": "Defaults to 3.0 if not set.",
                     "default": 3
                 },
                 "stem_alpha": {
                     "type": "number",
-                    "description": "Alpha parameter for STEM.",
+                    "description": "Loss function balancing weight (Alpha) for domain adversarial alignment.",
                     "help_text": "Defaults to 0.8 if not set.",
                     "default": 0.8
                 },
                 "stem_mmdbatch": {
                     "type": "integer",
-                    "description": "MMD batch size for STEM.",
+                    "description": "Batch size for Maximum Mean Discrepancy (MMD) calculation.",
                     "help_text": "Defaults to 1000 if not set.",
                     "default": 1000
                 },
                 "stem_dp": {
                     "type": "number",
-                    "description": "Dropout rate for STEM.",
+                    "description": "Dropout regularization rate applied directly to the raw input features.",
                     "help_text": "Defaults to 0.4 if not set.",
                     "default": 0.4
                 },
                 "stem_device": {
                     "type": "string",
-                    "description": "Device for STEM.",
+                    "description": "Hardware execution device backbone for neural network training.",
                     "help_text": "Defaults to 'cpu' if not set. Set to 'cuda' for GPU.",
                     "default": "cpu",
                     "enum": ["cpu", "cuda"]
+                }
+            }
+        },
+        "simo_options": {
+            "title": "SIMO options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marker-alt",
+            "description": "Configuration options for the SIMO Fused Gromov-Wasserstein cell mapping tool.",
+            "properties": {
+                "simo_alpha": {
+                    "type": "number",
+                    "description": "Fused Gromov-Wasserstein convex trade-off weight (Alpha).",
+                    "help_text": "Defaults to 0.1 if not set.",
+                    "default": 0.1
+                },
+                "simo_k": {
+                    "type": "integer",
+                    "description": "Number of nearest neighbors (k) for spatial connectivity graph building.",
+                    "help_text": "Defaults to 10 if not set.",
+                    "default": 10
+                },
+                "simo_top_num": {
+                    "type": "integer",
+                    "description": "Maximum cell assignment mappings to retain per spatial spot.",
+                    "help_text": "Defaults to 20 if not set.",
+                    "default": 20
+                },
+                "simo_hvg": {
+                    "type": "boolean",
+                    "description": "Enable internal highly variable gene (HVG) filtration fallback.",
+                    "help_text": "Defaults to false if not set.",
+                    "default": false
+                },
+                "simo_n_top_genes": {
+                    "type": "integer",
+                    "description": "Target number of highly variable genes to retain during preprocessing.",
+                    "help_text": "Defaults to 3000 if not set.",
+                    "default": 3000
+                },
+                "simo_n_comps": {
+                    "type": "integer",
+                    "description": "Total principal components (PCs) to compute during initial PCA matrix decomposition.",
+                    "help_text": "Defaults to 100 if not set.",
+                    "default": 100
+                },
+                "simo_ndim": {
+                    "type": "integer",
+                    "description": "Latent space target dimensionality passed to neighbor graph calculations.",
+                    "help_text": "Defaults to 30 if not set.",
+                    "default": 30
+                },
+                "simo_batch_size": {
+                    "type": "integer",
+                    "description": ".",
+                    "help_text": "Defaults to 1 if not set.",
+                    "default": 1
                 }
             }
         },
@@ -361,6 +417,9 @@
         },
         {
             "$ref": "#/$defs/stem_options"
+        },
+        {
+            "$ref": "#/$defs/simo_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"
