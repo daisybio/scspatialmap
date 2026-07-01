@@ -1,76 +1,71 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
-# # TODO nf-core: Add a description of the module and list keywords
 name: "simo"
-description: write your description here
+description: A module for mapping single cell data onto spatial data, predicting the spatial coordinates (x, y) of each single cell using probabilistic alignment.
 keywords:
-  - sort
-  - example
-  - genomics
+  - single-cell
+  - spatial transcriptomics
+  - mapping
 tools:
-  ## TODO nf-core: Add a description and other details for the software below
   - "simo":
-      description: ""
-      homepage: ""
-      documentation: ""
-      tool_dev_url: ""
-      doi: ""
-      licence: null
-      identifier: null
+      description: "simo is a computational method, which perform Spatial Integration of Multi-Omics single-cell datasets through probabilistic alignment."
+      homepage: "https://github.com/ZJUFanLab/SIMO"
+      documentation: "https://github.com/ZJUFanLab/SIMO"
+      tool_dev_url: "https://github.com/ZJUFanLab/SIMO"
+      doi: "10.1038/s41467-025-56523-4"
+      licence: ["GPL-3.0-only"]
+      identifier: ""
 
 input:
-  ### TODO nf-core: Add a description of all of the variables used as input
   - - meta:
         type: map
         description: |
           Groovy Map containing sample information
           e.g. `[ id:'sample1' ]`
-    - bam:
+    - single_cell:
         type: file
-        description: Sorted BAM/CRAM/SAM file
-        pattern: "*.{bam,cram,sam}"
+        description: Single-cell gene expression data in h5ad format
+        pattern: "*.h5ad"
         ontologies:
-          - edam: "http://edamontology.org/format_2572" # BAM
-          - edam: "http://edamontology.org/format_2573" # CRAM
-          - edam: "http://edamontology.org/format_3462" # SAM
-
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+    - spatial:
+        type: file
+        description: Spatial gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
 output:
-  ### TODO nf-core: Add a description of all of the variables used as output
-  bam:
+  csv:
     - - meta:
           type: map
           description: |
             Groovy Map containing sample information
             e.g. `[ id:'sample1' ]`
-      - "*.bam":
+      - "*_positions.csv":
           type: file
-          description: Sorted BAM/CRAM/SAM file
-          pattern: "*.{bam,cram,sam}"
+          description: Output file containing predicted x,y coordinates for each cell in CSV format
+          pattern: "*_positions.csv"
           ontologies:
-            - edam: "http://edamontology.org/format_2572" # BAM
-            - edam: "http://edamontology.org/format_2573" # CRAM
-            - edam: "http://edamontology.org/format_3462" # SAM
-  versions_simo:
-    - - "${task.process}":
-          type: string
-          description: The name of the process
-      - "simo":
-          type: string
-          description: The name of the tool
-      - "simo --version":
-          type: eval
-          description: The expression to obtain the version of the tool
-
-topics:
+            - edam: "http://edamontology.org/format_3752" # CSV format
+  adata:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1' ]`
+      - "*_positions.h5ad":
+          type: file
+          description: Output single-cell object file with predicted coordinates saved in `obsm['spatial']`
+          pattern: "*_positions.h5ad"
+          ontologies:
+            - edam: "http://edamontology.org/format_3590" # HDF5 format
   versions:
-    - - ${task.process}:
-          type: string
-          description: The name of the process
-      - simo:
-          type: string
-          description: The name of the tool
-      - simo --version:
-          type: eval
-          description: The expression to obtain the version of the tool
+    - versions.yml:
+        type: file
+        description: File containing software version
+        pattern: "versions.yml"
+        ontologies:
+          - edam: "http://edamontology.org/format_3750" # YAML
+
 authors:
   - "@askmadsen"
 maintainers:
