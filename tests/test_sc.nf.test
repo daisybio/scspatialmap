@@ -70,7 +70,7 @@ nextflow_pipeline {
         }
     }
 
-    test("bench mode -profile test_sc") {
+    test("bench mode grid -profile test_sc") {
 
         when {
             params {
@@ -79,12 +79,53 @@ nextflow_pipeline {
                 method              = 'grid'
                 min_barcodes        = 1
                 max_barcodes        = 20
-                grid_spacing        = 10
+                spacing             = 10
                 sc_tools            = ''
                 tool                = 'sc'
                 mode                = 'bench'
                 runs                = 2
                 random_seeds        = '1,2'
+                metrics_categorial  = 'all'
+            }
+        }
+
+        then {
+            // stable_name: All files + folders in ${params.outdir}/ with a stable name
+            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            // stable_path: All files in ${params.outdir}/ with stable content
+            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            assertAll(
+                { assert workflow.success},
+                { assert snapshot(
+                    // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
+                    // TODO add if we will use mqc
+                    // removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
+                    // All stable path name, with a relative path
+                    stable_name,
+                    // All files with stable contents
+                    stable_path
+                ).match() }
+            )
+        }
+    }
+
+    test("bench mode visium -profile test_sc") {
+
+        when {
+            params {
+                outdir       = "$outputDir"
+                input               = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
+                method              = 'visium'
+                min_barcodes        = 1
+                max_barcodes        = 20
+                spot_diameter       = 8
+                spacing             = 10
+                sc_tools            = ''
+                tool                = 'sc'
+                mode                = 'bench'
+                runs                = 2
+                random_seeds        = '1,2'
+                metrics_continuous  = 'all'
                 metrics_categorial  = 'all'
             }
         }

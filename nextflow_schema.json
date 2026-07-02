@@ -121,9 +121,14 @@
                     "default": 4,
                     "fa_icon": "fas fa-less-than-equal"
                 },
-                "grid_spacing": {
+                "spacing": {
                     "type": "integer",
                     "default": 100,
+                    "fa_icon": "fas fa-less-than-equal"
+                },
+                "spot_diameter": {
+                    "type": "integer",
+                    "default": 55,
                     "fa_icon": "fas fa-less-than-equal"
                 }
             },

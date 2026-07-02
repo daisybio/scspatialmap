@@ -21,7 +21,7 @@ import scipy
 from anndata import AnnData
 from scipy.sparse import issparse, csr_matrix
 from scipy.spatial import cKDTree
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Rectangle, Circle
 from matplotlib.collections import PatchCollection
 from typing import Tuple, Literal
 
@@ -46,7 +46,8 @@ class Arguments:
         self.y_chunk_size = "${y_chunk_size}"
         self.min_barcodes = "${min_barcodes}"
         self.max_barcodes = "${max_barcodes}"
-        self.grid_spacing = "${grid_spacing}"
+        self.spacing = "${spacing}"
+        self.spot_diameter = "${spot_diameter}"
 
         self.path_vars ={
             "single_cell",
@@ -59,10 +60,11 @@ class Arguments:
             "y_chunk_size",
             "max_barcodes",
             "min_barcodes",
-            "grid_spacing"
+            "spacing",
+            "spot_diameter"
         }
 
-        self.allowed_methods = {"chunk", "grid"}
+        self.allowed_methods = {"chunk", "grid", "visium"}
         def _tranlate_to_python(input_str, value_str):
             if value_str == "":
                 return None
@@ -342,6 +344,76 @@ def create_grid_pseudospot_positions(adata: AnnData, grid_spacing: int) -> DataF
 
     return pseudospot_positions
 
+def create_visium_pseudospot_positions(adata: AnnData, spot_diameter: float = 55.0, spot_spacing: float = 100.0) -> pd.DataFrame:
+    """
+    Voxelize single cells into pseudospots using a hexagonal arrangement of circular
+    capture spots, mirroring the design of physical 10x Genomics Visium arrays.
+    Grid centers span the tissue bounding box, and cells are assigned to a pseudospot
+    only if they fall within its circular boundary radius. Cells falling into
+    inter spot gaps are omitted.
+
+    Args:
+        adata (AnnData): AnnData object containing spatial coordinates [x, y]
+            in `adata.obsm['spatial']`.
+        spot_diameter (float): The diameter of the circular Visium spots in microns.
+            Defaults to the standard Visium spot diameter of 55.0.
+        spot_spacing (float): Center-to-center distance between neighboring spots
+            in microns. Defaults to the standard Visium spot spacing of 100.0.
+
+    Returns:
+        DataFrame:
+            DataFrame containing pseudospot metadata. Includes:
+            - 'x', 'y': spatial coordinates of each pseudospot center
+            - 'n_barcodes': number of cells assigned to each pseudospot
+            - 'ground_truth': list of cell barcodes assigned to each pseudospot
+    """
+    coords = adata.obsm['spatial']
+    barcodes = np.array(adata.obs_names)
+
+    x_min, y_min = coords.min(axis=0)
+    x_max, y_max = coords.max(axis=0)
+
+    spot_radius = spot_diameter / 2.0
+    row_distance = np.sqrt(spot_spacing**2 - (spot_spacing / 2.0)**2)
+
+    centers = []
+    current_y = y_min
+    row_idx = 0
+
+    while current_y <= y_max:
+        x_shift = (spot_spacing / 2.0) if (row_idx % 2 == 1) else 0.0
+        current_x = x_min + x_shift
+
+        while current_x <= x_max:
+            centers.append([current_x, current_y])
+            current_x += spot_spacing
+
+        current_y += row_distance
+        row_idx += 1
+
+    centers = np.array(centers)
+
+    tree = cKDTree(centers)
+    _, assignments = tree.query(coords, k=1, distance_upper_bound=spot_radius)
+
+    rows = []
+    for spot_idx in range(len(centers)):
+        mask = assignments == spot_idx
+        if mask.sum() == 0:
+            continue
+
+        rows.append({
+            'x': centers[spot_idx, 0],
+            'y': centers[spot_idx, 1],
+            'ground_truth': list(barcodes[mask]),
+            'n_barcodes': int(mask.sum()),
+        })
+
+    pseudospot_positions = pd.DataFrame(rows)
+    pseudospot_positions.index = [f"pseudospot_{i + 1}" for i in range(len(pseudospot_positions))]
+
+    return pseudospot_positions
+
 def create_anndata_objects(adata: AnnData, pseudospot_positions: DataFrame, min_barcodes: int, max_barcodes: int) -> Tuple[AnnData, AnnData, AnnData, AnnData]:
     """
     This function creates single-cell and spatial AnnData inputs for mapping tools,
@@ -376,8 +448,8 @@ def create_anndata_objects(adata: AnnData, pseudospot_positions: DataFrame, min_
     """
 
     # cell/spot ground truth
-    spots_to_remove = pseudospot_positions.loc[(pseudospot_positions['n_barcodes'] < min_barcodes) | (pseudospot_positions['n_barcodes'] > max_barcodes), 'ground_truth'].explode().tolist()
-    adata_gt = adata[~adata.obs_names.isin(spots_to_remove)].copy()
+    assigned_cells = pseudospot_positions.loc[(pseudospot_positions['n_barcodes'] >= min_barcodes) & (pseudospot_positions['n_barcodes'] <= max_barcodes), 'ground_truth'].explode().tolist()
+    adata_gt = adata[adata.obs_names.isin(assigned_cells)].copy()
 
     for pseudospot_name, row in pseudospot_positions.iterrows():
         if row['n_barcodes'] >= min_barcodes and row['n_barcodes'] <= max_barcodes:
@@ -385,8 +457,6 @@ def create_anndata_objects(adata: AnnData, pseudospot_positions: DataFrame, min_
                 if cell in adata_gt.obs_names:
                     adata_gt.obs.loc[cell, 'pseudospot'] = pseudospot_name
 
-    if adata_gt.obs['pseudospot'].str.startswith('pseudospot').sum() != adata_gt.shape[0]:
-        raise ValueError("Not all cells have been assigned to a pseudospot!")
 
     adata_gt.uns['pseudospot_positions'] = pseudospot_positions[['x', 'y', 'n_barcodes']]
 
@@ -486,7 +556,7 @@ def plot_pseudospots(adata: AnnData, x_chunk_size: int,  y_chunk_size: int, pref
 
             plt.close()
 
-def plot_pseudospots_sc(adata: AnnData, method: Literal["grid"], prefix: str, grid_spacing: int = None):
+def plot_pseudospots_sc(adata: AnnData, method: Literal["grid", "visium"], prefix: str, grid_spacing: int = None, spot_diameter: float = None):
     """
     Plot spatial pseudospot assignments with an overlay of pseudospot boundaries.
 
@@ -497,7 +567,8 @@ def plot_pseudospots_sc(adata: AnnData, method: Literal["grid"], prefix: str, gr
             `adata.uns['pseudospot_positions']`.
         method (str): The method used to generate pseudospot assignments.
         prefix (str): Unique prefix for the data.
-        grid_spacing (int, optional): Spacing of the grid spot centes. Required for method='grid'.
+        grid_spacing (int, optional): Spacing of the grid spot centers. Required for method 'grid'.
+        spot_diameter (int, optional): Spacing of the visium spot centers. Required for method 'visium'.
 
     Returns:
         None: The function produces and saves plots.
@@ -527,6 +598,13 @@ def plot_pseudospots_sc(adata: AnnData, method: Literal["grid"], prefix: str, gr
             pad = grid_spacing * 0.25
             ax.set_xlim(xs.min() - grid_spacing / 2 - pad, xs.max() + grid_spacing / 2 + pad)
             ax.set_ylim(ys.min() - grid_spacing / 2 - pad, ys.max() + grid_spacing / 2 + pad)
+
+        elif method == "visium":
+            radius = spot_diameter / 2.0
+            patches = [Circle((x, y), radius) for x, y in zip(xs, ys)]
+            pad = radius * 0.25
+            ax.set_xlim(xs.min() - radius - pad, xs.max() + radius + pad)
+            ax.set_ylim(ys.min() - radius - pad, ys.max() + radius + pad)
 
         ax.add_collection(PatchCollection(
             patches, facecolors='none', edgecolors='black', linewidths=0.3, alpha=0.5
@@ -564,35 +642,37 @@ else:
             columns={'n_in_tissue': 'n_barcodes'}
         )
 
-        adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
+    elif args.method == "grid":
+        pseudospot_positions = create_grid_pseudospot_positions(adata, grid_spacing=args.spacing)
 
-        adata_gt.write_h5ad(args.sc_gt, compression="gzip")
-        adata_ps_gt.write_h5ad(args.spot_gt, compression="gzip")
-        adata_sc.write_h5ad(args.sc, compression="gzip")
-        adata_sp.write_h5ad(args.sp, compression="gzip")
+    elif args.method == "visium":
+        pseudospot_positions = create_visium_pseudospot_positions(adata, spot_diameter=args.spot_diameter, spot_spacing=args.spacing)
 
+    adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
+
+    adata_gt.write_h5ad(args.sc_gt, compression="gzip")
+    adata_ps_gt.write_h5ad(args.spot_gt, compression="gzip")
+    adata_sc.write_h5ad(args.sc, compression="gzip")
+    adata_sp.write_h5ad(args.sp, compression="gzip")
+
+    if args.method == "chunk":
         plot_pseudospots(adata_gt,x_chunk_size=args.x_chunk_size,y_chunk_size=args.y_chunk_size,prefix=args.prefix)
 
-    elif args.method == "grid":
-        pseudospot_positions = create_grid_pseudospot_positions(adata, grid_spacing=args.grid_spacing)
-
-        adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
-
-        adata_gt.write_h5ad(args.sc_gt, compression="gzip")
-        adata_ps_gt.write_h5ad(args.spot_gt, compression="gzip")
-        adata_sc.write_h5ad(args.sc, compression="gzip")
-        adata_sp.write_h5ad(args.sp, compression="gzip")
+    elif args.method in ["grid", "visium"]:
+        max_dist = args.spacing / 2 if args.method == "grid" else args.spot_diameter / 2
+        metric = 'chebyshev' if args.method == "grid" else 'euclidean'
+        plot_kwargs = {'grid_spacing': args.spacing} if args.method == "grid" else {'spot_diameter': args.spot_diameter}
 
         pseudospot_csv = pd.DataFrame({
-            'x':        adata_ps_gt.obsm['spatial'][:, 0],
-            'y':        adata_ps_gt.obsm['spatial'][:, 1],
-            'max_dist': args.grid_spacing / 2,
-            'distance_metric': 'chebyshev'
+            'x': adata_ps_gt.obsm['spatial'][:, 0],
+            'y': adata_ps_gt.obsm['spatial'][:, 1],
+            'max_dist': max_dist,
+            'distance_metric': metric
         }, index=adata_ps_gt.obs_names)
         pseudospot_csv.index.name = 'pseudospot'
         pseudospot_csv.to_csv(f"{args.prefix}_pseudospots.csv")
 
-        plot_pseudospots_sc(adata_gt,method=args.method,prefix=args.prefix, grid_spacing=args.grid_spacing)
+        plot_pseudospots_sc(adata_gt, method=args.method, prefix=args.prefix, **plot_kwargs)
 
 # -------------------------------------- versions ----------------------------------
 

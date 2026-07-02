@@ -110,7 +110,6 @@ def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coord
     cell_x_spot[valid, assignments[valid]] = 1.0
     return cell_x_spot
 
-
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
@@ -130,7 +129,6 @@ for pred_path in sorted_preds:
     assigned_adata.var['y'] = pseudospots.loc[spot_names, 'y'].values
     assigned_adata.obsm['spatial'] = pred_adata.obsm['spatial']
     assigned_adata.write_h5ad(f"assignment_{pred_path.name}", compression="gzip")
-
 
 # -------------------------------------- versions ----------------------------------
 

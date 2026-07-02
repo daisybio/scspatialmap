@@ -6,4 +6,4 @@ channels:
 dependencies:
   - conda-forge::python=3.10
   - conda-forge::pyyaml=6.0
-  - bioconda::simo-omics=1.0.0
+  - simo-omics==1.0.0=pyhdfd78af_2
