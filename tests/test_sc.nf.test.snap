@@ -61,7 +61,7 @@
                 "test1_seed2_random_positions.h5ad:md5,abf5c15f1830d8f6ddaba14dd354f75d"
             ]
         ],
-        "timestamp": "2026-06-29T10:58:27.31173931",
+        "timestamp": "2026-06-29T12:25:56.01914164",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "25.10.4"
@@ -72,18 +72,23 @@
             [
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml",
+                "simo",
+                "simo/test1_seed1_simo_positions.csv",
+                "simo/test1_seed1_simo_positions.h5ad",
+                "simo/test1_seed2_simo_positions.csv",
+                "simo/test1_seed2_simo_positions.h5ad",
                 "stem",
-                "stem/test1_seed1_positions.csv",
-                "stem/test1_seed1_positions.h5ad",
-                "stem/test1_seed2_positions.csv",
-                "stem/test1_seed2_positions.h5ad"
+                "stem/test1_seed1_stem_positions.csv",
+                "stem/test1_seed1_stem_positions.h5ad",
+                "stem/test1_seed2_stem_positions.csv",
+                "stem/test1_seed2_stem_positions.h5ad"
             ],
             [
                 
             ],
             [
                 {
-                    "name": "test1_seed1_positions.csv",
+                    "name": "test1_seed1_stem_positions.csv",
                     "n_rows": 401,
                     "n_cols": 3,
                     "column_names": [
@@ -495,11 +500,11 @@
                     ]
                 },
                 {
-                    "name": "test1_seed1_positions.h5ad",
+                    "name": "test1_seed1_stem_positions.h5ad",
                     "size": true
                 },
                 {
-                    "name": "test1_seed2_positions.csv",
+                    "name": "test1_seed2_stem_positions.csv",
                     "n_rows": 401,
                     "n_cols": 3,
                     "column_names": [
@@ -911,12 +916,12 @@
                     ]
                 },
                 {
-                    "name": "test1_seed2_positions.h5ad",
+                    "name": "test1_seed2_stem_positions.h5ad",
                     "size": true
                 }
             ]
         ],
-        "timestamp": "2026-06-29T10:53:20.847259027",
+        "timestamp": "2026-06-29T12:20:35.692193026",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "25.10.4"

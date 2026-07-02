@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "simo"
+description: A module for mapping single cell data onto spatial data, predicting the spatial coordinates (x, y) of each single cell using probabilistic alignment.
+keywords:
+  - single-cell
+  - spatial transcriptomics
+  - mapping
+tools:
+  - "simo":
+      description: "simo is a computational method, which perform Spatial Integration of Multi-Omics single-cell datasets through probabilistic alignment."
+      homepage: "https://github.com/ZJUFanLab/SIMO"
+      documentation: "https://github.com/ZJUFanLab/SIMO"
+      tool_dev_url: "https://github.com/ZJUFanLab/SIMO"
+      doi: "10.1038/s41467-025-56523-4"
+      licence: ["GPL-3.0-only"]
+      identifier: ""
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. `[ id:'sample1' ]`
+    - single_cell:
+        type: file
+        description: Single-cell gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+    - spatial:
+        type: file
+        description: Spatial gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+output:
+  csv:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1' ]`
+      - "*_positions.csv":
+          type: file
+          description: Output file containing predicted x,y coordinates for each cell in CSV format
+          pattern: "*_positions.csv"
+          ontologies:
+            - edam: "http://edamontology.org/format_3752" # CSV format
+  adata:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1' ]`
+      - "*_positions.h5ad":
+          type: file
+          description: Output single-cell object file with predicted coordinates saved in `obsm['spatial']`
+          pattern: "*_positions.h5ad"
+          ontologies:
+            - edam: "http://edamontology.org/format_3590" # HDF5 format
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software version
+        pattern: "versions.yml"
+        ontologies:
+          - edam: "http://edamontology.org/format_3750" # YAML
+
+authors:
+  - "@askmadsen"
+maintainers:
+  - "@askmadsen"

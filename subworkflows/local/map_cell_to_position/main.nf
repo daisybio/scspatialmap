@@ -1,4 +1,6 @@
 include { STEM       } from '../../../modules/local/stem'
+include { SIMO       } from '../../../modules/local/simo'
+
 
 workflow MAP_CELL_TO_POSITION {
     take:
@@ -29,6 +31,21 @@ workflow MAP_CELL_TO_POSITION {
             .map { meta, adata -> [ meta, "stem", adata ] }
         )
         ch_versions = ch_versions.mix(STEM.out.versions)
+    }
+
+    if (tools.contains('simo')) {
+        SIMO(ch_tool_inputs)
+        ch_positions_csv = ch_positions_csv.mix(
+            SIMO.out.csv
+            .groupTuple()
+            .map { meta, csv -> [ meta, "simo", csv ] }
+        )
+        ch_positions_adata = ch_positions_adata.mix(
+            SIMO.out.adata
+            .groupTuple()
+            .map { meta, adata -> [ meta, "simo", adata ] }
+        )
+        ch_versions = ch_versions.mix(SIMO.out.versions)
     }
 
 
