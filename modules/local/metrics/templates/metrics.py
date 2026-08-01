@@ -161,6 +161,7 @@ class Metrics:
                 "con_s_rmse_ct",
                 "con_s_euc",
                 "con_s_hits",
+                "con_s_corr_g"
 
                 "cat_s_hits",
             },
@@ -424,7 +425,7 @@ class Metrics:
             Cell type mapping agreement: n_runs x n_celltypes x n_spots => n_celltypes x n_spots
         """
         votes_encoded = np.round(pred_probs_cube)
-        return scipy.stats.entropy(np.array([votes_encoded.mean(axis=0), 1 - votes_encoded.mean(axis=0)]), axis=0) / np.log(2)
+        return (scipy.stats.entropy(np.array([votes_encoded.mean(axis=0), 1 - votes_encoded.mean(axis=0)]), axis=0) / np.log(2)).mean(axis=1)
 
     def consensus_entropy(pred_probs_cube):
         """
@@ -450,7 +451,7 @@ class Metrics:
             Cell type mapping certainty: n_runs x n_celltypes x n_spots => n_celltypes x n_spots
         """
         consensus_mapping = pred_probs_cube.mean(axis=0)
-        return scipy.stats.entropy(np.array([consensus_mapping, 1 - consensus_mapping]), axis=0) / np.log(2)
+        return (scipy.stats.entropy(np.array([consensus_mapping, 1 - consensus_mapping]), axis=0) / np.log(2)).mean(axis=1)
 
     def _knn(coords: np.ndarray, k: int) -> np.ndarray:
         """
@@ -713,7 +714,7 @@ if args.is_continuous:
         "con_c_cons": (Metrics.pearson_corr_over_axis, (c_cube, 1)),
         "con_ct_cons": (Metrics.pearson_corr_over_axis, (ct_cube, 1)),
 
-        "con_g_corr_s": (Metrics.cosine_similarity, (g_gt, g_cube, 2)),
+        "con_g_corr": (Metrics.cosine_similarity, (g_gt, g_cube, 2)),
         "con_s_corr_g": (Metrics.cosine_similarity, (g_gt, g_cube, 1)),
 
         "con_c_agre": (Metrics.vote_entropy, (c_cube,)),
@@ -771,14 +772,14 @@ for layer in list(m.layer_to_dict.keys()):
         res = m.layer_to_dict[layer][metric]
         idx = layer_to_idx[layer]
 
-        if res.shape[0] == len(sorted_preds) and res.shape[1] == len(idx):
+        if len(res.shape) == 2 and res.shape[0] == len(sorted_preds) and res.shape[1] == len(idx):
             tmp = DataFrame(res, columns=idx)
             tmp = tmp.reset_index(names="run").melt(id_vars="run", var_name="index", value_name="value")
-
         elif len(res.shape) == 1 and res.shape[0] == len(idx):
-            tmp = DataFrame(res)
-            tmp.columns = ["value"]
+            tmp = DataFrame(res, columns=["value"])
             tmp['index'] = idx
+        else:
+            raise ValueError(f"{metric} cannot be saved in the current logic.")
 
         tmp["metric"] = metric
         df = pd.concat([df, tmp])
