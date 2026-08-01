@@ -51,5 +51,5 @@ workflow MAP_CELL_TO_POSITION {
 
     emit:
     positions = ch_positions_adata
-    versions    = ch_versions
+    versions  = ch_versions
 }

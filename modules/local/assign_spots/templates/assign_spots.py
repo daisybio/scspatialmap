@@ -34,12 +34,10 @@ class Arguments:
         self.pseudospots = "${pseudospots}"
         self.predictions = "${predictions}"
 
-
         self.path_vars ={
             "pseudospots",
             "predictions"
         }
-
 
         def _translate_to_python(input_str, value_str):
             if value_str.strip() == "":
