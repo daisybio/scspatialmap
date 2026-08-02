@@ -8,6 +8,8 @@ nextflow_pipeline {
 
     test("map mode -profile test_sc") {
 
+        tag 'map'
+
         when {
             params {
                 outdir       = "$outputDir"
