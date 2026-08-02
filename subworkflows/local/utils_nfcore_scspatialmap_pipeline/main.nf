@@ -56,7 +56,6 @@ workflow PIPELINE_INITIALISATION {
 
     def before_text = ""
     def after_text = ""
-
     before_text = """
 -\033[2m----------------------------------------------------\033[0m-
                                         \033[0;32m,--.\033[0;30m/\033[0;32m,-.\033[0m
@@ -74,10 +73,6 @@ workflow PIPELINE_INITIALISATION {
 * Software dependencies
     https://github.com/nf-core/scspatialmap/blob/master/CITATIONS.md
 """
-    if (monochrome_logs) {
-        before_text = before_text.replaceAll(/\033\[[0-9;]*m/, '')
-    }
-
     if (monochrome_logs) {
         before_text = before_text.replaceAll(/\033\[[0-9;]*m/, '')
     }
@@ -155,11 +150,9 @@ workflow PIPELINE_COMPLETION {
 
         completionSummary(monochrome_logs)
 
-
     }
 
     workflow.onError {
-        log.error "Pipeline failed. Please refer to troubleshooting docs for common issues: https://nf-co.re/docs/running/troubleshooting"
         log.error "Pipeline failed. Please refer to troubleshooting docs for common issues: https://nf-co.re/docs/running/troubleshooting"
     }
 }
