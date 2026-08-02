@@ -1,0 +1,68 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "graphst"
+description: A module for mapping single cell data onto spatial data, generating a probability matrix representing the likelihood of each cell in each spatial location (cell × spot).
+keywords:
+  - single-cell
+  - spatial transcriptomics
+  - mapping
+tools:
+  - "graphst":
+      description: "GraphST is a versatile graph self-supervised contrastive learning model that incorporates spatial location information and gene expression profiles to accomplish three key tasks, spatial clustering, spatial transcriptomics (ST) data integration, and single-cell RNA-seq (scRNA-seq) transfer onto ST."
+      homepage: "https://deepst-tutorials.readthedocs.io/en/latest/"
+      documentation: "https://deepst-tutorials.readthedocs.io/en/latest/"
+      tool_dev_url: "https://github.com/JinmiaoChenLab/GraphST"
+      doi: "10.1038/s41467-023-36796-3"
+      licence: ["AGPL v3"]
+      identifier: ""
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. `[ id:'sample1' ]`
+    - single_cell:
+        type: file
+        description: Single-cell gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+    - spatial:
+        type: file
+        description: Spatial gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+    - seed:
+        type: integer
+        description: Random seed for reproducibility. You can skip this parameters by leaving it empty with `[]`.
+
+  - - round_digits:
+        type: integer
+        description: "The number of decimal places to which the cell x spot matrix should be rounded. If set to `[]` rounding digits will be skipped."
+
+output:
+  cell_x_spot:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1' ]`
+      - "*.h5ad":
+          type: file
+          description: Output file containing the cell × spot (obs x vars) probability matrix in h5ad format. The coordinates of the spots are store in `.var["x"]` and `.var["y"]`.
+          pattern: "*.h5ad"
+          ontologies:
+            - edam: "http://edamontology.org/format_3590" # HDF5 format
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software version
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+
+authors:
+  - "@LuisHeinzlmeier"
+maintainers:
+  - "@LuisHeinzlmeier"

@@ -1,0 +1,152 @@
+nextflow_pipeline {
+
+    name "Test pipeline with conf/test_sc.config"
+    script "../main.nf"
+    tag "pipeline"
+    tag "test_sc"
+    profile "test_sc"
+
+    test("map mode -profile test_sc") {
+
+        when {
+            params {
+                outdir       = "$outputDir"
+                input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_single_sample.csv'
+                sc_tools     = 'stem,simo'
+                tool         = 'sc'
+                mode         = 'map'
+                runs         = 2
+                random_seeds = '1,2'
+                stem_epochs  = 10
+                simo_hvg     = false
+                simo_n_comps = 20
+                simo_ndim    = 10
+            }
+        }
+
+        then {
+            // stable_name: All files + folders in ${params.outdir}/ with a stable name
+            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            // stable_path: All files in ${params.outdir}/ with stable content
+            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore', ignore: ['assign/*'])
+            // files produced by the stem cell mapping tool vary in predicted coordinates across systems
+            def stem_files = getAllFilesFromDir(params.outdir, relative: false, include: ['stem/*'])
+
+            def stem_checks = stem_files.collect { file ->
+                if (file.name.endsWith(".csv")) {
+                    def lines = file.readLines()
+                    def headerRow = lines[0]
+                    def headerCols = headerRow.split(',')
+                    def rowOrder = lines.drop(1).collect{row -> row.split(',')[0]}
+                    return [
+                        name: file.name,
+                        n_rows: lines.size(),
+                        n_cols: headerCols.size(),
+                        column_names: headerCols as List,
+                        row_index: rowOrder
+                    ]
+                } else {
+                    return [
+                        name: file.name,
+                        size: file.length() > 0 // Checking that it is non empty
+                    ]
+                }
+            }.sort { it.name }
+
+            assertAll(
+                { assert workflow.success},
+                { assert snapshot(
+                    // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
+                    // TODO add if we will use mqc
+                    // removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
+                    // All stable path name, with a relative path
+                    stable_name,
+                    // All files with stable contents
+                    stable_path,
+                    // All stem output with unstable predicted coordinates across systems
+                    stem_checks
+                ).match() }
+            )
+        }
+    }
+
+    test("bench mode grid -profile test_sc") {
+
+        when {
+            params {
+                outdir       = "$outputDir"
+                input               = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
+                method              = 'grid'
+                min_barcodes        = 1
+                max_barcodes        = 20
+                spacing             = 10
+                sc_tools            = ''
+                tool                = 'sc'
+                mode                = 'bench'
+                runs                = 2
+                random_seeds        = '1,2'
+                metrics_categorial  = 'all'
+            }
+        }
+
+        then {
+            // stable_name: All files + folders in ${params.outdir}/ with a stable name
+            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            // stable_path: All files in ${params.outdir}/ with stable content
+            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            assertAll(
+                { assert workflow.success},
+                { assert snapshot(
+                    // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
+                    // TODO add if we will use mqc
+                    // removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
+                    // All stable path name, with a relative path
+                    stable_name,
+                    // All files with stable contents
+                    stable_path
+                ).match() }
+            )
+        }
+    }
+
+    test("bench mode visium -profile test_sc") {
+
+        when {
+            params {
+                outdir       = "$outputDir"
+                input               = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
+                method              = 'visium'
+                min_barcodes        = 1
+                max_barcodes        = 20
+                spot_diameter       = 8
+                spacing             = 10
+                sc_tools            = ''
+                tool                = 'sc'
+                mode                = 'bench'
+                runs                = 2
+                random_seeds        = '1,2'
+                metrics_continuous  = 'all'
+                metrics_categorial  = 'all'
+            }
+        }
+
+        then {
+            // stable_name: All files + folders in ${params.outdir}/ with a stable name
+            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            // stable_path: All files in ${params.outdir}/ with stable content
+            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            assertAll(
+                { assert workflow.success},
+                { assert snapshot(
+                    // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
+                    // TODO add if we will use mqc
+                    // removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
+                    // All stable path name, with a relative path
+                    stable_name,
+                    // All files with stable contents
+                    stable_path
+                ).match() }
+            )
+        }
+    }
+}

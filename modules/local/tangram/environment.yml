@@ -1,0 +1,13 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - conda-forge::python=3.13.13
+  - conda-forge::pyyaml=6.0.3
+  - pip
+  - pip:
+      - git+https://github.com/broadinstitute/Tangram.git
+      - squidpy==1.8.1
+      - libpysal==4.14.1

@@ -5,6 +5,58 @@
     "description": "a benchmarking pipeline to evaluate single-cell to spatial mapping methods",
     "type": "object",
     "$defs": {
+        "pipeline_settings": {
+            "title": "Pipeline settings",
+            "type": "object",
+            "default": "",
+            "fa_icon": "fas fa-cog",
+            "help_text": "",
+            "description": "Configure the pipeline settings.",
+            "properties": {
+                "mode": {
+                    "type": "string",
+                    "default": "map",
+                    "description": "Mode of the pipeline",
+                    "enum": ["map", "bench", "pseudo"],
+                    "fa_icon": "fas fa-project-diagram"
+                },
+                "tool": {
+                    "type": "string",
+                    "default": "spot",
+                    "description": "Mapping cells with spot or single cell tools.",
+                    "enum": ["spot", "sc"],
+                    "fa_icon": "fas fa-toolbox"
+                },
+                "spot_tools": {
+                    "type": "string",
+                    "default": "come,cytospace,graphst,seutca,tangram,tangram+,polyomino",
+                    "description": "Tools used for mapping at spot resolution.",
+                    "fa_icon": "fas fa-th",
+                    "pattern": "^(come|cytospace|graphst|seutca|tangram|tangram\\+|tangram2|polyomino)(,(come|cytospace|graphst|seutca|tangram|tangram\\+|tangram2|polyomino))*$"
+                },
+                "sc_tools": {
+                    "type": "string",
+                    "default": "celltrek,cmap,simo,spatrio,stem",
+                    "description": "Tools used for mapping at single cell resolution.",
+                    "fa_icon": "fas fa-circle",
+                    "pattern": "^(celltrek|cmap|simo|spatrio|stem)(,(celltrek|cmap|simo|spatrio|stem))*$"
+                },
+                "to_categorical_methods": {
+                    "type": "string",
+                    "default": "max,random",
+                    "description": "Methods to convert continuous data to categorical.",
+                    "fa_icon": "fas fa-tags",
+                    "pattern": "^(max|random)(,(max|random))*$"
+                },
+                "round_digits": {
+                    "type": "integer",
+                    "default": -1,
+                    "description": "The number of decimal places to which the output values of all inconsistent modules should be rounded. If set to a negative value rounding digits will be skipped.",
+                    "fa_icon": "fas fa-less-than-equal"
+                }
+            },
+            "required": ["mode"]
+        },
         "input_output_options": {
             "title": "Input/output options",
             "type": "object",
@@ -35,6 +87,198 @@
                     "fa_icon": "fas fa-envelope",
                     "help_text": "Set this parameter to your e-mail address to get a summary e-mail with details of the run sent to you when the workflow exits. If set in your user config file (`~/.nextflow/config`) then you don't need to specify this on the command line for every run.",
                     "pattern": "^([a-zA-Z0-9_\\-\\.]+)@([a-zA-Z0-9_\\-\\.]+)\\.([a-zA-Z]{2,5})$"
+                }
+            }
+        },
+        "create_pseudospots": {
+            "title": "Create Pseudospots",
+            "type": "object",
+            "description": "Configure the settings to create pseudospots (for mode `pseudo` and `bench`).",
+            "default": "",
+            "properties": {
+                "method": {
+                    "type": "string",
+                    "default": "chunk",
+                    "fa_icon": "fas fa-tools"
+                },
+                "x_chunk_size": {
+                    "type": "integer",
+                    "default": 2,
+                    "fa_icon": "fas fa-arrows-alt-h"
+                },
+                "y_chunk_size": {
+                    "type": "integer",
+                    "default": 2,
+                    "fa_icon": "fas fa-arrows-alt-v"
+                },
+                "min_barcodes": {
+                    "type": "integer",
+                    "default": 4,
+                    "fa_icon": "fas fa-greater-than-equal"
+                },
+                "max_barcodes": {
+                    "type": "integer",
+                    "default": 4,
+                    "fa_icon": "fas fa-less-than-equal"
+                },
+                "spacing": {
+                    "type": "integer",
+                    "default": 100,
+                    "fa_icon": "fas fa-less-than-equal"
+                },
+                "spot_diameter": {
+                    "type": "integer",
+                    "default": 55,
+                    "fa_icon": "fas fa-less-than-equal"
+                }
+            },
+            "fa_icon": "fas fa-border-all"
+        },
+        "benchmark": {
+            "title": "Benchmark",
+            "type": "object",
+            "description": "Configure the settings to benchmark the tools (for mode  `bench`).",
+            "default": "",
+            "fa_icon": "fas fa-trophy",
+            "properties": {
+                "runs": {
+                    "type": "integer",
+                    "default": 3,
+                    "description": "Number of iterations to run the pipeline.",
+                    "fa_icon": "fas fa-redo"
+                },
+                "random_seeds": {
+                    "type": "string",
+                    "default": "42,1,200",
+                    "description": "Comma-separated list of seeds for reproducibility.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "metrics_categorical": {
+                    "type": "string",
+                    "default": "all",
+                    "description": "Metrics used for categorical data evaluation.",
+                    "fa_icon": "fas fa-chart-bar"
+                },
+                "metrics_continuous": {
+                    "type": "string",
+                    "default": "all",
+                    "description": "Metrics used for continuous data evaluation.",
+                    "fa_icon": "fas fa-chart-line"
+                },
+                "k_values": {
+                    "type": "string",
+                    "default": "50,100,150",
+                    "description": "Comma-separated list of K nearest neighbor values for categorial neighborhood metrics.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                }
+            }
+        },
+        "stem_options": {
+            "title": "STEM options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marker-alt",
+            "description": "Configuration options for the STEM neural network domain-adversarial mapping tool.",
+            "properties": {
+                "stem_epochs": {
+                    "type": "integer",
+                    "description": "Total training epochs for neural network convergence.",
+                    "help_text": "Defaults to 400 if not set.",
+                    "default": 400
+                },
+                "stem_lr": {
+                    "type": "number",
+                    "description": "Learning rate for the optimizer.",
+                    "help_text": "Defaults to 0.002 if not set.",
+                    "default": 0.002
+                },
+                "stem_sigma": {
+                    "type": "number",
+                    "description": "Bandwidth variance parameter (Sigma) for the RBF kernel.",
+                    "help_text": "Defaults to 3.0 if not set.",
+                    "default": 3
+                },
+                "stem_alpha": {
+                    "type": "number",
+                    "description": "Loss function balancing weight (Alpha) for domain adversarial alignment.",
+                    "help_text": "Defaults to 0.8 if not set.",
+                    "default": 0.8
+                },
+                "stem_mmdbatch": {
+                    "type": "integer",
+                    "description": "Batch size for Maximum Mean Discrepancy (MMD) calculation.",
+                    "help_text": "Defaults to 1000 if not set.",
+                    "default": 1000
+                },
+                "stem_dp": {
+                    "type": "number",
+                    "description": "Dropout regularization rate applied directly to the raw input features.",
+                    "help_text": "Defaults to 0.4 if not set.",
+                    "default": 0.4
+                },
+                "stem_device": {
+                    "type": "string",
+                    "description": "Hardware execution device backbone for neural network training.",
+                    "help_text": "Defaults to 'cpu' if not set. Set to 'cuda' for GPU.",
+                    "default": "cpu",
+                    "enum": ["cpu", "cuda"]
+                }
+            }
+        },
+        "simo_options": {
+            "title": "SIMO options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marker-alt",
+            "description": "Configuration options for the SIMO Fused Gromov-Wasserstein cell mapping tool.",
+            "properties": {
+                "simo_alpha": {
+                    "type": "number",
+                    "description": "Fused Gromov-Wasserstein convex trade-off weight (Alpha).",
+                    "help_text": "Defaults to 0.1 if not set.",
+                    "default": 0.1
+                },
+                "simo_k": {
+                    "type": "integer",
+                    "description": "Number of nearest neighbors (k) for spatial connectivity graph building.",
+                    "help_text": "Defaults to 10 if not set.",
+                    "default": 10
+                },
+                "simo_top_num": {
+                    "type": "integer",
+                    "description": "Maximum cell assignment mappings to retain per spatial spot.",
+                    "help_text": "Defaults to 20 if not set.",
+                    "default": 20
+                },
+                "simo_hvg": {
+                    "type": "boolean",
+                    "description": "Enable internal highly variable gene (HVG) filtration fallback.",
+                    "help_text": "Defaults to false if not set.",
+                    "default": false
+                },
+                "simo_n_top_genes": {
+                    "type": "integer",
+                    "description": "Target number of highly variable genes to retain during preprocessing.",
+                    "help_text": "Defaults to 3000 if not set.",
+                    "default": 3000
+                },
+                "simo_n_comps": {
+                    "type": "integer",
+                    "description": "Total principal components (PCs) to compute during initial PCA matrix decomposition.",
+                    "help_text": "Defaults to 100 if not set.",
+                    "default": 100
+                },
+                "simo_ndim": {
+                    "type": "integer",
+                    "description": "Latent space target dimensionality passed to neighbor graph calculations.",
+                    "help_text": "Defaults to 30 if not set.",
+                    "default": 30
+                },
+                "simo_batch_size": {
+                    "type": "integer",
+                    "description": ".",
+                    "help_text": "Defaults to 1 if not set.",
+                    "default": 1
                 }
             }
         },
@@ -165,7 +409,22 @@
     },
     "allOf": [
         {
+            "$ref": "#/$defs/pipeline_settings"
+        },
+        {
             "$ref": "#/$defs/input_output_options"
+        },
+        {
+            "$ref": "#/$defs/create_pseudospots"
+        },
+        {
+            "$ref": "#/$defs/benchmark"
+        },
+        {
+            "$ref": "#/$defs/stem_options"
+        },
+        {
+            "$ref": "#/$defs/simo_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

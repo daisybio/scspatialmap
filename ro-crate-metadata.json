@@ -120,6 +120,11 @@
                 "SoftwareSourceCode",
                 "ComputationalWorkflow"
             ],
+            "contributor": [
+                {
+                    "@id": "https://orcid.org/0009-0002-3261-4472"
+                }
+            ],
             "dateCreated": "",
             "dateModified": "2026-08-02T16:47:47Z",
             "dct:conformsTo": "https://bioschemas.org/profiles/ComputationalWorkflow/1.0-RELEASE/",
@@ -291,6 +296,11 @@
             "@type": "Organization",
             "name": "nf-core",
             "url": "https://nf-co.re/"
+        },
+        {
+            "@id": "https://orcid.org/0009-0002-3261-4472",
+            "@type": "Person",
+            "name": "Luis Heinzlmeier"
         }
     ]
 }
