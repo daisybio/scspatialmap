@@ -3,9 +3,9 @@ nextflow_pipeline {
     name "Test pipeline with mode pseudo"
     script "../main.nf"
 
-    test("-profile test_spot --method chunk --aggregation rarify) {
+    test("-profile test_spot --method chunk --aggregation rarify") {
 
-        tag 'chunk'
+        tag 'chunk_rarify'
 
         when {
             params {
@@ -41,9 +41,9 @@ nextflow_pipeline {
         }
     }
 
-    test("-profile test_spot --method chunk --aggregation sum --random_pseudospots true) {
+    test("-profile test_spot --method chunk --aggregation sum --random_pseudospots true") {
 
-        tag 'chunk'
+        tag 'chunk_sum_random'
 
         when {
             params {
@@ -91,6 +91,7 @@ nextflow_pipeline {
                 spacing      = 10
                 min_barcodes = 1
                 max_barcodes = 20
+                aggregation  = 'sum'
             }
         }
 
@@ -120,6 +121,7 @@ nextflow_pipeline {
                 spacing       = 10
                 min_barcodes  = 1
                 max_barcodes  = 20
+                aggregation  = 'sum'
             }
         }
 

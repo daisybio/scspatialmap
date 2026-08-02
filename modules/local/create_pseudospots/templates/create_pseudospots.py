@@ -674,7 +674,8 @@ else:
         df = pseudospot_positions.copy()
 
         barcodes = [b for x in df.ground_truth for b in x]
-        np.random.shuffle(barcodes)
+        rng = np.random.default_rng(seed=42)
+        rng.shuffle(barcodes)
 
         sizes = df.ground_truth.apply(len)
 
