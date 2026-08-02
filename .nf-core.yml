@@ -1,29 +1,29 @@
-repository_type: pipeline
-
-nf_core_version: 3.5.2
-
 lint:
-  files_unchanged:
-    - .github/CONTRIBUTING.md
-    - assets/sendmail_template.txt
-  multiqc_config: false
   files_exist:
     - conf/igenomes.config
     - conf/igenomes_ignored.config
     - assets/multiqc_config.yml
-
+  files_unchanged:
+    - .github/CONTRIBUTING.md
+    - assets/sendmail_template.txt
+    - assets/nf-core-scspatialmap_logo_light.png
+    - docs/images/nf-core-scspatialmap_logo_light.png
+    - docs/images/nf-core-scspatialmap_logo_dark.png
+  multiqc_config: false
+nf_core_version: 4.0.2
+repository_type: pipeline
 template:
-  org: nf-core
-  name: scspatialmap
+  author: Luis Heinzlmeier
   description: a benchmarking pipeline to evaluate single-cell to spatial mapping
     methods
-  author: Luis Heinzlmeier
-  version: 1.0.0dev
-  force: true
+  force: false
+  is_nfcore: true
+  name: scspatialmap
+  org: nf-core
   outdir: .
   skip_features:
     - igenomes
     - multiqc
     - fastqc
     - gpu
-  is_nfcore: true
+  version: 1.0.0dev
