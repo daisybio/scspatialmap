@@ -73,6 +73,8 @@ nextflow_pipeline {
 
     test("bench mode grid -profile test_sc") {
 
+        tag 'bench_grid'
+
         when {
             params {
                 outdir       = "$outputDir"
@@ -112,6 +114,8 @@ nextflow_pipeline {
     }
 
     test("bench mode visium -profile test_sc") {
+
+        tag 'bench_visium'
 
         when {
             params {
