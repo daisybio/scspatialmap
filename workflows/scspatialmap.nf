@@ -148,9 +148,9 @@ workflow SCSPATIALMAP {
             ch_metrics = CATEGORIAL_METRICS.out.cell.groupTuple()
                 .join(CATEGORIAL_METRICS.out.spot.groupTuple(), remainder: true)
                 .join(CATEGORIAL_METRICS.out.gene.groupTuple(), remainder: true)
-                .join(CATEGORIAL_METRICS.out.cell_type.groupTuple(), remainder: true)
+                .join(CATEGORIAL_METRICS.out.cell_type.groupTuple(), remainder: true).view()
                 .map { meta, cell, spot, gene, cell_type ->
-                    [ meta, cell, spot, gene ?: [], cell_type ?: [] ]
+                    [ meta, cell ?: [] , spot ?: [], gene ?: [], cell_type ?: [] ]
                 }
 
             ch_versions = ch_versions.mix(CATEGORIAL_METRICS.out.versions)
