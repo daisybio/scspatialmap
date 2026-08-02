@@ -38,7 +38,7 @@
                 "sc/ground_truth/test1",
                 "sc/ground_truth/test1/test1_seed1_gt_positions.h5ad",
                 "sc/ground_truth/test1/test1_seed2_gt_positions.h5ad",
-                "sc/rando",
+                "sc/random",
                 "sc/random/test1",
                 "sc/random/test1/test1_seed1_random_positions.h5ad",
                 "sc/random/test1/test1_seed2_random_positions.h5ad"

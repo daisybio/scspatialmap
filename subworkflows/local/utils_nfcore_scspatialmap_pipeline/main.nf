@@ -88,8 +88,7 @@ workflow PIPELINE_INITIALISATION {
         show_hidden,
         before_text,
         after_text,
-        command,
-        false
+        command
     )
 
     //
@@ -150,7 +149,6 @@ workflow PIPELINE_COMPLETION {
         }
 
         completionSummary(monochrome_logs)
-
 
     }
 
