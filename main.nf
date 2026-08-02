@@ -38,8 +38,7 @@ workflow NFCORE_SCSPATIALMAP {
     // WORKFLOW: Run pipeline
     //
     SCSPATIALMAP (
-        samplesheet,
-        params.outdir,
+        samplesheet
     )
 }
 /*
@@ -81,6 +80,7 @@ workflow {
         params.plaintext_email,
         params.outdir,
         params.monochrome_logs,
+        params.hook_url,
     )
 }
 
