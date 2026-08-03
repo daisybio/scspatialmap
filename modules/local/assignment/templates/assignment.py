@@ -104,7 +104,7 @@ class Arguments:
 
 
 def extract_seed_number(path: Path) -> int:
-    match = re.search(r'seed(\d+)', path.name)
+    match = re.search(r'seed(\\d+)', path.name)
     return int(match.group(1))
 
 
