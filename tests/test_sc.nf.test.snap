@@ -92,23 +92,23 @@
                 "sc/stem/test1/test1_seed2_stem_positions.h5ad"
             ],
             [
-                "test1_seed1_simo_positions.csv:md5,99668911d67bf69aab693da775e18704",
-                "test1_seed1_simo_positions.h5ad:md5,e32e85a848d96f5ca49a5a4fbe88bbd1",
-                "test1_seed2_simo_positions.csv:md5,99668911d67bf69aab693da775e18704",
-                "test1_seed2_simo_positions.h5ad:md5,e32e85a848d96f5ca49a5a4fbe88bbd1",
-                "test1_seed1_stem_positions.csv:md5,8f8b37732fb71d17fd0332c7db972907",
-                "test1_seed1_stem_positions.h5ad:md5,063f91341a7968430335de0c19a72674",
-                "test1_seed2_stem_positions.csv:md5,78b342824179f4808a4b7505b50de614",
-                "test1_seed2_stem_positions.h5ad:md5,977b2e7151b37f3b919ce082a81b78f1"
+                "test1_seed1_simo_positions.csv:md5,c7e30bf710ae070d738ffe403e7590ea",
+                "test1_seed1_simo_positions.h5ad:md5,1ae47072cbbe0b9266ea0969743734d0",
+                "test1_seed2_simo_positions.csv:md5,c7e30bf710ae070d738ffe403e7590ea",
+                "test1_seed2_simo_positions.h5ad:md5,1ae47072cbbe0b9266ea0969743734d0",
+                "test1_seed1_stem_positions.csv:md5,8cc6e7fdcb27ca80fab59fe22b4b043f",
+                "test1_seed1_stem_positions.h5ad:md5,2a577832b4683a34cdab61979e557bdd",
+                "test1_seed2_stem_positions.csv:md5,aaadca4551deaae42ff2609bc29e834f",
+                "test1_seed2_stem_positions.h5ad:md5,18015c379885b468a10785497ea75cf8"
             ],
             [
                 
             ]
         ],
-        "timestamp": "2026-08-03T18:58:04.812476161",
+        "timestamp": "2026-08-03T21:19:39.560963642",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.6"
+            "nextflow": "26.04.1"
         }
     },
     "bench mode grid -profile test_sc": {
