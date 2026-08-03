@@ -110,20 +110,7 @@ workflow MAP_CELL_TO_SPOT {
         ch_versions = ch_versions.mix(CYTOSPACE_POST.out.versions)
     }
 
-    CONVERT_TO_CATEGORICAL(ch_cell_x_spot, params.to_categorical_methods)
-
-    def method_map = [
-        'max'    : CONVERT_TO_CATEGORICAL.out.max,
-        'lap'    : CONVERT_TO_CATEGORICAL.out.lap,
-        'random' : CONVERT_TO_CATEGORICAL.out.random
-    ]
-
-    params.to_categorical_methods.split(',').each { method ->
-        ch_positions = ch_positions.mix(method_map[method])
-    }
-
     emit:
     cell_x_spot = ch_cell_x_spot // cell x spot matrices from the different tools
-    positions = ch_positions     // positions derived from the cell x spot matrices
     versions = ch_versions       // versions of the used tools
 }
