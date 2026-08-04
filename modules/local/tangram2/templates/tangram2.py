@@ -26,7 +26,7 @@ class Arguments:
         self.creat_output_dirs()
 
     def parse_input_args(self) -> None:
-        self.prefix = "null" if "null" != "null" else "test1"
+        self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
 
         self.sc_path = "${single_cell}"
         self.sp_path = "${spatial}"

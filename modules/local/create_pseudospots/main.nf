@@ -9,7 +9,7 @@ process CREATE_PSEUDOSPOTS {
 
     input:
     tuple val(meta), path(single_cell), path(spatial), path(ground_truth)
-    tuple val(method), val(x_chunk_size), val(y_chunk_size), val(min_barcodes), val(max_barcodes), val(spacing), val(spot_diameter)
+    tuple val(method), val(x_chunk_size), val(y_chunk_size), val(min_barcodes), val(max_barcodes), val(spacing), val(spot_diameter), val(aggregation), val(seq_depth_ratio), val(random_pseudospots)
 
     output:
     tuple val(meta), path("*_sc_gt.h5ad")  , emit: sc_gt

@@ -8,6 +8,8 @@ nextflow_pipeline {
 
     test("map mode -profile test_sc") {
 
+        tag 'map'
+
         when {
             params {
                 outdir       = "$outputDir"
@@ -21,6 +23,7 @@ nextflow_pipeline {
                 simo_hvg     = false
                 simo_n_comps = 20
                 simo_ndim    = 10
+                aggregation  = 'sum'
             }
         }
 
@@ -72,6 +75,8 @@ nextflow_pipeline {
 
     test("bench mode grid -profile test_sc") {
 
+        tag 'bench_grid'
+
         when {
             params {
                 outdir       = "$outputDir"
@@ -86,6 +91,7 @@ nextflow_pipeline {
                 runs                = 2
                 random_seeds        = '1,2'
                 metrics_categorial  = 'all'
+                aggregation         = 'sum'
             }
         }
 
@@ -111,6 +117,8 @@ nextflow_pipeline {
 
     test("bench mode visium -profile test_sc") {
 
+        tag 'bench_visium'
+
         when {
             params {
                 outdir       = "$outputDir"
@@ -127,6 +135,7 @@ nextflow_pipeline {
                 random_seeds        = '1,2'
                 metrics_continuous  = 'all'
                 metrics_categorial  = 'all'
+                aggregation         = 'sum'
             }
         }
 

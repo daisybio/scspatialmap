@@ -43,7 +43,7 @@ workflow SCSPATIALMAP {
     if(params.mode == 'pseudo' | params.mode == 'bench'){
         CREATE_PSEUDOSPOTS(
             ch_samplesheet,
-            [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes, params.spacing, params.spot_diameter]
+            [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes, params.spacing, params.spot_diameter, params.aggregation, params.seq_depth_ratio, params.random_pseudospots]
         )
 
         ch_input_metrics = CREATE_PSEUDOSPOTS.out.sc_gt.join(CREATE_PSEUDOSPOTS.out.spot_gt)
@@ -150,7 +150,7 @@ workflow SCSPATIALMAP {
                 .join(CATEGORIAL_METRICS.out.gene.groupTuple(), remainder: true)
                 .join(CATEGORIAL_METRICS.out.cell_type.groupTuple(), remainder: true)
                 .map { meta, cell, spot, gene, cell_type ->
-                    [ meta, cell, spot, gene ?: [], cell_type ?: [] ]
+                    [ meta, cell ?: [] , spot ?: [], gene ?: [], cell_type ?: [] ]
                 }
 
             ch_versions = ch_versions.mix(CATEGORIAL_METRICS.out.versions)

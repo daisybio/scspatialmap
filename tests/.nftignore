@@ -1,7 +1,7 @@
 .DS_Store
 pipeline_info/*.{html,json,txt,yml}
-stem/*
-simo/*
-polyomino/*.h5ad
-graphst/*.h5ad
+sc/stem/**
+sc/simo/**
+spot/polyomino/*/*.h5ad
+spot/graphst/*/*.h5ad
 **/*.png

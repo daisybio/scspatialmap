@@ -19,7 +19,8 @@ import pandas as pd
 import scipy
 
 from anndata import AnnData
-from scipy.sparse import issparse, csr_matrix
+from scipy import sparse
+from scipy.sparse import issparse, csr_matrix, coo_matrix
 from scipy.spatial import cKDTree
 from matplotlib.patches import Rectangle, Circle
 from matplotlib.collections import PatchCollection
@@ -48,6 +49,9 @@ class Arguments:
         self.max_barcodes = "${max_barcodes}"
         self.spacing = "${spacing}"
         self.spot_diameter = "${spot_diameter}"
+        self.aggregation = "${aggregation}"
+        self.seq_depth_ratio = "${seq_depth_ratio}"
+        self.random_pseudospots = "${random_pseudospots}"
 
         self.path_vars ={
             "single_cell",
@@ -64,6 +68,14 @@ class Arguments:
             "spot_diameter"
         }
 
+        self.float_vars = {
+            "seq_depth_ratio"
+        }
+
+        self.bool_vars = {
+            "random_pseudospots"
+        }
+
         self.allowed_methods = {"chunk", "grid", "visium"}
         def _tranlate_to_python(input_str, value_str):
             if value_str == "":
@@ -76,14 +88,24 @@ class Arguments:
                     return path
                 elif input_str in self.int_vars:
                     return int(value_str)
+                elif input_str in self.float_vars:
+                    return float(value_str)
+                elif input_str in self.bool_vars:
+                    return value_str.strip().lower() == 'true'
                 elif input_str == "method":
                     if value_str not in self.allowed_methods:
                         raise ValueError(f"Invalid method: {value_str}")
                     return value_str
+                elif input_str == "aggregation":
+                    agg_methods = {"rarify","sum"}
+                    if value_str in agg_methods:
+                        return value_str
+                    else:
+                        raise ValueError(f"{value_str} is not one of the possible aggregation methods: {agg_methods}")
                 else:
                     raise ValueError(f"Unknown input: {input_str}")
 
-        for var in self.path_vars.union(self.int_vars).union({"method"}):
+        for var in self.path_vars.union(self.int_vars).union(self.float_vars).union(self.bool_vars).union({"method", "aggregation"}):
             raw_value = getattr(self, var).strip()
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
@@ -648,7 +670,61 @@ else:
     elif args.method == "visium":
         pseudospot_positions = create_visium_pseudospot_positions(adata, spot_diameter=args.spot_diameter, spot_spacing=args.spacing)
 
+    if args.random_pseudospots:
+        df = pseudospot_positions.copy()
+
+        barcodes = [b for x in df.ground_truth for b in x]
+        rng = np.random.default_rng(seed=42)
+        rng.shuffle(barcodes)
+
+        sizes = df.ground_truth.apply(len)
+
+        df["ground_truth"] = [
+            barcodes[i:i+n]
+            for i, n in zip(np.cumsum([0]+sizes.tolist()[:-1]), sizes)
+        ]
+        pseudospot_positions = df
+
     adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
+
+    if args.aggregation == "rarify":
+
+        sc = adata_sc.copy()
+        sp = adata_sp.copy()
+
+        if not sparse.issparse(sp.X):
+            sp.X = sparse.csr_matrix(sp.X)
+
+        coo = sp.X.tocoo()
+
+        df = pd.DataFrame({
+            "row": coo.row,
+            "col": coo.col,
+            "value": coo.data
+        })
+
+        expanded = pd.DataFrame({
+            "row": np.repeat(df["row"].to_numpy(), df["value"].to_numpy()),
+            "col": np.repeat(df["col"].to_numpy(), df["value"].to_numpy()),
+            "value": 1
+        })
+
+        current_ratio = sp.X.toarray().sum(axis=1).mean() / sc.X.toarray().sum(axis=1).mean()
+
+        if df['value'].sum() != expanded['value'].sum():
+            RuntimeError("Expansion changed the total counts. Input values must be integer count data.")
+        if args.seq_depth_ratio > current_ratio:
+            raise RuntimeError(
+                f"Target ratio ({args.seq_depth_ratio:.3f}) > current ratio ({current_ratio:.3f}). "
+                "Cannot upsample with rarefaction."
+            )
+
+        n_samples = int(sc.X.toarray().sum() * (args.seq_depth_ratio / current_ratio))
+        sample = expanded.sample(n=n_samples, random_state=42).reset_index(drop=True)
+        adata_sp.X = coo_matrix(
+            (sample["value"], (sample["row"], sample["col"])),
+            shape=(sp.n_obs, sp.n_vars)
+        ).tocsr()
 
     adata_gt.write_h5ad(args.sc_gt, compression="gzip")
     adata_ps_gt.write_h5ad(args.spot_gt, compression="gzip")
