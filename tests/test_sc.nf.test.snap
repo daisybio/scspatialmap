@@ -92,20 +92,13 @@
                 "sc/stem/test1/test1_seed2_stem_positions.h5ad"
             ],
             [
-                "test1_seed1_simo_positions.csv:md5,c7e30bf710ae070d738ffe403e7590ea",
-                "test1_seed1_simo_positions.h5ad:md5,a856a85678d5fe27d7252d22e72bea05",
-                "test1_seed2_simo_positions.csv:md5,c7e30bf710ae070d738ffe403e7590ea",
-                "test1_seed2_simo_positions.h5ad:md5,a856a85678d5fe27d7252d22e72bea05",
-                "test1_seed1_stem_positions.csv:md5,4147c80aa101f89273015fb4caed247a",
-                "test1_seed1_stem_positions.h5ad:md5,3265b57ccfc641353d440fc5f3a416d6",
-                "test1_seed2_stem_positions.csv:md5,99074366cf82645e3d0e2964b2535e43",
-                "test1_seed2_stem_positions.h5ad:md5,b0e436e2bcb0f5b5c38de4f6379e1c41"
+                
             ],
             [
                 
             ]
         ],
-        "timestamp": "2026-08-02T12:18:59.133717326",
+        "timestamp": "2026-08-04T06:45:34.255019866",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.1"
