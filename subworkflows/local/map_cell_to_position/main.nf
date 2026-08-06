@@ -1,5 +1,6 @@
 include { STEM       } from '../../../modules/local/stem'
 include { SIMO       } from '../../../modules/local/simo'
+include { CELLTREK   } from '../../../modules/local/celltrek'
 
 
 workflow MAP_CELL_TO_POSITION {
@@ -46,6 +47,21 @@ workflow MAP_CELL_TO_POSITION {
             .map { meta, adata -> [ meta, "simo", adata ] }
         )
         ch_versions = ch_versions.mix(SIMO.out.versions)
+    }
+
+    if (tools.contains('celltrek')) {
+        CELLTREK(ch_tool_inputs)
+        ch_positions_csv = ch_positions_csv.mix(
+            CELLTREK.out.csv
+            .groupTuple()
+            .map { meta, csv -> [ meta, "celltrek", csv ] }
+        )
+        ch_positions_adata = ch_positions_adata.mix(
+            CELLTREK.out.adata
+            .groupTuple()
+            .map { meta, adata -> [ meta, "celltrek", adata ] }
+        )
+        ch_versions = ch_versions.mix(CELLTREK.out.versions)
     }
 
 
