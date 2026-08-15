@@ -661,7 +661,8 @@ if not np.array_equal(ct_gt, ct_gt_tmp):
 
 vmin = ct_gt.min(axis=1, keepdims=True)
 vmax = ct_gt.max(axis=1, keepdims=True)
-ct_gt = (ct_gt - vmin) / (vmax - vmin)
+denom = np.where(vmax - vmin == 0, 1, vmax - vmin)
+ct_gt = (ct_gt - vmin) / denom
 
 c_gt = c_gt.toarray()
 g_gt = g_gt.toarray()
@@ -689,7 +690,8 @@ for i, pred in enumerate(sorted_preds):
     ct_cube[i] = (cell_x_spot.T @ cell_x_ct).T
     vmin = ct_cube[i].min(axis=1, keepdims=True)
     vmax = ct_cube[i].max(axis=1, keepdims=True)
-    ct_cube[i] = (ct_cube[i] - vmin) / (vmax - vmin)
+    denom = np.where(vmax - vmin == 0, 1, vmax - vmin)
+    ct_cube[i] = (ct_cube[i] - vmin) / denom
 
 
 # --- compute metrics ---
