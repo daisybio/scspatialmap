@@ -24,7 +24,7 @@
                     "type": "string",
                     "default": "spot",
                     "description": "Mapping cells with spot or single cell tools.",
-                    "enum": ["spot", "sc"],
+                    "enum": ["spot", "sc", "both"],
                     "fa_icon": "fas fa-toolbox"
                 },
                 "spot_tools": {
@@ -41,7 +41,7 @@
                     "fa_icon": "fas fa-circle",
                     "pattern": "^((celltrek|cmap|simo|spatrio|stem)(,(celltrek|cmap|simo|spatrio|stem))*)?$"
                 },
-                "to_categorical_methods": {
+                "assignment_methods": {
                     "type": "string",
                     "default": "max,random",
                     "description": "Methods to convert continuous data to categorical.",
@@ -168,7 +168,7 @@
                 },
                 "random_seeds": {
                     "type": "string",
-                    "default": "42,1,200",
+                    "default": "17,43,89,156,271,404,623,888,1024,1337",
                     "description": "Comma-separated list of seeds for reproducibility.",
                     "fa_icon": "fas fa-seedling",
                     "pattern": "^[0-9]+(,[0-9]+)*$"

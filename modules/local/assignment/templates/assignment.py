@@ -63,7 +63,7 @@ class Arguments:
         }
 
         def _translate_to_python(input_str, value_str):
-            if value_str.strip() == "":
+            if value_str.strip() == "" or value_str.strip() == "[]":
                 return None
             elif input_str == "type":
                 if value_str in self.allowed_types:
@@ -71,9 +71,9 @@ class Arguments:
                 else:
                     raise ValueError(f"Invalid type: {value_str}. Allowed types are: {self.allowed_types}")
             elif input_str == "methods":
-                methods = set(value_str.split(","))
-                if not methods.issubset(self.allowed_methods):
-                    raise ValueError(f"Invalid methods: {methods - self.allowed_methods}. Allowed methods are: {self.allowed_methods}")
+                methods = sorted(value_str.split(","))
+                if not set(methods).issubset(self.allowed_methods):
+                    raise ValueError(f"Invalid methods: {set(methods) - self.allowed_methods}. Allowed methods are: {self.allowed_methods}")
                 return methods
             elif input_str in self.path_vars:
                 if input_str == "predictions":

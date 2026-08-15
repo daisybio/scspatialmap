@@ -46,7 +46,7 @@ class Arguments:
         self.predictions = "${predictions}"
         self.sc_gt = "${sc_gt}"
         self.spot_gt = "${spot_gt}"
-        self.is_continuous = "${is_continuous}"
+        self.mode = "${mode}"
         self.metrics = "${metrics}"
         self.k_values = "${k_values}"
 
@@ -59,12 +59,14 @@ class Arguments:
         other_vars = {
             "tool",
             "metrics",
-            "is_continuous",
+            "mode",
             "k_values"
         }
 
+        self.allowed_modes = {"sc", "spot", "both"}
+
         def _tranlate_to_python(input_str, value_str):
-            if value_str.strip() == "":
+            if value_str.strip() == "" or value_str.strip() == "[]":
                 return None
             else:
                 if input_str in path_vars:
@@ -79,7 +81,7 @@ class Arguments:
                         if not path.exists():
                             raise FileNotFoundError(f"Path does not exist: {path}")
                     return path
-                if input_str == "metrics":
+                elif input_str == "metrics":
                     if value_str == "all":
                         return self.allowed_metrics
                     else:
@@ -87,13 +89,10 @@ class Arguments:
                         if not metrics.issubset(self.allowed_metrics):
                             raise ValueError(f"Invalid metrics: {metrics - self.allowed_metrics}. Allowed metrics are: {self.allowed_metrics}")
                         return metrics
-                if input_str == "is_continuous":
-                    if value_str == "true":
-                        return True
-                    elif value_str == "false":
-                        return False
-                    else:
-                        raise ValueError(f"Invalid value for is_continuous: {value_str}. Only 'false' and 'true' is allowed.")
+                elif input_str == "mode":
+                    if value_str not in self.allowed_modes:
+                        raise ValueError(f"Invalid mode: {value_str}")
+                    return value_str
                 if input_str == "k_values":
                     return [int(k.strip()) for k in value_str.split(",") if k.strip()]
                 else:
@@ -673,7 +672,7 @@ c_cube = np.empty((len(sorted_preds), len(c_idx), len(s_idx)))
 g_cube = np.empty((len(sorted_preds), len(g_idx), len(s_idx)))
 ct_cube = np.empty((len(sorted_preds), len(ct_idx), len(s_idx)))
 
-if not args.is_continuous:
+if args.mode == "sc":
     gt_coords = sc_gt[c_idx].obsm['spatial']
     pred_coords = np.empty((len(sorted_preds), len(c_idx), 2))
 
@@ -681,7 +680,7 @@ for i, pred in enumerate(sorted_preds):
     #TODO Luis also provide csv as input
     pred_adata = ad.read_h5ad(pred)
 
-    if not args.is_continuous:
+    if args.mode == "sc":
         pred_coords[i] = pred_adata[c_idx].obsm['spatial']
 
     cell_x_spot = pred_adata[c_idx, s_idx].X
@@ -697,7 +696,7 @@ for i, pred in enumerate(sorted_preds):
 # --- compute metrics ---
 tasks = {}
 
-if args.is_continuous:
+if args.mode == "spot":
     tasks.update({
         "con_c_rmse"   : (Metrics.rmse, (c_cube , c_gt , 1)),
         "con_s_rmse_c" : (Metrics.rmse, (c_cube , c_gt , 0)),
@@ -729,7 +728,7 @@ if args.is_continuous:
         "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, ct_cube)),
     })
 
-else:
+elif args.mode == "sc":
     cell_types_array = sc_gt[c_idx].obs["cell_type"].values
     cell_x_gene_dense = cell_x_gene.toarray()
 
@@ -758,6 +757,11 @@ else:
                 lambda nbrs: Metrics._build_mean_neighborhood_expr(nbrs, cell_x_gene_dense),
                 cosine)),
         })
+
+elif args.mode == "both":
+    tasks.update({
+        "con_s_hits": (Metrics.hits, (c_cube, c_gt, 0))
+    })
 
 
 for name, (func, inputs) in tasks.items():
