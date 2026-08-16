@@ -568,6 +568,104 @@ class Metrics:
 
         return results
 
+def compute_spot_matrices(
+    cell_x_spot: np.ndarray | sp.spmatrix,
+    cell_x_gene: np.ndarray | sp.spmatrix,
+    cell_x_ct: np.ndarray | sp.spmatrix,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Compute cell, gene, and cell-type representations for a spatial spot.
+
+    Args:
+    cell_x_spot (np.ndarray): Probability or one-hot-encoded matrix indicating the assignment of cell i to spot j.
+    cell_x_gene (np.ndarray): Single-cell gene expression matrix.
+    cell_x_ct   (np.ndarray): One-hot-encoded matrix of cell types for each cell.
+
+    Returns:
+    tuple[np.ndarray, np.ndarray, np.ndarray]:
+    - Cell representation.
+    - Gene representation.
+    - Cell-type representation.
+    - Min-max normalized cell-type representation.
+
+    """
+
+    if sp.issparse(cell_x_spot):
+        c = cell_x_spot.toarray()
+
+    g = cell_x_gene.T @ c
+    ct = cell_x_ct.T @ c
+
+    if sp.issparse(g):
+        g = g.toarray()
+
+    if sp.issparse(ct):
+        ct = ct.toarray()
+
+    # min-max normalization
+    vmin = ct.min(axis=1, keepdims=True)
+    vmax = ct.max(axis=1, keepdims=True)
+    denom = np.where(vmax - vmin == 0, 1, vmax - vmin)
+    ct_norm = (ct - vmin) / denom
+
+    return c, g, ct, ct_norm
+
+def sanity_checks_gt(spot_gt, c_gt, ct_gt, layer_to_idx):
+    """
+    Run sanity checks comparing derived ground-truth matrices from sc_gt against spot_gt.
+
+    Args:
+        spot_gt   (AnnData) : Ground truth spot AnnData, must contain obs['list_of_barcodes'] and obs[ct_idx].
+        c_gt   (np.ndarray) : Derived cell x spot ground truth matrix.
+        ct_gt  (np.ndarray) : Derived cell-type x spot ground truth matrix.
+        layer_to_idx (dict) : Mapping of layer keys ('c', 's', 'g', 'ct') to their ordered pd.Index objects.
+    """
+
+    c_idx = layer_to_idx['c']
+    s_idx = layer_to_idx['s']
+    ct_idx = layer_to_idx['ct']
+
+    # --- check 1: cell_x_spot reconstruction from list_of_barcodes ---
+    df = (
+        spot_gt.obs['list_of_barcodes']
+        .str
+        .split(',')
+        .explode()
+        .reset_index()
+        .rename(columns={'index': 'pseudospot', 'list_of_barcodes': 'barcode'})
+    )
+    df['value'] = 1
+
+    cell_x_spot = (
+        df.pivot_table(
+            index='pseudospot',
+            columns='barcode',
+            values='value',
+            fill_value=0,
+            aggfunc='max',
+        )
+        .astype(int)
+        .loc[s_idx, c_idx]
+        .values
+        .T
+    )
+
+    if not np.array_equal(c_gt, cell_x_spot):
+        raise ValueError(
+            "cell_x_spot ground truth mismatch"
+        )
+
+    # --- check 2: cell-type ground truth ---
+    ct_gt_tmp = spot_gt[s_idx].obs[ct_idx].T.values
+
+    if not np.array_equal(ct_gt, ct_gt_tmp):
+        n_diff = np.count_nonzero(ct_gt != ct_gt_tmp)
+        raise ValueError(
+            f"Cell-type ground truth mismatch: "
+            f"{n_diff} entries differ between "
+            "`spot_gt[s_idx].obs[ct_idx]` and derived `ct_gt`."
+        )
+
 # ---------------------------------------- main ------------------------------------
 
 m = Metrics()
@@ -578,14 +676,15 @@ for layer in m.layers:
 args = Arguments(allowed_metrics)
 
 # Definitions
-# c_gt    (mapping ground truth)        : cell × spot
-# g_gt    (gene expression ground truth): gene × spot
-# ct_gt   (cell type ground truth)      : cell type × spot
-# c_cube  (predicted mapping)           : run × cell × spot
-# g_cube  (predicted gene expression)   : run × gene × spot
-# ct_cube (predicted cell types)        : run × cell type × spot
+# c_gt       (mapping ground truth)                : cell × spot
+# g_gt       (gene expression ground truth)        : gene × spot
+# ct_gt      (cell type ground truth)              : cell type × spot
+# ct_gt_norm (cell type ground truth min-max norm.): cell type × spot
 #
-# Cell type matrices are min max normalized per cell type
+# cubes["one_hot/probs"]["c"]      : run × cell × spot
+# cubes["one_hot/probs"]["g"]      : run × gene × spot
+# cubes["one_hot/probs"]["ct"]     : run × cell type × spot
+# cubes["one_hot/probs"]["ct_norm"]: run × cell type × spot
 #
 # After creation, all matrices need to follow the same order
 # for cells, spots, genes and cell types (use idx variables)!
@@ -613,6 +712,7 @@ layer_to_idx = {
     'ct': ct_idx,
 }
 
+# ground truth (cell)
 cell_x_ct = pd.crosstab(sc_gt.obs_names, sc_gt.obs["cell_type"]).loc[c_idx,ct_idx].values
 cell_x_gene = sp.csr_matrix(sc_gt[c_idx,g_idx].X)
 if not sp.issparse(cell_x_ct):
@@ -620,112 +720,95 @@ if not sp.issparse(cell_x_ct):
 if not sp.issparse(cell_x_gene):
     cell_x_gene = sp.csr_matrix(cell_x_gene)
 
-dist_mtx_cell = scipy.spatial.distance.cdist(sc_gt[c_idx].obsm['spatial'], sc_gt[c_idx].obsm['spatial'], metric='euclidean')
-dist_mtx_spot = scipy.spatial.distance.cdist(spot_gt[s_idx].obsm['spatial'], spot_gt[s_idx].obsm['spatial'], metric='euclidean')
-
-
-
-# ground truth
-df = (
-    spot_gt.obs['list_of_barcodes']
-        .str
-        .split(',')
-        .explode()
-        .reset_index()
-        .rename(columns={'index': 'pseudospot', 'list_of_barcodes': 'barcode'})
+cell_x_spot_gt = sp.csr_matrix(
+    pd.get_dummies(sc_gt[c_idx,g_idx].obs["pseudospot"]).loc[c_idx,s_idx].to_numpy(dtype=int)
 )
-df['value'] = 1
-
-c_gt = df.pivot_table(
-    index='pseudospot',
-    columns='barcode',
-    values='value',
-    fill_value=0,
-    aggfunc='max'
-).astype(int).loc[s_idx,c_idx].values.T
-c_gt = sp.csr_matrix(c_gt)
-
-g_gt = (c_gt.T @ cell_x_gene).T
-
-ct_gt = (spot_gt[s_idx].obs[ct_idx].T).values
-ct_gt_tmp = (c_gt.T @ cell_x_ct).T.toarray()
-
-if not np.array_equal(ct_gt, ct_gt_tmp):
-    n_diff = np.count_nonzero(ct_gt != ct_gt_tmp)
-    raise ValueError(
-        f"Cell-type ground truth mismatch: "
-        f"{n_diff} entries differ between "
-        "`spot_gt[s_idx].obs[ct_idx]` and `c_gt.T @ cell_x_ct)`."
-    )
-
-vmin = ct_gt.min(axis=1, keepdims=True)
-vmax = ct_gt.max(axis=1, keepdims=True)
-denom = np.where(vmax - vmin == 0, 1, vmax - vmin)
-ct_gt = (ct_gt - vmin) / denom
-
-c_gt = c_gt.toarray()
-g_gt = g_gt.toarray()
-
-# cubes
-sorted_preds = sorted(args.predictions, key=extract_seed_number)
-c_cube = np.empty((len(sorted_preds), len(c_idx), len(s_idx)))
-g_cube = np.empty((len(sorted_preds), len(g_idx), len(s_idx)))
-ct_cube = np.empty((len(sorted_preds), len(ct_idx), len(s_idx)))
 
 if args.mode == "sc":
     gt_coords = sc_gt[c_idx].obsm['spatial']
-    pred_coords = np.empty((len(sorted_preds), len(c_idx), 2))
+
+dist_mtx_cell = scipy.spatial.distance.cdist(sc_gt[c_idx].obsm['spatial'], sc_gt[c_idx].obsm['spatial'], metric='euclidean')
+dist_mtx_spot = scipy.spatial.distance.cdist(spot_gt[s_idx].obsm['spatial'], spot_gt[s_idx].obsm['spatial'], metric='euclidean')
+
+# ground truth (spot)
+c_gt, g_gt, ct_gt, ct_gt_norm = compute_spot_matrices(cell_x_spot=cell_x_spot_gt, cell_x_gene=cell_x_gene,  cell_x_ct=cell_x_ct)
+
+# sanity checks
+sanity_checks_gt(spot_gt, c_gt, ct_gt, layer_to_idx)
+
+# predictions (cubes)
+sorted_preds = sorted(args.predictions, key=extract_seed_number)
+n_runs = len(sorted_preds)
+
+shapes = {
+    "c": len(c_idx),
+    "g": len(g_idx),
+    "ct": len(ct_idx),
+    "ct_norm": len(ct_idx),
+}
+
+cubes = {
+    kind: {
+        name: np.empty((n_runs, n, len(s_idx)))
+        for name, n in shapes.items()
+    }
+    for kind in ["one_hot", "probs"]
+}
+
+if args.mode == "sc":
+    pred_coords = np.empty((n_runs, len(c_idx), 2))
 
 for i, pred in enumerate(sorted_preds):
-    #TODO Luis also provide csv as input
     pred_adata = ad.read_h5ad(pred)
+
+    types = {}
+    types["one_hot"] = sp.csr_matrix(pred_adata[c_idx, s_idx].layers['one_hot'])
 
     if args.mode == "sc":
         pred_coords[i] = pred_adata[c_idx].obsm['spatial']
+    elif args.mode == "spot":
+        types["probs"] = pred_adata[c_idx, s_idx].layers["probs"]
 
-    cell_x_spot = pred_adata[c_idx, s_idx].X
-    c_cube[i] = cell_x_spot
-    g_cube[i] = (cell_x_spot.T @ cell_x_gene).T
-    ct_cube[i] = (cell_x_spot.T @ cell_x_ct).T
-    vmin = ct_cube[i].min(axis=1, keepdims=True)
-    vmax = ct_cube[i].max(axis=1, keepdims=True)
-    denom = np.where(vmax - vmin == 0, 1, vmax - vmin)
-    ct_cube[i] = (ct_cube[i] - vmin) / denom
-
+    for type, cell_x_spot_pred in types.items():
+        c, g, ct, ct_norm = compute_spot_matrices(cell_x_spot=cell_x_spot_pred,cell_x_gene=cell_x_gene,cell_x_ct=cell_x_ct)
+        cubes[type]["c"][i] = c
+        cubes[type]["g"][i] = g
+        cubes[type]["ct"][i] = ct
+        cubes[type]["ct_norm"][i] = ct_norm
 
 # --- compute metrics ---
 tasks = {}
 
 if args.mode == "spot":
     tasks.update({
-        "con_c_rmse"   : (Metrics.rmse, (c_cube , c_gt , 1)),
-        "con_s_rmse_c" : (Metrics.rmse, (c_cube , c_gt , 0)),
-        "con_s_rmse_g" : (Metrics.rmse, (g_cube , g_gt , 0)),
-        "con_s_rmse_ct": (Metrics.rmse, (ct_cube, ct_gt, 0)),
-        "con_g_rmse"   : (Metrics.rmse, (g_cube , g_gt , 1)),
-        "con_ct_rmse"  : (Metrics.rmse, (ct_cube, ct_gt, 1)),
+        "con_c_rmse"   : (Metrics.rmse, (cubes["probs"]["c"] , c_gt , 1)),
+        "con_s_rmse_c" : (Metrics.rmse, (cubes["probs"]["c"] , c_gt , 0)),
+        "con_s_rmse_g" : (Metrics.rmse, (cubes["probs"]["g"] , g_gt , 0)),
+        "con_s_rmse_ct": (Metrics.rmse, (cubes["probs"]["ct"], ct_gt, 0)),
+        "con_g_rmse"   : (Metrics.rmse, (cubes["probs"]["g"] , g_gt , 1)),
+        "con_ct_rmse"  : (Metrics.rmse, (cubes["probs"]["ct"], ct_gt, 1)),
 
-        "con_c_euc": (Metrics.euclidean_spot, (c_cube, c_gt, dist_mtx_spot, 2)),
-        "con_s_euc": (Metrics.euclidean_spot, (c_cube, c_gt, dist_mtx_spot, 1)),
+        "con_c_euc": (Metrics.euclidean_spot, (cubes["probs"]["c"], c_gt, dist_mtx_spot, 2)),
+        "con_s_euc": (Metrics.euclidean_spot, (cubes["probs"]["c"], c_gt, dist_mtx_spot, 1)),
 
-        "con_c_hits": (Metrics.hits, (c_cube, c_gt, 1)),
-        "con_s_hits": (Metrics.hits, (c_cube, c_gt, 0)),
+        "con_c_hits": (Metrics.hits, (cubes["probs"]["c"], c_gt, 1)),
+        "con_s_hits": (Metrics.hits, (cubes["probs"]["c"], c_gt, 0)),
 
-        "con_g_cons": (Metrics.pearson_corr_over_axis, (g_cube, 1)),
-        "con_c_cons": (Metrics.pearson_corr_over_axis, (c_cube, 1)),
-        "con_ct_cons": (Metrics.pearson_corr_over_axis, (ct_cube, 1)),
+        "con_g_cons": (Metrics.pearson_corr_over_axis, (cubes["probs"]["g"], 1)),
+        "con_c_cons": (Metrics.pearson_corr_over_axis, (cubes["probs"]["c"], 1)),
+        "con_ct_cons": (Metrics.pearson_corr_over_axis, (cubes["probs"]["ct"], 1)),
 
-        "con_g_corr": (Metrics.cosine_similarity, (g_gt, g_cube, 2)),
-        "con_s_corr_g": (Metrics.cosine_similarity, (g_gt, g_cube, 1)),
+        "con_g_corr": (Metrics.cosine_similarity, (g_gt, cubes["probs"]["g"], 2)),
+        "con_s_corr_g": (Metrics.cosine_similarity, (g_gt, cubes["probs"]["g"], 1)),
 
-        "con_c_agre": (Metrics.vote_entropy, (c_cube,)),
-        "con_ct_agre": (Metrics.multi_label_vote_entropy, (ct_cube,)),
+        "con_c_agre": (Metrics.vote_entropy, (cubes["probs"]["c"],)),
+        "con_ct_agre": (Metrics.multi_label_vote_entropy, (cubes["probs"]["ct"],)),
 
-        "con_c_cert": (Metrics.consensus_entropy, (c_cube,)),
-        "con_ct_cert": (Metrics.multi_label_consensus_entropy, (ct_cube,)),
+        "con_c_cert": (Metrics.consensus_entropy, (cubes["probs"]["c"],)),
+        "con_ct_cert": (Metrics.multi_label_consensus_entropy, (cubes["probs"]["ct"],)),
 
-        "con_c_corr": (Metrics.categorical_cross_entropy, (c_gt, c_cube)),
-        "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, ct_cube)),
+        "con_c_corr": (Metrics.categorical_cross_entropy, (c_gt, cubes["probs"]["c"])),
+        "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, cubes["probs"]["ct"])),
     })
 
 elif args.mode == "sc":
@@ -740,8 +823,8 @@ elif args.mode == "sc":
         "cat_c_euc": (Metrics.euclidean_distance, (gt_coords, pred_coords)),
         "cat_c_spatial_cons": (Metrics.spatial_consistency, (pred_coords,)),
 
-        "cat_c_hits": (Metrics.hits, (c_cube, c_gt, 1)),
-        "cat_s_hits": (Metrics.hits, (c_cube, c_gt, 0)),
+        "cat_c_hits": (Metrics.hits, (cubes["one_hot"]["c"], c_gt, 1)),
+        "cat_s_hits": (Metrics.hits, (cubes["one_hot"]["c"], c_gt, 0)),
     })
 
 
@@ -760,9 +843,8 @@ elif args.mode == "sc":
 
 elif args.mode == "both":
     tasks.update({
-        "con_s_hits": (Metrics.hits, (c_cube, c_gt, 0))
+        "con_s_hits": (Metrics.hits, (cubes["one_hot"]["c"], c_gt, 0))
     })
-
 
 for name, (func, inputs) in tasks.items():
     base_name = re.sub(r'_\\d+\$', '', name)

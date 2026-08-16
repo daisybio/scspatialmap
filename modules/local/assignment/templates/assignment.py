@@ -19,6 +19,7 @@ import scipy
 import re
 
 from scipy.spatial import cKDTree
+import scipy.sparse as sp
 from typing import List, Literal
 
 # ------------------------------------- functions ----------------------------------
@@ -36,7 +37,7 @@ class Arguments:
         self.tool        = "${tool}"
         self.type        = "${type}"
 
-        self.methods     = "${methods}"
+        self.method      = "${method}"
         self.pseudospots = "${pseudospots}"
 
         # TODO remove
@@ -48,7 +49,7 @@ class Arguments:
         # self.pseudospots = ""
 
         self.allowed_types = {"sc", "spot"}
-        self.allowed_methods = {"max", "lap", "random"}
+        self.allowed_methods = {"max", "lap", "random", "visium", "grid"}
 
         self.path_vars ={
             "predictions",
@@ -57,7 +58,7 @@ class Arguments:
         }
 
         other_vars = {
-            "methods",
+            "method",
             "tool",
             "type"
         }
@@ -70,11 +71,10 @@ class Arguments:
                     return value_str
                 else:
                     raise ValueError(f"Invalid type: {value_str}. Allowed types are: {self.allowed_types}")
-            elif input_str == "methods":
-                methods = sorted(value_str.split(","))
-                if not set(methods).issubset(self.allowed_methods):
-                    raise ValueError(f"Invalid methods: {set(methods) - self.allowed_methods}. Allowed methods are: {self.allowed_methods}")
-                return methods
+            elif input_str == "method":
+                if value_str not in self.allowed_methods:
+                    raise ValueError(f"Invalid method: {value_str}. Allowed methods are: {self.allowed_methods}")
+                return value_str
             elif input_str in self.path_vars:
                 if input_str == "predictions":
                     paths = [Path(p) for p in value_str.split()]
@@ -140,17 +140,16 @@ def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coord
     return cell_x_spot
 
 class Methods:
-    def max(self, adata_map: AnnData) -> AnnData:
+    def max(self, adata_map: AnnData) -> np.ndarray:
         """Get the predicted spot for each cell based on the maximum probability in the cell x spot matrix."""
 
         probs = adata_map.X
         one_hot = np.zeros_like(probs)
         one_hot[np.arange(probs.shape[0]), np.argmax(probs, axis=1)] = 1
-        adata_map.layers['one-hot_max'] = one_hot
 
-        return adata_map
+        return one_hot
 
-    def random(self, adata_map: AnnData) -> AnnData:
+    def random(self, adata_map: AnnData) -> np.ndarray:
         """Get the predicted spot for each cell based on a random spot assignment."""
 
         n_rows, n_cols = adata_map.shape
@@ -158,11 +157,10 @@ class Methods:
         random_cols = rng.integers(0, n_cols, size=n_rows)
         random_one_hot = np.zeros((n_rows, n_cols), dtype=int)
         random_one_hot[np.arange(n_rows), random_cols] = 1
-        adata_map.layers['one-hot_random'] = random_one_hot
 
-        return adata_map
+        return random_one_hot
 
-    def lap(self, adata_map: AnnData) -> AnnData:
+    def lap(self, adata_map: AnnData) -> np.ndarray:
         """Get the predicted spot for each cell based on the LAP method."""
         raise NotImplementedError("LAP method not implemented yet")
 
@@ -191,12 +189,14 @@ for path in sorted_preds:
         assigned_adata.var['y'] = pseudospots.loc[spot_names, 'y'].values
         assigned_adata.obsm['spatial'] = adata.obsm['spatial']
         layer_suffix = "grid" if distance_metric == "chebyshev" else "visium"
-        assigned_adata.layers[f"one-hot_{layer_suffix}"] = assigned_adata.X
+        assigned_adata.layers["one_hot"] = sp.csr_matrix(assigned_adata.X)
     else:
         assigned_adata = adata
-        assigned_adata.layers["probs"] = assigned_adata.X
-        for method in args.methods:
-            assigned_adata = getattr(methods, method)(assigned_adata)
+        assigned_adata.layers["probs"] = sp.csr_matrix(assigned_adata.X)
+        one_hot =  getattr(methods, args.method)(assigned_adata)
+        assigned_adata.layers["one_hot"] =  sp.csr_matrix(one_hot)
+
+    assigned_adata.X = sp.csr_matrix(assigned_adata.X.shape)
     assigned_adata.write_h5ad(args.creat_output_dir(seed,args.tool), compression="gzip")
 
 # -------------------------------------- versions ----------------------------------
