@@ -12,18 +12,20 @@ nextflow_pipeline {
 
         when {
             params {
-                outdir       = "$outputDir"
-                input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_single_sample.csv'
-                sc_tools     = 'stem,simo'
-                tool         = 'sc'
-                mode         = 'map'
-                runs         = 2
-                random_seeds = '1,2'
-                stem_epochs  = 10
-                simo_hvg     = false
-                simo_n_comps = 20
-                simo_ndim    = 10
-                aggregation  = 'sum'
+                outdir              = "$outputDir"
+                input               = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_single_sample.csv'
+                sc_tools            = 'stem,simo,celltrek'
+                tool                = 'sc'
+                mode                = 'map'
+                runs                = 2
+                random_seeds        = '1,2'
+                stem_epochs         = 10
+                simo_hvg            = false
+                simo_n_comps        = 20
+                simo_ndim           = 10
+                celltrek_repel_iter = 1
+                celltrek_repel_r    = 1
+                aggregation         = 'sum'
             }
         }
 
@@ -32,10 +34,10 @@ nextflow_pipeline {
             def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
             // stable_path: All files in ${params.outdir}/ with stable content
             def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore', ignore: ['assign/*'])
-            // files produced by the stem cell mapping tool vary in predicted coordinates across systems
-            def stem_files = getAllFilesFromDir(params.outdir, relative: false, include: ['stem/*'])
+            // files produced by the cell mapping tools that vary in predicted coordinates across systems
+            def tool_files = getAllFilesFromDir(params.outdir, relative: false, include: ['stem/*', 'simo/*', 'celltrek/*'])
 
-            def stem_checks = stem_files.collect { file ->
+            def tool_checks = tool_files.collect { file ->
                 if (file.name.endsWith(".csv")) {
                     def lines = file.readLines()
                     def headerRow = lines[0]
@@ -66,8 +68,8 @@ nextflow_pipeline {
                     stable_name,
                     // All files with stable contents
                     stable_path,
-                    // All stem output with unstable predicted coordinates across systems
-                    stem_checks
+                    // All tool outputs with unstable predicted coordinates across systems
+                    tool_checks
                 ).match() }
             )
         }

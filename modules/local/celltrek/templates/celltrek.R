@@ -6,15 +6,23 @@
 ################################################
 
 
-parse_ext_arg <- function(key, default, type = "character") {
-    raw <- trimws(key)
-    if (raw == "null" || raw == "") return(default)
-    switch(type,
-        integer   = as.integer(raw),
-        numeric   = as.numeric(raw),
-        logical   = tolower(raw) == "true",
-        raw
-    )
+get_cli_flag <- function(args_str, flag_name, default, type = "character") {
+    # Split by spaces, tabs, or newlines without using backslashes
+    tokens <- unlist(strsplit(trimws(args_str), "[ \t\n\r]+"))
+    target <- paste0("--", flag_name)
+    
+    idx <- which(tokens == target)
+    if (length(idx) > 0 && idx[1] < length(tokens)) {
+        raw <- tokens[idx[1] + 1]
+        if (raw == "null" || raw == "" || is.na(raw)) return(default)
+        return(switch(type,
+            integer   = as.integer(raw),
+            numeric   = as.numeric(raw),
+            logical   = tolower(raw) == "true",
+            raw
+        ))
+    }
+    return(default)
 }
 
 py_seed_fn <- function(seed) {
@@ -38,11 +46,6 @@ except ImportError:
 ################################################
 
 
-if (!requireNamespace("CellTrek", quietly = TRUE)) {
-    message("CellTrek not found. Installing from GitHub...")
-    remotes::install_github("navinlabcode/CellTrek", upgrade = "never")
-}
-
 options(stringsAsFactors = FALSE)
 library(CellTrek)
 library(dplyr)
@@ -50,6 +53,7 @@ library(Seurat)
 library(viridis)
 library(ConsensusClusterPlus)
 library(reticulate)
+library(Matrix)
 
 
 
@@ -57,6 +61,7 @@ library(reticulate)
 ## USE PARAMETERS FROM NEXTFLOW               ##
 ################################################
 
+ext_args_string <- "$task.ext.args"
 
 args <- list(
     # ── Nextflow channel inputs ──────────────────────────────────────────────
@@ -66,18 +71,20 @@ args <- list(
     seed    = as.integer("$seed"),
 
     # ── task.ext.args ─────────────────
-    cell_type_col = parse_ext_arg("$task.ext.cell_type_col", "cell_type"),
-    intp_pnt      = parse_ext_arg("$task.ext.intp_pnt",      5000L,       "integer"),
-    dist_thresh   = parse_ext_arg("$task.ext.dist_thresh",   0.55,        "numeric"),
-    top_spot      = parse_ext_arg("$task.ext.top_spot",      5L,          "integer"),
-    spot_n        = parse_ext_arg("$task.ext.spot_n",        5L,          "integer"),
-    repel_r       = parse_ext_arg("$task.ext.repel_r",       20,          "numeric"),
-    repel_iter    = parse_ext_arg("$task.ext.repel_iter",    20L,         "integer")
+    n_features    = get_cli_flag(ext_args_string, "n_features",    223L,    "integer"),
+    dist_thresh   = get_cli_flag(ext_args_string, "dist_thresh",   1.0,     "numeric"),
+    spot_n        = get_cli_flag(ext_args_string, "spot_n",        200L,    "integer"),
+    top_spot      = get_cli_flag(ext_args_string, "top_spot",      5L,      "integer"),
+    repel_r       = get_cli_flag(ext_args_string, "repel_r",       25,      "numeric"),
+    repel_iter    = get_cli_flag(ext_args_string, "repel_iter",    20L,     "integer"),
+    intp_pnt      = get_cli_flag(ext_args_string, "intp_pnt",      10000L,  "integer"),
+    nPCS          = get_cli_flag(ext_args_string, "nPCS",          10L,     "integer")
 )
 
 # Output paths
-args\$positions_csv   <- paste0(args\$prefix, "_seed", args\$seed, "_positions.csv")
-args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_positions.h5ad")
+args\$positions_csv   <- paste0(args\$prefix, "_seed", args\$seed, "_celltrek_positions.csv")
+args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_celltrek_positions.h5ad")
+
 
 # ── Validate inputs ──────────────────────────────────────────────────────────
 if (!file.exists(args\$sc_path)) stop(paste0(args\$sc_path, " is not a valid file"))
@@ -110,48 +117,76 @@ ad_sp <- ad\$read_h5ad(args\$sp_path)
 
 # Convert SC AnnData -> Seurat
 sc_counts <- t(py_to_r(ad_sc\$X))
-colnames(sc_counts) <- py_to_r(ad_sc\$obs_names\$values)
-rownames(sc_counts) <- py_to_r(ad_sc\$var_names\$values)
+sc_cells <- as.character(py_to_r(ad_sc\$obs_names\$values))
+sc_genes <- make.unique(as.character(py_to_r(ad_sc\$var_names\$values)))
+
+colnames(sc_counts) <- sc_cells
+rownames(sc_counts) <- sc_genes
+sc_counts <- as(sc_counts, "CsparseMatrix")
+
 sc_meta <- py_to_r(ad_sc\$obs)
+rownames(sc_meta) <- sc_cells
 
 sc_seurat <- CreateSeuratObject(counts = sc_counts, meta.data = sc_meta, assay = "RNA")
-# Do we need to normalize the data here
-sc_seurat <- NormalizeData(sc_seurat) %>% FindVariableFeatures() %>% ScaleData() %>% RunPCA()
+sc_seurat <- NormalizeData(sc_seurat) %>% FindVariableFeatures() %>% ScaleData() %>% RunPCA(seed.use = args\$seed)
 
 # Convert Spatial AnnData -> Seurat
 sp_counts <- t(py_to_r(ad_sp\$X))
-colnames(sp_counts) <- py_to_r(ad_sp\$obs_names\$values)
-rownames(sp_counts) <- py_to_r(ad_sp\$var_names\$values)
+sp_cells <- as.character(py_to_r(ad_sp\$obs_names\$values))
+sp_genes <- make.unique(as.character(py_to_r(ad_sp\$var_names\$values)))
+
+colnames(sp_counts) <- sp_cells
+rownames(sp_counts) <- sp_genes
+
+sp_counts <- as(sp_counts, "CsparseMatrix")
+
 sp_meta <- py_to_r(ad_sp\$obs)
+rownames(sp_meta) <- sp_cells
 
 # Extract Spatial Coordinates
 sp_coords <- py_to_r(ad_sp\$obsm['spatial'])
-sp_meta\$imagerow <- sp_coords[, 1]
-sp_meta\$imagecol <- sp_coords[, 2]
+sp_meta\$imagerow <- as.numeric(sp_coords[, 2])
+sp_meta\$imagecol <- as.numeric(sp_coords[, 1])
 
 sp_seurat <- CreateSeuratObject(counts = sp_counts, meta.data = sp_meta, assay = "Spatial")
-# Do we need to normalize the data here?
 sp_seurat <- NormalizeData(sp_seurat)
 
-# Mock dummy image coordinates required by traint()
-sp_seurat@images\$image <- new("SlideSeq", coordinates = data.frame(
+sp_seurat <- FindVariableFeatures(sp_seurat)
+
+coord_df <- data.frame(
     imagerow = sp_meta\$imagerow,
     imagecol = sp_meta\$imagecol,
-    row.names = rownames(sp_meta)
-))
+    row.names = sp_cells
+)
+
+
+visium_img <- new(
+    Class         = "VisiumV1",
+    image         = array(0, dim = c(1, 1, 3)),
+    scale.factors = Seurat::scalefactors(spot = 1, fiducial = 1, hires = 1, lowres = 1),
+    coordinates   = coord_df,
+    spot.radius   = 1,
+    assay         = "Spatial",
+    key           = "image_"
+)
+
+sp_seurat@images\$image <- visium_img
 
 ################################################
 ## CELLTREK WORKFLOW                          ##
 ################################################
 
+set.seed(args\$seed)
 traint_obj <- CellTrek::traint(
     st_data    = sp_seurat,
     sc_data    = sc_seurat,
     sc_assay   = 'RNA',
     st_assay   = 'Spatial',
-    cell_names = args\$cell_type_col
+    nfeatures  = args\$n_features,
+    cell_names = 'cell_type'
 )
 
+set.seed(args\$seed)
 celltrek_res <- CellTrek::celltrek(
     st_sc_int   = traint_obj,
     int_assay   = 'traint',
@@ -161,7 +196,7 @@ celltrek_res <- CellTrek::celltrek(
     intp        = TRUE,
     intp_pnt    = args\$intp_pnt,
     intp_lin    = FALSE,
-    nPCs        = 30,
+    nPCs        = args\$nPCS,
     ntree       = 1000,
     dist_thresh = args\$dist_thresh,
     top_spot    = args\$top_spot,
@@ -171,20 +206,25 @@ celltrek_res <- CellTrek::celltrek(
     keep_model  = FALSE
 )
 
-celltrek_seurat <- celltrek_res\$celltrek
+sc_out <- celltrek_res\$celltrek
+first_hit <- !duplicated(sc_out\$id_raw)
+
+sc_out_unique <- sc_out[, first_hit]
+sc_out_unique <- RenameCells(sc_out_unique, new.names = sc_out_unique\$id_raw)
+sc_out_unique\$id_new <- sc_out_unique\$id_raw
+
+
+coords <- sc_out_unique@images[[1]]@coordinates
 
 
 ################################################
 ## SAVE RESULTS                               ##
 ################################################
 
-# Extract projected coordinates
-coords_matrix <- Embeddings(celltrek_seurat, "celltrek")
-
 df_out <- data.frame(
-    barcode = rownames(coords_matrix),
-    pred_x  = coords_matrix[, 1],
-    pred_y  = coords_matrix[, 2],
+    barcode   = rownames(coords),
+    pred_x    = coords\$imagecol,
+    pred_y    = coords\$imagerow,
     row.names = NULL
 )
 
@@ -194,11 +234,11 @@ write.csv(df_out, file = args\$positions_csv, row.names = FALSE)
 np <- reticulate::import("numpy")
 sp <- reticulate::import("scipy.sparse")
 
-out_counts <- GetAssayData(celltrek_seurat, slot = "data")
-X_out <- t(out_counts)
-X_sparse <- sp\$csr_matrix(X_out)
+out_counts <- GetAssayData(sc_out_unique, slot = "data")
+X_out     <- t(out_counts)
+X_sparse  <- sp\$csr_matrix(X_out)
 
-obs_out <- celltrek_seurat@meta.data
+obs_out <- sc_out_unique@meta.data
 obs_out[["X"]] <- df_out\$pred_x
 obs_out[["Y"]] <- df_out\$pred_y
 
