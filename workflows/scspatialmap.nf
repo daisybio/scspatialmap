@@ -34,10 +34,10 @@ workflow SCSPATIALMAP {
     outdir
 
     main:
-
     ch_versions = Channel.empty()
     ch_positions = Channel.empty()   // positions
     ch_cell_x_spot = Channel.empty() // cell x spot probability matrix
+    def selected_seeds = params.random_seeds.split(',').take(params.runs).join(',')
 
     if(params.mode == 'pseudo' | params.mode == 'bench'){
         CREATE_PSEUDOSPOTS(
@@ -58,6 +58,13 @@ workflow SCSPATIALMAP {
 
     // mapping and assignments
     if(params.mode == 'map' | params.mode == 'bench'){
+
+        ch_tools = ch_tools
+            .combine( Channel
+                .from( selected_seeds.split(',').take(params.runs) )
+                .map { it as Integer }
+            )
+
         if(params.tool == 'spot' | params.tool == 'both') {
             // mapping
             MAP_CELL_TO_SPOT(ch_tools,params.spot_tools.split(','))
@@ -66,11 +73,14 @@ workflow SCSPATIALMAP {
             // add references gt and random
             if (params.mode == 'bench') {
                 ch_get_reference = ch_input_metrics.map{ meta, _sc_gt, spot_gt -> [ meta, spot_gt ]}
-                RANDOM_SPOT(ch_get_reference, ["random",true, params.random_seeds])
-                GROUND_TRUTH_SPOT(ch_get_reference,["gt",true, params.random_seeds])
+                RANDOM_SPOT(ch_get_reference, ["random",true, selected_seeds])
+                GROUND_TRUTH_SPOT(ch_get_reference,["gt",true, selected_seeds])
                 ch_cell_x_spot = ch_cell_x_spot
                     .mix(RANDOM_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "random-spot", cell_x_spot ] })
                     .mix(GROUND_TRUTH_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "gt-spot", cell_x_spot ] })
+                // versions
+                ch_versions = ch_versions.mix(RANDOM_SPOT.out.versions)
+                ch_versions = ch_versions.mix(GROUND_TRUTH_SPOT.out.versions)
             }
 
             // add one-hot encoded assignments
@@ -85,8 +95,6 @@ workflow SCSPATIALMAP {
 
             // versions
             ch_versions = ch_versions.mix(MAP_CELL_TO_SPOT.out.versions)
-            ch_versions = ch_versions.mix(RANDOM_SPOT.out.versions)
-            ch_versions = ch_versions.mix(GROUND_TRUTH_SPOT.out.versions)
             ch_versions = ch_versions.mix(ASSIGN_SPOT.out.versions)
         }
         if (params.tool == 'sc' | params.tool == 'both') {
@@ -94,31 +102,29 @@ workflow SCSPATIALMAP {
             MAP_CELL_TO_POSITION(ch_tools,params.sc_tools.split(','))
             ch_positions = MAP_CELL_TO_POSITION.out.positions
 
-            // add references gt and random
             if (params.mode == 'bench') {
+                // add references gt and random
                 ch_get_reference = ch_input_metrics.map{ meta, sc_gt, _spot_gt -> [ meta, sc_gt ]}
-                RANDOM_SC(ch_get_reference, ["random", false, params.random_seeds])
-                GROUND_TRUTH_SC(ch_get_reference, ["gt", false, params.random_seeds])
+                RANDOM_SC(ch_get_reference, ["random", false, selected_seeds])
+                GROUND_TRUTH_SC(ch_get_reference, ["gt", false, selected_seeds])
                 ch_positions = ch_positions
                     .mix(RANDOM_SC.out.h5ad.map      { meta, positions -> [ meta, "random-sc", positions ] })
                     .mix(GROUND_TRUTH_SC.out.h5ad.map { meta, positions -> [ meta, "gt-sc", positions ] })
-            }
 
-            // add one-hot encoded assignments
-            if ( params.mode == 'bench') {
+                // add one-hot encoded assignments
                 ch_assign_sc = ch_positions
                     .combine(ch_pseudospots)
                     .filter { meta1, _tool, _pred, meta2, _pseudospots -> meta1 == meta2 }
                     .map { meta1, tool, pred, _meta2, pseudospots -> [ meta1, pred,  "${tool}-${params.method}", pseudospots, params.method] }
                 ASSIGN_SC(ch_assign_sc,'sc')
                 ch_sc = ASSIGN_SC.out.predictions
-                ch_versions = ch_versions.mix(ASSIGN_SC.out.versions)
-            }
 
-            // versions
+                // versions
+                ch_versions = ch_versions.mix(ASSIGN_SC.out.versions)
+                ch_versions = ch_versions.mix(RANDOM_SC.out.versions)
+                ch_versions = ch_versions.mix(GROUND_TRUTH_SC.out.versions)
+            }
             ch_versions = ch_versions.mix(MAP_CELL_TO_POSITION.out.versions)
-            ch_versions = ch_versions.mix(RANDOM_SC.out.versions)
-            ch_versions = ch_versions.mix(GROUND_TRUTH_SC.out.versions)
         }
     }
 

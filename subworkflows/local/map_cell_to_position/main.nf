@@ -8,18 +8,13 @@ workflow MAP_CELL_TO_POSITION {
     tools    // list of tools to run spot resolution mapping
 
     main:
-    ch_tool_inputs = ch_tools
-        .combine( Channel
-            .from( params.random_seeds.split(',').take(params.runs) )
-            .map { it as Integer }
-        )
-    ch_seeds = Channel.from( params.random_seeds.split(',').take(params.runs) ).map { it as Integer }
+
     ch_positions_csv = Channel.empty()
     ch_positions_adata = Channel.empty()
     ch_versions    = Channel.empty()
 
     if (tools.contains('stem')) {
-        STEM(ch_tool_inputs)
+        STEM(ch_tools)
         ch_positions_csv = ch_positions_csv.mix(
             STEM.out.csv
             .groupTuple()
@@ -34,7 +29,7 @@ workflow MAP_CELL_TO_POSITION {
     }
 
     if (tools.contains('simo')) {
-        SIMO(ch_tool_inputs)
+        SIMO(ch_tools)
         ch_positions_csv = ch_positions_csv.mix(
             SIMO.out.csv
             .groupTuple()

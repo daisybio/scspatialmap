@@ -13,17 +13,12 @@ workflow MAP_CELL_TO_SPOT {
     tools    // list of tools to run spot resolution mapping
 
     main:
-    ch_tool_inputs = ch_tools
-        .combine( Channel
-            .from( params.random_seeds.split(',').take(params.runs) )
-            .map { it as Integer }
-        )
-    ch_seeds = Channel.from( params.random_seeds.split(',').take(params.runs) ).map { it as Integer }
+
     ch_cell_x_spot = Channel.empty()
     ch_versions = Channel.empty()
 
     if(tools.contains('tangram')) {
-        TANGRAM(ch_tool_inputs,false)
+        TANGRAM(ch_tools,false)
         ch_cell_x_spot = ch_cell_x_spot.mix(
             TANGRAM.out.h5ad
             .groupTuple()
@@ -32,7 +27,7 @@ workflow MAP_CELL_TO_SPOT {
         ch_versions = ch_versions.mix(TANGRAM.out.versions)
     }
     if(tools.contains('tangram+')) {
-        TANGRAM_REFINED(ch_tool_inputs,true)
+        TANGRAM_REFINED(ch_tools,true)
         ch_cell_x_spot = ch_cell_x_spot.mix(
              TANGRAM_REFINED.out.h5ad
             .groupTuple()
@@ -41,7 +36,7 @@ workflow MAP_CELL_TO_SPOT {
         ch_versions = ch_versions.mix(TANGRAM_REFINED.out.versions)
     }
     if(tools.contains('tangram2')) {
-        TANGRAM2(ch_tool_inputs)
+        TANGRAM2(ch_tools)
         ch_cell_x_spot = ch_cell_x_spot.mix(
             TANGRAM2.out.h5ad
             .groupTuple()
@@ -51,7 +46,7 @@ workflow MAP_CELL_TO_SPOT {
     }
     if(tools.contains('polyomino')) {
         POLYOMINO(
-            ch_tool_inputs,
+            ch_tools,
             params.round_digits >= 0 ? params.round_digits : "")
         ch_cell_x_spot = ch_cell_x_spot.mix(
             POLYOMINO.out.h5ad
@@ -62,7 +57,7 @@ workflow MAP_CELL_TO_SPOT {
     }
     if(tools.contains('graphst')) {
         GRAPHST(
-            ch_tool_inputs,
+            ch_tools,
             params.round_digits >= 0 ? params.round_digits : "")
         ch_cell_x_spot = ch_cell_x_spot.mix(
             GRAPHST.out.h5ad
@@ -73,7 +68,7 @@ workflow MAP_CELL_TO_SPOT {
     }
     if(tools.contains('cytospace')) {
         // TODO check if adata.var['cell_type'] exists with anndata plugin
-        CYTOSPACE_PRE(ch_tool_inputs.map{ meta, sc, sp, seed -> [meta + [seed:seed], sc, sp]})
+        CYTOSPACE_PRE(ch_tools.map{ meta, sc, sp, seed -> [meta + [seed:seed], sc, sp]})
         ch_cytospace_input = CYTOSPACE_PRE.out.sc_rna
             .join(CYTOSPACE_PRE.out.cell_type)
             .join(CYTOSPACE_PRE.out.st)
@@ -85,7 +80,7 @@ workflow MAP_CELL_TO_SPOT {
             }
         CYTOSPACE(ch_cytospace_input)
         CYTOSPACE_POST(
-            ch_tool_inputs
+            ch_tools
                 .map{ meta, sc, sp, _seed -> [ meta, sc, sp ] }
                 .unique { it[0] }
                 .combine(CYTOSPACE.out.assigned_locations)

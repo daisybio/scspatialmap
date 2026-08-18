@@ -162,7 +162,7 @@
             "properties": {
                 "runs": {
                     "type": "integer",
-                    "default": 3,
+                    "default": 2,
                     "description": "Number of iterations to run the pipeline.",
                     "fa_icon": "fas fa-redo"
                 },
@@ -173,17 +173,11 @@
                     "fa_icon": "fas fa-seedling",
                     "pattern": "^[0-9]+(,[0-9]+)*$"
                 },
-                "metrics_categorical": {
+                "metrics": {
                     "type": "string",
                     "default": "all",
-                    "description": "Metrics used for categorical data evaluation.",
+                    "description": "Metrics used for benchmarking.",
                     "fa_icon": "fas fa-chart-bar"
-                },
-                "metrics_continuous": {
-                    "type": "string",
-                    "default": "all",
-                    "description": "Metrics used for continuous data evaluation.",
-                    "fa_icon": "fas fa-chart-line"
                 },
                 "k_values": {
                     "type": "string",
