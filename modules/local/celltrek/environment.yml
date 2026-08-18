@@ -2,18 +2,14 @@
 channels:
   - conda-forge
   - bioconda
+  - bioturing
 dependencies:
   - conda-forge::r-base=4.3.3
-  - conda-forge::r-remotes=2.5.0
-  - conda-forge::r-dplyr=1.1.4
-  - conda-forge::r-seurat=5.0.3
-  - conda-forge::r-viridis=0.6.5
-  - bioconda::bioconductor-consensusclusterplus=1.66.0
-  - conda-forge::r-randomforestsrc=3.4.1
-  - conda-forge::r-akima=0.6_3.4
-  - conda-forge::r-dbscan=1.1_12
-  - conda-forge::r-fnn=1.1.4
+  - bioturing::r-celltrek=0.0.94
+  - conda-forge::r-seurat=4.4.0
+  - conda-forge::r-seuratobject=4.1.4
   - conda-forge::r-reticulate=1.36.0
+  - bioconda::bioconductor-consensusclusterplus=1.66.0
   - conda-forge::python=3.10.14
   - conda-forge::anndata=0.10.7
   - conda-forge::scipy=1.13.0
