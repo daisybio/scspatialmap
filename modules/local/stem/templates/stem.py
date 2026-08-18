@@ -240,7 +240,8 @@ df_out = pd.DataFrame(
 df_out.index.name = 'barcode'
 df_out.to_csv(args.positions_csv)
 
-ad_out = ad.AnnData(X=ad_sc.X, obs=ad_sc.obs.copy(), var=ad_sc.var.copy())
+ad_out = ad.AnnData(X=netsc2st, obs=ad_sc.obs.copy(), var=pd.DataFrame(index=ad_sp.obs_names))
+
 ad_out.obs['X'] = df_out['pred_x']
 ad_out.obs['Y'] = df_out['pred_y']
 ad_out.obsm['spatial'] = df_out[['pred_x', 'pred_y']].to_numpy().astype(float)
