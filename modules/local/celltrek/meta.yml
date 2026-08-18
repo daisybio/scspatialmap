@@ -1,77 +1,62 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
-# # TODO nf-core: Add a description of the module and list keywords
 name: "celltrek"
-description: write your description here
+description: A computational tool to map single-cell RNA sequencing data onto spatial transcriptomics data using co-embedding and metric learning approaches.
 keywords:
-  - sort
-  - example
-  - genomics
+  - single-cell
+  - spatial transcriptomics
+  - mapping
+  - co-embedding
 tools:
-  ## TODO nf-core: Add a description and other details for the software below
   - "celltrek":
-      description: ""
-      homepage: ""
-      documentation: ""
-      tool_dev_url: ""
-      doi: ""
-      licence: null
-      identifier: null
+      description: "CellTrek is an R package that combines scRNA-seq and spatial transcriptomics data to map single cells to their original spatial locations in tissue sections at single-cell resolution."
+      homepage: "https://github.com/navinlabcode/CellTrek"
+      documentation: "https://github.com/navinlabcode/CellTrek"
+      tool_dev_url: "https://github.com/navinlabcode/CellTrek"
+      doi: "10.1038/s41587-022-01233-1"
+      licence: ["GPL-3.0-only"]
+      identifier: ""
 
 input:
-  ### TODO nf-core: Add a description of all of the variables used as input
   - - meta:
         type: map
         description: |
           Groovy Map containing sample information
           e.g. `[ id:'sample1' ]`
-    - bam:
+    - single_cell:
         type: file
-        description: Sorted BAM/CRAM/SAM file
-        pattern: "*.{bam,cram,sam}"
+        description: Single-cell gene expression data in h5ad format
+        pattern: "*.h5ad"
         ontologies:
-          - edam: "http://edamontology.org/format_2572" # BAM
-          - edam: "http://edamontology.org/format_2573" # CRAM
-          - edam: "http://edamontology.org/format_3462" # SAM
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+    - spatial:
+        type: file
+        description: Spatial gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
 
 output:
-  ### TODO nf-core: Add a description of all of the variables used as output
-  bam:
+  cell_x_pos:
     - - meta:
           type: map
           description: |
             Groovy Map containing sample information
             e.g. `[ id:'sample1' ]`
-      - "*.bam":
+      - "*.csv":
           type: file
-          description: Sorted BAM/CRAM/SAM file
-          pattern: "*.{bam,cram,sam}"
+          description: Output file containing predicted x,y coordinates for each cell in CSV format
+          pattern: "*.csv"
           ontologies:
-            - edam: "http://edamontology.org/format_2572" # BAM
-            - edam: "http://edamontology.org/format_2573" # CRAM
-            - edam: "http://edamontology.org/format_3462" # SAM
-  versions_celltrek:
-    - - "${task.process}":
-          type: string
-          description: The name of the process
-      - "celltrek":
-          type: string
-          description: The name of the tool
-      - "celltrek --version":
-          type: eval
-          description: The expression to obtain the version of the tool
-
-topics:
+            - edam: "http://edamontology.org/format_3752" # CSV format
   versions:
-    - - ${task.process}:
-          type: string
-          description: The name of the process
-      - celltrek:
-          type: string
-          description: The name of the tool
-      - celltrek --version:
-          type: eval
-          description: The expression to obtain the version of the tool
+    - versions.yml:
+        type: file
+        description: File containing software version
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+
 authors:
   - "@askmadsen"
-maintainers:
+maintainer:
   - "@askmadsen"
