@@ -40,14 +40,6 @@ class Arguments:
         self.method      = "${method}"
         self.pseudospots = "${pseudospots}"
 
-        # TODO remove
-        # self.predictions = "/Users/luisheinzlmeier/Desktop/Repos/nf-core-scspatialmap/outdir_test/tangram/test2_seed2_tangram_cell_x_spot.h5ad /Users/luisheinzlmeier/Desktop/Repos/nf-core-scspatialmap/outdir_test/tangram/test2_seed2_tangram_cell_x_spot.h5ad"
-        # self.tool        = "tangram"
-        # self.type        = "spot"
-
-        # self.methods     = "max,random"
-        # self.pseudospots = ""
-
         self.allowed_types = {"sc", "spot"}
         self.allowed_methods = {"max", "lap", "random", "visium", "grid"}
 

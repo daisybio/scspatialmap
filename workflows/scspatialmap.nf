@@ -9,8 +9,8 @@ include { methodsDescriptionText              } from '../subworkflows/local/util
 include { MAP_CELL_TO_SPOT                    } from '../subworkflows/local/map_cell_to_spot'
 include { MAP_CELL_TO_POSITION                } from '../subworkflows/local/map_cell_to_position'
 include { CREATE_PSEUDOSPOTS                  } from '../modules/local/create_pseudospots'
-include { METRICS as CONTINUOUS_METRICS       } from '../modules/local/metrics'
-include { METRICS as CATEGORIAL_METRICS       } from '../modules/local/metrics'
+include { METRICS as METRICS_SPOT       } from '../modules/local/metrics'
+include { METRICS as METRICS_SC       } from '../modules/local/metrics'
 include { METRICS as METRICS_BOTH             } from '../modules/local/metrics'
 include { BENCHMARK                           } from '../modules/local/benchmark'
 include { GET_REFERENCE as RANDOM_SC          } from '../modules/local/get_reference'
@@ -36,16 +36,8 @@ workflow SCSPATIALMAP {
     main:
 
     ch_versions = Channel.empty()
-    ch_input_metrics = Channel.empty()
-    ch_tools = Channel.empty()
     ch_positions = Channel.empty()   // positions
     ch_cell_x_spot = Channel.empty() // cell x spot probability matrix
-    ch_assignments = Channel.empty() // cell x spot one hot encoded matrix (can be sc or spot)
-
-    ch_metric_cell      = Channel.empty()
-    ch_metric_spot      = Channel.empty()
-    ch_metric_gene      = Channel.empty()
-    ch_metric_cell_type = Channel.empty()
 
     if(params.mode == 'pseudo' | params.mode == 'bench'){
         CREATE_PSEUDOSPOTS(
@@ -55,16 +47,12 @@ workflow SCSPATIALMAP {
 
         ch_input_metrics = CREATE_PSEUDOSPOTS.out.sc_gt.join(CREATE_PSEUDOSPOTS.out.spot_gt)
 
-        ch_tools = ch_tools.mix(
-            CREATE_PSEUDOSPOTS.out.sc.join(CREATE_PSEUDOSPOTS.out.sp)
-        )
-
+        ch_tools = CREATE_PSEUDOSPOTS.out.sc.join(CREATE_PSEUDOSPOTS.out.sp)
         ch_pseudospots = CREATE_PSEUDOSPOTS.out.pseudospots
 
         ch_versions = ch_versions.mix(CREATE_PSEUDOSPOTS.out.versions)
     }
-
-    if(params.mode == 'map'){
+    else if(params.mode == 'map'){
         ch_tools = ch_samplesheet.map{ meta, sc, sp, _gt -> [ meta, sc, sp ] }
     }
 
@@ -76,14 +64,13 @@ workflow SCSPATIALMAP {
             ch_cell_x_spot = ch_cell_x_spot.mix(MAP_CELL_TO_SPOT.out.cell_x_spot)
 
             // add references gt and random
-            // TODO Luis remove map when updating tests
-            if (params.mode == 'map' | params.mode == 'bench') {
+            if (params.mode == 'bench') {
                 ch_get_reference = ch_input_metrics.map{ meta, _sc_gt, spot_gt -> [ meta, spot_gt ]}
                 RANDOM_SPOT(ch_get_reference, ["random",true, params.random_seeds])
                 GROUND_TRUTH_SPOT(ch_get_reference,["gt",true, params.random_seeds])
                 ch_cell_x_spot = ch_cell_x_spot
-                    .mix(RANDOM_SPOT.out.h5ad.map{ [it[0], "random-spot", it[1]]})
-                    .mix(GROUND_TRUTH_SPOT.out.h5ad.map{ [it[0], "gt-spot", it[1]]})
+                    .mix(RANDOM_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "random-spot", cell_x_spot ] })
+                    .mix(GROUND_TRUTH_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "gt-spot", cell_x_spot ] })
             }
 
             // add one-hot encoded assignments
@@ -108,14 +95,13 @@ workflow SCSPATIALMAP {
             ch_positions = MAP_CELL_TO_POSITION.out.positions
 
             // add references gt and random
-            // TODO Luis remove map when updating tests
-            if (params.mode == 'map' | params.mode == 'bench') {
+            if (params.mode == 'bench') {
                 ch_get_reference = ch_input_metrics.map{ meta, sc_gt, _spot_gt -> [ meta, sc_gt ]}
                 RANDOM_SC(ch_get_reference, ["random", false, params.random_seeds])
                 GROUND_TRUTH_SC(ch_get_reference, ["gt", false, params.random_seeds])
                 ch_positions = ch_positions
-                    .mix(RANDOM_SC.out.h5ad.map      { meta, h5ad -> [ meta, "random-sc", h5ad ] })
-                    .mix(GROUND_TRUTH_SC.out.h5ad.map { meta, h5ad -> [ meta, "gt-sc",     h5ad ] })
+                    .mix(RANDOM_SC.out.h5ad.map      { meta, positions -> [ meta, "random-sc", positions ] })
+                    .mix(GROUND_TRUTH_SC.out.h5ad.map { meta, positions -> [ meta, "gt-sc", positions ] })
             }
 
             // add one-hot encoded assignments
@@ -144,17 +130,17 @@ workflow SCSPATIALMAP {
                 .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
                 .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
 
-            CONTINUOUS_METRICS(
+            METRICS_SPOT(
                 ch_input_metrics,
-                [params.tool, params.metrics_continuous, ""]
+                [params.tool, params.metrics, params.k_values]
             )
 
-            ch_metric_cell      = CONTINUOUS_METRICS.out.cell
-            ch_metric_spot      = CONTINUOUS_METRICS.out.spot
-            ch_metric_gene      = CONTINUOUS_METRICS.out.gene
-            ch_metric_cell_type = CONTINUOUS_METRICS.out.cell_type
+            ch_metric_cell      = METRICS_SPOT.out.cell
+            ch_metric_spot      = METRICS_SPOT.out.spot
+            ch_metric_gene      = METRICS_SPOT.out.gene
+            ch_metric_cell_type = METRICS_SPOT.out.cell_type
 
-            ch_versions = ch_versions.mix(CONTINUOUS_METRICS.out.versions)
+            ch_versions = ch_versions.mix(METRICS_SPOT.out.versions)
         }
         else if (params.tool == 'sc') {
 
@@ -163,17 +149,17 @@ workflow SCSPATIALMAP {
                 .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
                 .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
 
-            CATEGORIAL_METRICS(
+            METRICS_SC(
                 ch_input_metrics,
-                [params.tool, params.metrics_categorial, params.k_values]
+                [params.tool, params.metrics, params.k_values]
             )
 
-            ch_metric_cell      = CATEGORIAL_METRICS.out.cell
-            ch_metric_spot      = CATEGORIAL_METRICS.out.spot
-            ch_metric_gene      = CATEGORIAL_METRICS.out.gene
-            ch_metric_cell_type = CATEGORIAL_METRICS.out.cell_type
+            ch_metric_cell      = METRICS_SC.out.cell
+            ch_metric_spot      = METRICS_SC.out.spot
+            ch_metric_gene      = METRICS_SC.out.gene
+            ch_metric_cell_type = METRICS_SC.out.cell_type
 
-            ch_versions = ch_versions.mix(CATEGORIAL_METRICS.out.versions)
+            ch_versions = ch_versions.mix(METRICS_SC.out.versions)
         }
         else if (params.tool == 'both') {
 
@@ -185,7 +171,7 @@ workflow SCSPATIALMAP {
 
             METRICS_BOTH(
                 ch_input_metrics,
-                [params.tool, params.metrics_categorial, []]
+                [params.tool, params.metrics, params.k_values]
             )
 
             ch_metric_cell      = METRICS_BOTH.out.cell

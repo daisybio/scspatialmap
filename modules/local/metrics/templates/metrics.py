@@ -582,12 +582,7 @@ def compute_spot_matrices(
     cell_x_ct   (np.ndarray): One-hot-encoded matrix of cell types for each cell.
 
     Returns:
-    tuple[np.ndarray, np.ndarray, np.ndarray]:
-    - Cell representation.
-    - Gene representation.
-    - Cell-type representation.
-    - Min-max normalized cell-type representation.
-
+    Mapping matrix (c) as well as gene gene expression and cell type (min-max normalized) composition for every spot.
     """
 
     if sp.issparse(cell_x_spot):
@@ -602,7 +597,7 @@ def compute_spot_matrices(
     if sp.issparse(ct):
         ct = ct.toarray()
 
-    # min-max normalization
+    # cell-type-wise min-max normalization
     vmin = ct.min(axis=1, keepdims=True)
     vmax = ct.max(axis=1, keepdims=True)
     denom = np.where(vmax - vmin == 0, 1, vmax - vmin)
@@ -721,7 +716,7 @@ if not sp.issparse(cell_x_gene):
     cell_x_gene = sp.csr_matrix(cell_x_gene)
 
 cell_x_spot_gt = sp.csr_matrix(
-    pd.get_dummies(sc_gt[c_idx,g_idx].obs["pseudospot"]).loc[c_idx,s_idx].to_numpy(dtype=int)
+    pd.get_dummies(sc_gt[c_idx].obs["pseudospot"]).loc[c_idx,s_idx].to_numpy(dtype=int)
 )
 
 if args.mode == "sc":

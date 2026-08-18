@@ -1,7 +1,6 @@
 include { TANGRAM                    } from '../../../modules/local/tangram'
 include { TANGRAM as TANGRAM_REFINED } from '../../../modules/local/tangram'
 include { TANGRAM2                   } from '../../../modules/local/tangram2'
-include { CONVERT_TO_CATEGORICAL     } from '../../../modules/local/convert_to_categorical'
 include { POLYOMINO                  } from '../../../modules/local/polyomino'
 include { GRAPHST                    } from '../../../modules/local/graphst'
 include { CYTOSPACE_PRE              } from '../../../modules/local/cytospace_pre'
@@ -21,13 +20,7 @@ workflow MAP_CELL_TO_SPOT {
         )
     ch_seeds = Channel.from( params.random_seeds.split(',').take(params.runs) ).map { it as Integer }
     ch_cell_x_spot = Channel.empty()
-    ch_positions = Channel.empty()
     ch_versions = Channel.empty()
-    ch_categorical_metrics_individual = Channel.empty()
-    ch_categorical_metrics_runs = Channel.empty()
-    ch_categorical_metrics_summary = Channel.empty()
-    ch_continuous_metrics = Channel.empty()
-
 
     if(tools.contains('tangram')) {
         TANGRAM(ch_tool_inputs,false)
