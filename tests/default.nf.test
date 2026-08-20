@@ -10,6 +10,21 @@ nextflow_pipeline {
         when {
             params {
                 outdir = "$outputDir"
+
+                // general
+                input               = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
+                mode                = 'bench'
+                tool                = 'both'
+                spot_tools          = ''
+                sc_tools            = ''
+                runs                = 2
+
+                // pseudospots
+                method              = 'grid'
+                min_barcodes        = 1
+                max_barcodes        = 20
+                spacing             = 10
+                aggregation         = 'sum'
             }
         }
 

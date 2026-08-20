@@ -637,6 +637,113 @@ def plot_pseudospots_sc(adata: AnnData, method: Literal["grid", "visium"], prefi
     plt.savefig(f"{prefix}_{method}.png", dpi=300, bbox_inches='tight')
     plt.close()
 
+def plot_n_cells_per_pseudospot(
+    pseudospot_positions: pd.DataFrame,
+    min_barcodes: int,
+    max_barcodes: int,
+    prefix: str,
+) -> None:
+    """
+    Plot the distribution of the number of cells per pseudospot.
+
+    Args:
+        pseudospot_positions (pd.DataFrame):
+            DataFrame containing pseudospot metadata. Must include a
+            `'n_barcodes'` column.
+        min_barcodes (int):
+            Minimum number of barcodes required for a pseudospot.
+        max_barcodes (int):
+            Maximum number of barcodes allowed for a pseudospot.
+        prefix (str):
+            Unique prefix for the data.
+
+    Returns:
+        None: The function produces and saves a histogram.
+    """
+
+    n_barcodes = pseudospot_positions["n_barcodes"]
+
+    # excluded/included masks
+    excluded_mask = (n_barcodes < min_barcodes) | (n_barcodes > max_barcodes)
+    included_mask = ~excluded_mask
+
+    # statistics (all pseudospots)
+    mean_all = n_barcodes.mean()
+    median_all = n_barcodes.median()
+
+    # statistics (included pseudospots only)
+    included_n_barcodes = n_barcodes[included_mask]
+    mean_included = included_n_barcodes.mean()
+    median_included = included_n_barcodes.median()
+
+    # statistics excluded pseudospots/cells
+    n_excluded_pseudospots = excluded_mask.sum()
+    n_total_pseudospots = len(n_barcodes)
+    n_excluded_cells = n_barcodes[excluded_mask].sum()
+    n_total_cells = n_barcodes.sum()
+
+    plt.figure(figsize=(6, 4))
+    bins = np.arange(0, n_barcodes.max() + 1, 1)
+    plt.hist(n_barcodes, bins=bins)
+
+    # thresholds
+    plt.axvline(
+        min_barcodes,
+        color="red",
+        linestyle="--",
+        label=f"min_barcodes ({min_barcodes})",
+    )
+    plt.axvline(
+        max_barcodes,
+        color="red",
+        linestyle="--",
+        label=f"max_barcodes ({max_barcodes})",
+    )
+
+    # summary statistics (all pseudospots)
+    plt.axvline(
+        mean_all,
+        color="black",
+        linestyle="-",
+        linewidth=2,
+        label=f"Mean (all, {mean_all:.1f})",
+    )
+    plt.axvline(
+        median_all,
+        color="black",
+        linestyle=":",
+        linewidth=2,
+        label=f"Median (all, {median_all:.1f})",
+    )
+
+    # summary statistics (included pseudospots only)
+    plt.axvline(
+        mean_included,
+        color="red",
+        linestyle="-",
+        linewidth=2,
+        label=f"Mean (included, {mean_included:.1f})",
+    )
+    plt.axvline(
+        median_included,
+        color="red",
+        linestyle=":",
+        linewidth=2,
+        label=f"Median (included, {median_included:.1f})",
+    )
+    plt.xticks(range(0, int(n_barcodes.max()) + 1))
+
+    plt.title(
+        f"Distribution of #cells/pseudospot\\n(Excluded: {n_excluded_pseudospots}/{n_total_pseudospots} pseudospots & {n_excluded_cells}/{n_total_cells} cells)"
+    )
+    plt.xlabel("Number of cells per pseudospot")
+    plt.ylabel("Frequency")
+    plt.legend()
+
+    plt.tight_layout()
+    plt.savefig(f"{prefix}_n_cells_per_pseudospot.png")
+    plt.close()
+
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
@@ -689,11 +796,19 @@ else:
 
     if args.aggregation == "rarify":
 
-        sc = adata_sc.copy()
-        sp = adata_sp.copy()
+        for adata in (adata_sc, adata_sp):
+            if not sparse.issparse(adata.X):
+                adata.X = sparse.csr_matrix(adata.X)
 
-        if not sparse.issparse(sp.X):
-            sp.X = sparse.csr_matrix(sp.X)
+            X = adata.X.toarray()
+            if not np.all(X == X.astype(np.int64)):
+                raise RuntimeError(
+                    "Rarify only works with raw count data. Input AnnData objects must contain integer counts."
+                )
+            elif not np.issubdtype(X.dtype, np.integer):
+                adata.X = sparse.csr_matrix(X.astype(np.int64))
+
+        sp = adata_sp.copy()
 
         coo = sp.X.tocoo()
 
@@ -709,7 +824,7 @@ else:
             "value": 1
         })
 
-        current_ratio = sp.X.toarray().sum(axis=1).mean() / sc.X.toarray().sum(axis=1).mean()
+        current_ratio = sp.X.toarray().sum() / adata_sc.X.toarray().sum()
 
         if df['value'].sum() != expanded['value'].sum():
             RuntimeError("Expansion changed the total counts. Input values must be integer count data.")
@@ -719,7 +834,7 @@ else:
                 "Cannot upsample with rarefaction."
             )
 
-        n_samples = int(sc.X.toarray().sum() * (args.seq_depth_ratio / current_ratio))
+        n_samples = int(adata_sc.X.toarray().sum() * (args.seq_depth_ratio / current_ratio))
         sample = expanded.sample(n=n_samples, random_state=42).reset_index(drop=True)
         adata_sp.X = coo_matrix(
             (sample["value"], (sample["row"], sample["col"])),
@@ -731,6 +846,7 @@ else:
     adata_sc.write_h5ad(args.sc, compression="gzip")
     adata_sp.write_h5ad(args.sp, compression="gzip")
 
+    # plotting
     if args.method == "chunk":
         plot_pseudospots(adata_gt,x_chunk_size=args.x_chunk_size,y_chunk_size=args.y_chunk_size,prefix=args.prefix)
 
@@ -749,6 +865,8 @@ else:
         pseudospot_csv.to_csv(f"{args.prefix}_pseudospots.csv")
 
         plot_pseudospots_sc(adata_gt, method=args.method, prefix=args.prefix, **plot_kwargs)
+
+    plot_n_cells_per_pseudospot(pseudospot_positions,min_barcodes=args.min_barcodes,max_barcodes=args.max_barcodes,prefix=args.prefix)
 
 # -------------------------------------- versions ----------------------------------
 

@@ -1,4 +1,4 @@
-process ASSIGN_SPOTS {
+process ASSIGNMENT {
     tag "$meta.id"
     label 'process_low'
 
@@ -8,7 +8,8 @@ process ASSIGN_SPOTS {
         'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:97eca2a554890c94' }"
 
     input:
-    tuple val(meta), path(pseudospots), path(predictions), val(tool)
+    tuple val(meta), path(predictions), val(tool), path(pseudospots), val(method)
+    val(type)
 
     output:
     tuple val(meta), val(tool), path("*.h5ad"), emit: predictions
@@ -20,7 +21,7 @@ process ASSIGN_SPOTS {
     script:
     def prefix = task.ext.prefix ?: "${meta.id}"
 
-    template 'assign_spots.py'
+    template 'assignment.py'
 
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"

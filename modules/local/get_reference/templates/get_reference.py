@@ -108,7 +108,7 @@ if args.is_continuous:
 
     for seed in args.seeds:
         if args.type == "gt":
-            ad.AnnData(c_gt).write_h5ad(args.creat_output_dir(seed=seed, tool='gt', is_continuous=args.is_continuous))
+            ad.AnnData(c_gt).write_h5ad(args.creat_output_dir(seed=seed, tool='gt-spot', is_continuous=args.is_continuous))
         elif args.type == "random":
             rng = np.random.default_rng(seed)
             barcodes = df['barcode'].unique()
@@ -120,7 +120,7 @@ if args.is_continuous:
                 index=barcodes,
                 columns=pseudospots
             )
-            ad.AnnData(prob_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random', is_continuous=args.is_continuous))
+            ad.AnnData(prob_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random-spot', is_continuous=args.is_continuous))
 
 else:
     sc_gt = ad.read_h5ad(args.ground_truth)
@@ -128,7 +128,7 @@ else:
 
     for seed in args.seeds:
         if args.type == "gt":
-            sc_gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt', is_continuous=args.is_continuous), compression='gzip')
+            sc_gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt-sc', is_continuous=args.is_continuous), compression='gzip')
         elif args.type == "random":
             rng = np.random.default_rng(seed)
             min_coords = gt_coords.min(axis=0)
@@ -136,7 +136,7 @@ else:
             random_coords = rng.uniform(low=min_coords, high=max_coords, size=gt_coords.shape)
             random_sc = sc_gt.copy()
             random_sc.obsm['spatial'] = random_coords
-            random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool='random', is_continuous=args.is_continuous), compression='gzip')
+            random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool='random-sc', is_continuous=args.is_continuous), compression='gzip')
 
 # -------------------------------------- versions ----------------------------------
 

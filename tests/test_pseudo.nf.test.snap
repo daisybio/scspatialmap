@@ -6,6 +6,7 @@
                 "benchmark/pseudospots",
                 "benchmark/pseudospots/test1",
                 "benchmark/pseudospots/test1/test1_1_50_x_1_50_y.png",
+                "benchmark/pseudospots/test1/test1_n_cells_per_pseudospot.png",
                 "benchmark/pseudospots/test1/test1_sc.h5ad",
                 "benchmark/pseudospots/test1/test1_sc_gt.h5ad",
                 "benchmark/pseudospots/test1/test1_sp.h5ad",
@@ -16,14 +17,14 @@
             [
                 "test1_sc.h5ad:md5,cd439890aa2e04dc89a8bc92dffcbe32",
                 "test1_sc_gt.h5ad:md5,16fd976b61e599c3dbc7970278650023",
-                "test1_sp.h5ad:md5,c936ceb9bfd389b582f800471fe59bbe",
+                "test1_sp.h5ad:md5,b33f3955ae57a638553fa9fcd785e9c6",
                 "test1_spot_gt.h5ad:md5,4f5b553fc50564844f96a78a288dca83"
             ]
         ],
-        "timestamp": "2026-08-02T07:37:46.555649407",
+        "timestamp": "2026-08-15T07:33:25.807187634",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.1"
+            "nextflow": "26.04.6"
         }
     },
     "-profile test_spot chunk": {
@@ -58,6 +59,7 @@
                 "benchmark/pseudospots",
                 "benchmark/pseudospots/test1",
                 "benchmark/pseudospots/test1/test1_grid.png",
+                "benchmark/pseudospots/test1/test1_n_cells_per_pseudospot.png",
                 "benchmark/pseudospots/test1/test1_pseudospots.csv",
                 "benchmark/pseudospots/test1/test1_sc.h5ad",
                 "benchmark/pseudospots/test1/test1_sc_gt.h5ad",
@@ -74,10 +76,10 @@
                 "test1_spot_gt.h5ad:md5,95b286e7da2edfc07a16625d41d0485b"
             ]
         ],
-        "timestamp": "2026-08-02T07:38:24.335275933",
+        "timestamp": "2026-08-15T07:34:01.027707791",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.1"
+            "nextflow": "26.04.6"
         }
     },
     "-profile test_sc visium": {
@@ -86,6 +88,7 @@
                 "benchmark",
                 "benchmark/pseudospots",
                 "benchmark/pseudospots/test1",
+                "benchmark/pseudospots/test1/test1_n_cells_per_pseudospot.png",
                 "benchmark/pseudospots/test1/test1_pseudospots.csv",
                 "benchmark/pseudospots/test1/test1_sc.h5ad",
                 "benchmark/pseudospots/test1/test1_sc_gt.h5ad",
@@ -103,10 +106,10 @@
                 "test1_spot_gt.h5ad:md5,246fd8f07c648008ad369248540c2104"
             ]
         ],
-        "timestamp": "2026-08-02T07:38:43.273522755",
+        "timestamp": "2026-08-15T07:34:17.671122344",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.1"
+            "nextflow": "26.04.6"
         }
     },
     "-profile test_spot --method chunk --aggregation sum --random_pseudospots true": {
@@ -116,6 +119,7 @@
                 "benchmark/pseudospots",
                 "benchmark/pseudospots/test1",
                 "benchmark/pseudospots/test1/test1_1_50_x_1_50_y.png",
+                "benchmark/pseudospots/test1/test1_n_cells_per_pseudospot.png",
                 "benchmark/pseudospots/test1/test1_sc.h5ad",
                 "benchmark/pseudospots/test1/test1_sc_gt.h5ad",
                 "benchmark/pseudospots/test1/test1_sp.h5ad",
@@ -130,10 +134,10 @@
                 "test1_spot_gt.h5ad:md5,2392a27a67e11324e6ad889f0bad617b"
             ]
         ],
-        "timestamp": "2026-08-02T07:54:31.800795161",
+        "timestamp": "2026-08-15T07:33:43.311415055",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.1"
+            "nextflow": "26.04.6"
         }
     }
 }
