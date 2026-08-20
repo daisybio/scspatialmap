@@ -34,7 +34,7 @@ process CELLTREK {
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         r-base: \$(Rscript -e 'cat(paste(R.version\$major, R.version\$minor, sep="."))')
-        r-cmap: \$(Rscript -e 'cat(as.character(packageVersion("CellTrek")))')
+        r-celltrek: \$(Rscript -e 'cat(as.character(packageVersion("CellTrek")))')
     END_VERSIONS
     """
 }

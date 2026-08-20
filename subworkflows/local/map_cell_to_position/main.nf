@@ -45,7 +45,7 @@ workflow MAP_CELL_TO_POSITION {
     }
 
     if (tools.contains('celltrek')) {
-        CELLTREK(ch_tool_inputs)
+        CELLTREK(ch_tools)
         ch_positions_csv = ch_positions_csv.mix(
             CELLTREK.out.csv
             .groupTuple()

@@ -7,7 +7,6 @@
 
 
 get_cli_flag <- function(args_str, flag_name, default, type = "character") {
-    # Split by spaces, tabs, or newlines without using backslashes
     tokens <- unlist(strsplit(trimws(args_str), "[ \t\n\r]+"))
     target <- paste0("--", flag_name)
     
