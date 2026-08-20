@@ -301,6 +301,55 @@
                 }
             }
         },
+        "spatrio_options": {
+            "title": "SpaTrio options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marker-alt",
+            "description": "Configuration options for the SpaTrio spatial transcriptomics cell mapping tool.",
+            "properties": {
+                "spatrio_alpha": {
+                    "type": "number",
+                    "description": "Alignment tuning parameter controlling the balance between feature and spatial alignment.",
+                    "help_text": "Defaults to 0.1 if not set.",
+                    "default": 0.1
+                },
+
+                "spatrio_k": {
+                    "type": "integer",
+                    "description": "Number of nearest neighbors (k) used for constructing the spatial connectivity graph.",
+                    "help_text": "Defaults to 10 if not set.",
+                    "default": 10
+                },
+
+                "spatrio_top_num": {
+                    "type": "integer",
+                    "description": "Maximum number of cells that can be assigned to a single spatial spot.",
+                    "help_text": "Defaults to 40 if not set.",
+                    "default": 40
+                },
+
+                "spatrio_marker_use": {
+                    "type": "boolean",
+                    "description": "Use marker genes during SpaTrio input processing.",
+                    "help_text": "Defaults to true if not set.",
+                    "default": true
+                },
+
+                "spatrio_top_marker_num": {
+                    "type": "integer",
+                    "description": "Number of top marker genes used during SpaTrio input processing.",
+                    "help_text": "Defaults to 100 if not set.",
+                    "default": 100
+                },
+
+                "spatrio_spatial_resolution": {
+                    "type": "number",
+                    "description": "Leiden clustering resolution used to infer spatial spot types when spatial cell-type annotations are not provided.",
+                    "help_text": "Defaults to 0.4 if not set.",
+                    "default": 0.4
+                }
+            }
+        },
         "institutional_config_options": {
             "title": "Institutional config options",
             "type": "object",
@@ -444,6 +493,9 @@
         },
         {
             "$ref": "#/$defs/simo_options"
+        },
+        {
+            "$ref": "#/$defs/spatrio_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

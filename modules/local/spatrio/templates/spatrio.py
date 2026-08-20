@@ -14,7 +14,38 @@ import numpy as np
 import pandas as pd
 import scanpy as sc
 import spatrio
+from spatrio.spatrio import process_anndata
 import yaml
+
+
+def _patched_extract_exp(data):
+    X = data.X
+
+    if hasattr(X, "toarray"):
+        X = X.toarray()
+    else:
+        X = np.asarray(X)
+
+    X = np.asarray(X, dtype=np.float64)
+
+    if X.ndim != 2:
+        raise ValueError(
+            f"SpaTrio extract_exp: expected 2D matrix, got shape {X.shape}"
+        )
+
+    if X.shape != (data.n_obs, data.n_vars):
+        raise ValueError(
+            f"SpaTrio extract_exp: X shape {X.shape}, "
+            f"but AnnData expects {(data.n_obs, data.n_vars)}"
+        )
+
+    return pd.DataFrame(
+        X,
+        index=data.obs_names,
+        columns=data.var_names,
+    )
+
+spatrio.spatrio.extract_exp = _patched_extract_exp
 
 
 class Arguments:
@@ -72,7 +103,7 @@ class Arguments:
         parser.add_argument(
             "--top_num",
             type=int,
-            default=5,
+            default=40,
         )
         parser.add_argument(
             "--marker_use",
@@ -120,24 +151,42 @@ if args.seed is not None:
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
+ad_sp.obsm["spatial"] = pd.DataFrame(
+    ad_sp.obsm["spatial"],
+    index=ad_sp.obs_names,
+    columns=["x", "y"],
+)
+
 ad_sc.obs["type"] = ad_sc.obs["cell_type"].astype(str)
 
-sc.pp.normalize_total(ad_sc)
-sc.pp.log1p(ad_sc)
-sc.pp.scale(ad_sc)
-sc.tl.pca(ad_sc, n_comps=30)
-ad_sc.obsm["reduction"] = ad_sc.obsm["X_pca"]
+ad_sc_pca = process_anndata(
+    ad_sc.copy(),
+    ndims=30,
+    scale=True,
+    pca=True,
+)
+
+ad_sc.obsm["reduction"] = pd.DataFrame(
+    ad_sc_pca.obsm["X_pca"], 
+    index=ad_sc.obs_names
+)
+
+ad_sp_pca = process_anndata(
+    ad_sp.copy(),
+    ndims=30,
+    scale=True,
+    pca=True,
+)
 
 if "type" not in ad_sp.obs:
-    sc.pp.normalize_total(ad_sp)
-    sc.pp.log1p(ad_sp)
-    sc.pp.pca(ad_sp, n_comps=30)
-    sc.pp.neighbors(ad_sp)
+    sc.pp.neighbors(ad_sp_pca)
     sc.tl.leiden(
-        ad_sp,
+        ad_sp_pca,
         resolution=args.spatial_resolution,
         key_added="type",
     )
+    ad_sp.obs["type"] = ad_sp_pca.obs["type"].astype(str)
+
 
 data1, data2 = spatrio.process_input(
     ad_sp,
@@ -182,6 +231,8 @@ df_out.index.name = "barcode"
 df_out.to_csv(args.positions_csv)
 
 ad_out = ad_sc[df_out["barcode"].tolist(), :].copy()
+
+ad_out.obsm.pop("reduction", None)
 
 ad_out.obsm["spatial"] = (
     df_out[["pred_x", "pred_y"]]
