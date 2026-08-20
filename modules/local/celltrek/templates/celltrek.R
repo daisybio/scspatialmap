@@ -9,7 +9,7 @@
 get_cli_flag <- function(args_str, flag_name, default, type = "character") {
     tokens <- unlist(strsplit(trimws(args_str), "[ \t\n\r]+"))
     target <- paste0("--", flag_name)
-    
+
     idx <- which(tokens == target)
     if (length(idx) > 0 && idx[1] < length(tokens)) {
         raw <- tokens[idx[1] + 1]
@@ -53,7 +53,6 @@ library(viridis)
 library(ConsensusClusterPlus)
 library(reticulate)
 library(Matrix)
-
 
 
 ################################################
