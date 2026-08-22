@@ -49,8 +49,10 @@ class Arguments:
         self.mode = "${mode}"
         self.metrics = "${metrics}"
         self.k_values = "${k_values}"
+        self.n_top_genes="${n_top_genes}"
+        self.contribution_threshold="${contribution_threshold}"
 
-        path_vars ={
+        path_vars = {
             "predictions",
             "sc_gt",
             "spot_gt"
@@ -60,7 +62,9 @@ class Arguments:
             "tool",
             "metrics",
             "mode",
-            "k_values"
+            "k_values",
+            "n_top_genes",
+            "contribution_threshold"
         }
 
         self.allowed_modes = {"sc", "spot", "both"}
@@ -93,8 +97,12 @@ class Arguments:
                     if value_str not in self.allowed_modes:
                         raise ValueError(f"Invalid mode: {value_str}")
                     return value_str
-                if input_str == "k_values":
+                elif input_str == "k_values":
                     return [int(k.strip()) for k in value_str.split(",") if k.strip()]
+                elif input_str == "n_top_genes":
+                    return int(value_str.strip())
+                elif input_str == "contribution_threshold":
+                    return float(value_str.strip())
                 else:
                     return value_str.strip()
 
@@ -139,43 +147,55 @@ class Metrics:
 
         self.layers = {
             "c": {
-                "con_c_corr",
-                "con_c_cons",
-                "con_c_agre",
-                "con_c_cert",
-                "con_c_rmse",
-                "con_c_hits",
-                "con_c_euc",
+                "corr_c",
+                "cons_c",
+                "agre_c",
+                "cert_c",
+                "rmse_c",
+                "hits_c",
+                "euc-spot_c",
+                "mae_c",
+                "rmse-rr_c",
+                "mae-rr_c",
 
-                "cat_c_euc",
-                "cat_c_spatial_cons",
-                "cat_c_nbr_c",
-                "cat_c_nbr_ct",
-                "cat_c_nbr_g",
-                "cat_c_hits",
+                # sc mode
+                "euc-sc_c",
+                "cons-sc_c",
             },
+
             "s": {
-                "con_s_rmse_c",
-                "con_s_rmse_g",
-                "con_s_rmse_ct",
-                "con_s_euc",
-                "con_s_hits",
-                "con_s_corr_g"
+                "rmse-c_s",
+                "rmse-g_s",
+                "rmse-ct_s",
+                "euc-spot_s",
+                "hits_s",
+                "corr-g_s",
+                "mae-c_s",
+                "mae-g_s",
+                "mae-ct_s",
+            },
 
-                "cat_s_hits",
-            },
             "g": {
-                "con_g_corr",
-                "con_g_cons",
-                "con_g_rmse",
+                "corr_g",
+                "cons_g",
+                "rmse_g",
+                "ssim_g",
+                "mae_g",
+                "rmse-rr_g",
+                "mae-rr_g",
             },
+
             "ct": {
-                "con_ct_corr",
-                "con_ct_cons",
-                "con_ct_agre",
-                "con_ct_cert",
-                "con_ct_rmse",
-            }
+                "corr_ct",
+                "cons_ct",
+                "agre_ct",
+                "cert_ct",
+                "rmse_ct",
+                "ssim_ct",
+                "mae_ct",
+                "rmse-rr_ct",
+                "mae-rr_ct",
+            },
         }
 
 
@@ -278,26 +298,67 @@ class Metrics:
 
         return np.array(tmp)
 
-    def rmse(cube: np.array, gt: np.array, axis: Literal[0, 1]) -> np.array:
+    # ---- mae/rmse gt ----
+
+    def _mae_reduce(diff: np.array, axis: int) -> np.array:
+        return np.mean(np.abs(diff), axis=axis)
+
+    def _rmse_reduce(diff: np.array, axis: int) -> np.array:
+        return np.sqrt(np.mean(diff**2, axis=axis))
+
+    def _error_vs_gt(cube: np.array, gt: np.array, axis: Literal[0, 1], reduce: Callable) -> np.array:
         """
-        Compute RMSE for every spot/cell.
+        Generic per-run pointwise error between predictions and ground truth.
         Args:
-            cube (Array): One hot encoded or propability values of the predictions (r,i,j).
-            gt (Array): One hot encoded ground truth values (i,j).
+            cube (Array): Predictions (r,i,j)
+            gt (Array): Ground truth (i,j)
             axis (int): Axis to take the mean from.
+            reduce (Callable): (diff, axis) -> reduced array; _mae_reduce or _rmse_reduce
         Returns:
-            Array: RMSE for a given axis.
+            Array: Error for a given axis (r, ...)
         Example:
             gt: cell x spot, cube: run x cell x spot, axis = 0 => run x spot
             gt: cell x spot, cube: run x cell x spot, axis = 1 => run x cell
             gt: gene x spot, cube: run x gene x spot, axis = 1 => run x gene
         """
+        return np.array([reduce(gt - cube[run], axis) for run in range(cube.shape[0])])
 
-        tmp = []
-        for run in range(cube.shape[0]):
-            tmp.append(np.sqrt(np.mean((gt - cube[run])**2, axis=axis)))
+    def rmse(cube: np.array, gt: np.array, axis: Literal[0, 1]) -> np.array:
+        """Compute RMSE for every spot/cell. See _error_vs_gt for shape semantics."""
+        return Metrics._error_vs_gt(cube, gt, axis, Metrics._rmse_reduce)
 
-        return np.array(tmp)
+    def mae(cube: np.array, gt: np.array, axis: Literal[0, 1]) -> np.array:
+        """Compute MAE for every spot/cell. See _error_vs_gt for shape semantics."""
+        return Metrics._error_vs_gt(cube, gt, axis, Metrics._mae_reduce)
+
+    # ---- mae/rmse rr ----
+
+    def _pairwise_error(cube: np.array, axis: Literal[0, 1], reduce: Callable) -> np.array:
+        """
+        Mean pairwise error across all run pairs in a cube.
+        Args:
+            cube (Array): Values (r,i,j)
+            axis (int): Axis to reduce over, as in rmse/mae.
+            reduce (Callable): (diff, axis) -> reduced array; _mae_reduce or _rmse_reduce
+        Returns:
+            Array: Mean pairwise error along the remaining axis.
+        """
+        runs = cube.shape[0]
+
+        pairs = [
+            reduce(cube[i] - cube[j], axis)
+            for i in range(runs - 1)
+            for j in range(i + 1, runs)
+        ]
+        return np.stack(pairs, axis=0).mean(axis=0)
+
+    def pairwise_rmse(cube: np.array, axis: Literal[0, 1] = 1) -> np.array:
+        """Mean pairwise RMSE across all run pairs (reproducibility)."""
+        return Metrics._pairwise_error(cube, axis, Metrics._rmse_reduce)
+
+    def pairwise_mae(cube: np.array, axis: Literal[0, 1] = 1) -> np.array:
+        """Mean pairwise MAE across all run pairs (reproducibility)."""
+        return Metrics._pairwise_error(cube, axis, Metrics._mae_reduce)
 
     # copied from https://github.com/daisybio/Tangram_Refinement_Strategies/blob/5e9eae39cace605d0563563c6df1a49c11651abf/benchmarking/metrics.py
     # and adapted with minor changes
@@ -568,6 +629,86 @@ class Metrics:
 
         return results
 
+    def structural_similarity_index(true_values: np.array, pred_values: np.array, C1: float = 0.01, C2: float = 0.03) -> np.array:
+        """
+        Compute the structural similarity index (SSIM) between true and predicted values.
+
+        Args:
+            true_values (Array): Ground truth relative abundancies (i,j)
+            pred_values (Array): Predicted values relative abundancies (r,i,j)
+            C1 (float): Stabilization constant for the mean term (default 0.01)
+            C2 (float): Stabilization constant for the variance/covariance term (default 0.03)
+        Returns:
+            Array: SSIM values (r,i)
+        Example:
+            gt: cell types x spot, cube: run x cell types x spot => run x cell types
+            gt: gene       x spot, cube: run x gene       x spot => run x gene
+        """
+
+        mean_gt = np.mean(true_values, axis=1, keepdims=True)
+        variance_gt = np.var(true_values, axis=1, keepdims=True)
+
+        tmp = []
+        for run in range(pred_values.shape[0]):
+            pv = pred_values[run]
+            mean_pred = np.mean(pv, axis=1, keepdims=True)
+            variance_pred = np.var(pv, axis=1, keepdims=True)
+            cov = np.mean((true_values - mean_gt) * (pv - mean_pred), axis=1, keepdims=True)
+
+            numerator = (2 * mean_gt * mean_pred + C1**2) * (2 * cov + C2**2)
+            denominator = (mean_gt**2 + mean_pred**2 + C1**2) * (variance_gt + variance_pred + C2**2)
+
+            tmp.append(np.squeeze(numerator / denominator, axis=1))
+
+        return np.array(tmp)
+
+    def select_informative_genes(true_values, n_top=50, contribution_threshold=0.001):
+        """
+        Select informative genes based on mean counts and contribution across spots.
+
+        Args:
+            true_values (Array): Gene x spot count matrix.
+            n_top (int): Number of top genes selected by each criterion.
+            contribution_threshold (float): Minimum contribution threshold per spot.
+
+        Returns:
+            Array: Indices of the union of selected genes.
+        """
+
+        mean_counts = true_values.mean(axis=1)
+        top_mean_idx = np.argsort(mean_counts)[-n_top:]
+
+        contribution = true_values / true_values.sum(axis=0)
+        n_spots_above_threshold = (contribution > contribution_threshold).sum(axis=1)
+        top_contribution_idx = np.argsort(n_spots_above_threshold)[-n_top:]
+
+        selected_idx = np.union1d(top_mean_idx, top_contribution_idx)
+
+        return selected_idx
+
+    def structural_similarity_index_g(true_values: np.array, pred_values: np.array, n_top=50, contribution_threshold=0.001) -> np.array:
+        """
+        Compute the structural similarity index (SSIM) between true and predicted values.
+
+        Args:
+            true_values (Array): Ground truth absolute counts (i,j)
+            pred_values (Array): Predicted values absolute counts (r,i,j)
+            n_top (int): Number of top genes selected by each criterion.
+            contribution_threshold (float): Minimum contribution threshold per spot.
+        Returns:
+            Array: SSIM values (r,i)
+        """
+
+        idx = Metrics.select_informative_genes(true_values,n_top=n_top, contribution_threshold=contribution_threshold)
+
+        true_sum = true_values[idx, :].sum(axis=0, keepdims=True)
+        true_values_abun = true_values[idx, :] / np.where(true_sum == 0, 1, true_sum)
+
+        pred_sum = pred_values[:, idx, :].sum(axis=1, keepdims=True)
+        pred_values_abun = pred_values[:, idx, :] / np.where(pred_sum == 0, 1, pred_sum)
+
+        return Metrics.structural_similarity_index(true_values=true_values_abun , pred_values=pred_values_abun)
+
 def compute_spot_matrices(
     cell_x_spot: np.ndarray | sp.spmatrix,
     cell_x_gene: np.ndarray | sp.spmatrix,
@@ -582,7 +723,7 @@ def compute_spot_matrices(
     cell_x_ct   (np.ndarray): One-hot-encoded matrix of cell types for each cell.
 
     Returns:
-    Mapping matrix (c) as well as gene gene expression and cell type (min-max normalized) composition for every spot.
+    Mapping matrix (c) as well as gene gene expression and cell type (absolute, relvative, min-max normalized) composition for every spot.
     """
 
     if sp.issparse(cell_x_spot):
@@ -603,7 +744,16 @@ def compute_spot_matrices(
     denom = np.where(vmax - vmin == 0, 1, vmax - vmin)
     ct_norm = (ct - vmin) / denom
 
-    return c, g, ct, ct_norm
+    # Relative cell-type abundance within each spot
+    spot_totals = ct.sum(axis=0, keepdims=True)
+    ct_abun = np.divide(
+        ct,
+        spot_totals,
+        out=np.zeros_like(ct, dtype=float),
+        where=spot_totals != 0,
+    )
+
+    return c, g, ct, ct_norm, ct_abun
 
 def sanity_checks_gt(spot_gt, c_gt, ct_gt, layer_to_idx):
     """
@@ -660,6 +810,7 @@ def sanity_checks_gt(spot_gt, c_gt, ct_gt, layer_to_idx):
             f"{n_diff} entries differ between "
             "`spot_gt[s_idx].obs[ct_idx]` and derived `ct_gt`."
         )
+
 
 # ---------------------------------------- main ------------------------------------
 
@@ -726,7 +877,7 @@ dist_mtx_cell = scipy.spatial.distance.cdist(sc_gt[c_idx].obsm['spatial'], sc_gt
 dist_mtx_spot = scipy.spatial.distance.cdist(spot_gt[s_idx].obsm['spatial'], spot_gt[s_idx].obsm['spatial'], metric='euclidean')
 
 # ground truth (spot)
-c_gt, g_gt, ct_gt, ct_gt_norm = compute_spot_matrices(cell_x_spot=cell_x_spot_gt, cell_x_gene=cell_x_gene,  cell_x_ct=cell_x_ct)
+c_gt, g_gt, ct_gt, ct_gt_norm, ct_gt_abun = compute_spot_matrices(cell_x_spot=cell_x_spot_gt, cell_x_gene=cell_x_gene,  cell_x_ct=cell_x_ct)
 
 # sanity checks
 sanity_checks_gt(spot_gt, c_gt, ct_gt, layer_to_idx)
@@ -740,6 +891,7 @@ shapes = {
     "g": len(g_idx),
     "ct": len(ct_idx),
     "ct_norm": len(ct_idx),
+    "ct_abun": len(ct_idx),
 }
 
 cubes = {
@@ -765,47 +917,76 @@ for i, pred in enumerate(sorted_preds):
         types["probs"] = pred_adata[c_idx, s_idx].layers["probs"]
 
     for type, cell_x_spot_pred in types.items():
-        c, g, ct, ct_norm = compute_spot_matrices(cell_x_spot=cell_x_spot_pred,cell_x_gene=cell_x_gene,cell_x_ct=cell_x_ct)
+        c, g, ct, ct_norm, ct_abun = compute_spot_matrices(cell_x_spot=cell_x_spot_pred,cell_x_gene=cell_x_gene,cell_x_ct=cell_x_ct)
         cubes[type]["c"][i] = c
         cubes[type]["g"][i] = g
         cubes[type]["ct"][i] = ct
         cubes[type]["ct_norm"][i] = ct_norm
+        cubes[type]["ct_abun"][i] = ct_abun
 
 # --- compute metrics ---
+
+def build_tasks(cube: dict, suffix: str = "") -> dict:
+    """Build the metric tasks computable with probs and one_hot"""
+    return {
+
+        # ground truth
+        f"rmse_c{suffix}"    : (Metrics.rmse, (cube["c"],  c_gt, 1)),
+        f"rmse-c_s{suffix}"  : (Metrics.rmse, (cube["c"],  c_gt, 0)),
+        f"rmse-g_s{suffix}"  : (Metrics.rmse, (cube["g"],  g_gt, 0)),
+        f"rmse-ct_s{suffix}" : (Metrics.rmse, (cube["ct"], ct_gt, 0)),
+        f"rmse_g{suffix}"    : (Metrics.rmse, (cube["g"],  g_gt, 1)),
+        f"rmse_ct{suffix}"   : (Metrics.rmse, (cube["ct"], ct_gt, 1)),
+
+        f"mae_c{suffix}"     : (Metrics.mae,  (cube["c"],  c_gt, 1)),
+        f"mae-c_s{suffix}"   : (Metrics.mae,  (cube["c"],  c_gt, 0)),
+        f"mae-g_s{suffix}"   : (Metrics.mae,  (cube["g"],  g_gt, 0)),
+        f"mae-ct_s{suffix}"  : (Metrics.mae,  (cube["ct"], ct_gt, 0)),
+        f"mae_g{suffix}"     : (Metrics.mae,  (cube["g"],  g_gt, 1)),
+        f"mae_ct{suffix}"    : (Metrics.mae,  (cube["ct"], ct_gt, 1)),
+
+        f"euc-spot_c{suffix}": (Metrics.euclidean_spot, (cube["c"], c_gt, dist_mtx_spot, 2)),
+        f"euc-spot_s{suffix}": (Metrics.euclidean_spot, (cube["c"], c_gt, dist_mtx_spot, 1)),
+
+        f"hits_c{suffix}": (Metrics.hits, (cube["c"], c_gt, 1)),
+        f"hits_s{suffix}": (Metrics.hits, (cube["c"], c_gt, 0)),
+
+        f"corr_c{suffix}" : (Metrics.categorical_cross_entropy, (c_gt, cube["c"])),
+        f"corr_ct{suffix}": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, cube["ct"])),
+
+        f"ssim_ct{suffix}": (Metrics.structural_similarity_index, (ct_gt_abun, cube["ct_abun"])),
+        f"ssim_g{suffix}" : (Metrics.structural_similarity_index_g, (g_gt, cube["g"], args.n_top_genes, args.contribution_threshold)),
+
+
+        # repeated runs
+        f"corr_g{suffix}"  : (Metrics.cosine_similarity, (g_gt, cube["g"], 2)),
+        f"corr-g_s{suffix}": (Metrics.cosine_similarity, (g_gt, cube["g"], 1)),
+
+        f"cons_g{suffix}" : (Metrics.pearson_corr_over_axis, (cube["g"], 1)),
+        f"cons_c{suffix}" : (Metrics.pearson_corr_over_axis, (cube["c"], 1)),
+        f"cons_ct{suffix}": (Metrics.pearson_corr_over_axis, (cube["ct"], 1)),
+
+        f"rmse-rr_c{suffix}" : (Metrics.pairwise_rmse, (cube["c"] , 1)),
+        f"rmse-rr_g{suffix}" : (Metrics.pairwise_rmse, (cube["g"] , 1)),
+        f"rmse-rr_ct{suffix}": (Metrics.pairwise_rmse, (cube["ct"], 1)),
+
+        f"mae-rr_c{suffix}" : (Metrics.pairwise_mae, (cube["c"] , 1)),
+        f"mae-rr_g{suffix}" : (Metrics.pairwise_mae, (cube["g"] , 1)),
+        f"mae-rr_ct{suffix}": (Metrics.pairwise_mae, (cube["ct"], 1)),
+
+        f"agre_c{suffix}" : (Metrics.vote_entropy, (cube["c"],)),
+        f"agre_ct{suffix}": (Metrics.multi_label_vote_entropy, (cube["ct"],)),
+
+        f"cert_c{suffix}" : (Metrics.consensus_entropy, (cube["c"],)),
+        f"cert_ct{suffix}": (Metrics.multi_label_consensus_entropy, (cube["ct"],)),
+    }
+
 tasks = {}
 
+tasks = build_tasks(cubes["one_hot"])
+
 if args.mode == "spot":
-    tasks.update({
-        "con_c_rmse"   : (Metrics.rmse, (cubes["probs"]["c"] , c_gt , 1)),
-        "con_s_rmse_c" : (Metrics.rmse, (cubes["probs"]["c"] , c_gt , 0)),
-        "con_s_rmse_g" : (Metrics.rmse, (cubes["probs"]["g"] , g_gt , 0)),
-        "con_s_rmse_ct": (Metrics.rmse, (cubes["probs"]["ct"], ct_gt, 0)),
-        "con_g_rmse"   : (Metrics.rmse, (cubes["probs"]["g"] , g_gt , 1)),
-        "con_ct_rmse"  : (Metrics.rmse, (cubes["probs"]["ct"], ct_gt, 1)),
-
-        "con_c_euc": (Metrics.euclidean_spot, (cubes["probs"]["c"], c_gt, dist_mtx_spot, 2)),
-        "con_s_euc": (Metrics.euclidean_spot, (cubes["probs"]["c"], c_gt, dist_mtx_spot, 1)),
-
-        "con_c_hits": (Metrics.hits, (cubes["probs"]["c"], c_gt, 1)),
-        "con_s_hits": (Metrics.hits, (cubes["probs"]["c"], c_gt, 0)),
-
-        "con_g_cons": (Metrics.pearson_corr_over_axis, (cubes["probs"]["g"], 1)),
-        "con_c_cons": (Metrics.pearson_corr_over_axis, (cubes["probs"]["c"], 1)),
-        "con_ct_cons": (Metrics.pearson_corr_over_axis, (cubes["probs"]["ct"], 1)),
-
-        "con_g_corr": (Metrics.cosine_similarity, (g_gt, cubes["probs"]["g"], 2)),
-        "con_s_corr_g": (Metrics.cosine_similarity, (g_gt, cubes["probs"]["g"], 1)),
-
-        "con_c_agre": (Metrics.vote_entropy, (cubes["probs"]["c"],)),
-        "con_ct_agre": (Metrics.multi_label_vote_entropy, (cubes["probs"]["ct"],)),
-
-        "con_c_cert": (Metrics.consensus_entropy, (cubes["probs"]["c"],)),
-        "con_ct_cert": (Metrics.multi_label_consensus_entropy, (cubes["probs"]["ct"],)),
-
-        "con_c_corr": (Metrics.categorical_cross_entropy, (c_gt, cubes["probs"]["c"])),
-        "con_ct_corr": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, cubes["probs"]["ct"])),
-    })
-
+    tasks.update(build_tasks(cubes["probs"], suffix="_w"))
 elif args.mode == "sc":
     cell_types_array = sc_gt[c_idx].obs["cell_type"].values
     cell_x_gene_dense = cell_x_gene.toarray()
@@ -815,31 +996,23 @@ elif args.mode == "sc":
 
 
     tasks.update({
-        "cat_c_euc": (Metrics.euclidean_distance, (gt_coords, pred_coords)),
-        "cat_c_spatial_cons": (Metrics.spatial_consistency, (pred_coords,)),
-
-        "cat_c_hits": (Metrics.hits, (cubes["one_hot"]["c"], c_gt, 1)),
-        "cat_s_hits": (Metrics.hits, (cubes["one_hot"]["c"], c_gt, 0)),
+        "euc-sc_c": (Metrics.euclidean_distance, (gt_coords, pred_coords)),
+        "cons-sc_c": (Metrics.spatial_consistency, (pred_coords,)),
     })
 
 
     for k in args.k_values:
         tasks.update({
-            f"cat_c_nbr_c_{k}":  (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
+            f"nbr-c-{k}_c":  (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
                 lambda nbrs: nbrs,
                 barcode)),
-            f"cat_c_nbr_ct_{k}": (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
+            f"nbr-ct-{k}_c": (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
                 lambda nbrs: Metrics._build_celltype_composition(nbrs, cell_types_array),
                 cosine)),
-            f"cat_c_nbr_g_{k}":  (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
+            f"nbr-g-{k}_c":  (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
                 lambda nbrs: Metrics._build_mean_neighborhood_expr(nbrs, cell_x_gene_dense),
                 cosine)),
         })
-
-elif args.mode == "both":
-    tasks.update({
-        "con_s_hits": (Metrics.hits, (cubes["one_hot"]["c"], c_gt, 0))
-    })
 
 for name, (func, inputs) in tasks.items():
     base_name = re.sub(r'_\\d+\$', '', name)
@@ -854,6 +1027,10 @@ for layer in list(m.layer_to_dict.keys()):
     for metric in m.layer_to_dict[layer]:
         res = m.layer_to_dict[layer][metric]
         idx = layer_to_idx[layer]
+
+        if metric == "ssim_g_w" or metric == "ssim_g":
+            gene_idx = Metrics.select_informative_genes(g_gt,n_top=args.n_top_genes, contribution_threshold=args.contribution_threshold)
+            idx = layer_to_idx['g'][gene_idx]
 
         if len(res.shape) == 2 and res.shape[0] == len(sorted_preds) and res.shape[1] == len(idx):
             tmp = DataFrame(res, columns=idx)

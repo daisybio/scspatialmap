@@ -32,7 +32,7 @@
                     "default": "come,cytospace,graphst,seutca,tangram,tangram+,polyomino",
                     "description": "Tools used for mapping at spot resolution.",
                     "fa_icon": "fas fa-th",
-                    "pattern": "^((come|cytospace|graphst|seutca|tangram|tangram\\+|tangram2|polyomino)(,(come|cytospace|graphst|seutca|tangram|tangram\\+|tangram2|polyomino))*)?$"
+                    "pattern": "^((cytospace|graphst|stem|tangram|tangram\\+|tangram2|polyomino)(,(cytospace|graphst|stem|tangram|tangram\\+|tangram2|polyomino))*)?$"
                 },
                 "sc_tools": {
                     "type": "string",
@@ -185,6 +185,16 @@
                     "description": "Comma-separated list of K nearest neighbor values for categorial neighborhood metrics.",
                     "fa_icon": "fas fa-seedling",
                     "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "n_top_genes": {
+                    "type": "integer",
+                    "default": "50",
+                    "description": "Top n genes to include for SSIM."
+                },
+                "contribution_threshold": {
+                    "type": "number",
+                    "default": "0.001",
+                    "description": "Minimum contribution threshold per spot to sort gene list for SSIM."
                 }
             }
         },

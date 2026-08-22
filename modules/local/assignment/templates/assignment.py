@@ -22,6 +22,9 @@ from scipy.spatial import cKDTree
 import scipy.sparse as sp
 from typing import List, Literal
 
+# Required to avoid AnnData warning when writing h5ad with nullable string columns
+ad.settings.allow_write_nullable_strings = True
+
 # ------------------------------------- functions ----------------------------------
 
 class Arguments:

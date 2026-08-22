@@ -138,7 +138,7 @@ workflow SCSPATIALMAP {
 
             METRICS_SPOT(
                 ch_input_metrics,
-                [params.tool, params.metrics, params.k_values]
+                [params.tool, params.metrics, params.k_values,params.n_top_genes, params.contribution_threshold]
             )
 
             ch_metric_cell      = METRICS_SPOT.out.cell
@@ -157,7 +157,7 @@ workflow SCSPATIALMAP {
 
             METRICS_SC(
                 ch_input_metrics,
-                [params.tool, params.metrics, params.k_values]
+                [params.tool, params.metrics, params.k_values,params.n_top_genes, params.contribution_threshold]
             )
 
             ch_metric_cell      = METRICS_SC.out.cell
@@ -177,7 +177,7 @@ workflow SCSPATIALMAP {
 
             METRICS_BOTH(
                 ch_input_metrics,
-                [params.tool, params.metrics, params.k_values]
+                [params.tool, params.metrics, params.k_values,params.n_top_genes, params.contribution_threshold]
             )
 
             ch_metric_cell      = METRICS_BOTH.out.cell
