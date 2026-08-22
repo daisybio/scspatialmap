@@ -29,7 +29,7 @@
                 },
                 "spot_tools": {
                     "type": "string",
-                    "default": "come,cytospace,graphst,seutca,tangram,tangram+,polyomino",
+                    "default": "cytospace,graphst,tangram,tangram+,tangram2,polyomino,stem",
                     "description": "Tools used for mapping at spot resolution.",
                     "fa_icon": "fas fa-th",
                     "pattern": "^((cytospace|graphst|stem|tangram|tangram\\+|tangram2|polyomino)(,(cytospace|graphst|stem|tangram|tangram\\+|tangram2|polyomino))*)?$"

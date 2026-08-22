@@ -160,7 +160,7 @@ class Metrics:
 
                 # sc mode
                 "euc-sc_c",
-                "cons-sc_c",
+                "euc-rr-sc_c",
             },
 
             "s": {
@@ -197,7 +197,6 @@ class Metrics:
                 "mae-rr_ct",
             },
         }
-
 
         for layer_name, metric_list in self.layers.items():
             for metric in list(metric_list):
@@ -952,11 +951,10 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
         f"hits_s{suffix}": (Metrics.hits, (cube["c"], c_gt, 0)),
 
         f"corr_c{suffix}" : (Metrics.categorical_cross_entropy, (c_gt, cube["c"])),
-        f"corr_ct{suffix}": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, cube["ct"])),
+        f"corr_ct{suffix}": (Metrics.multi_label_categorical_cross_entropy, (ct_gt, cube["ct_norm"])),
 
         f"ssim_ct{suffix}": (Metrics.structural_similarity_index, (ct_gt_abun, cube["ct_abun"])),
         f"ssim_g{suffix}" : (Metrics.structural_similarity_index_g, (g_gt, cube["g"], args.n_top_genes, args.contribution_threshold)),
-
 
         # repeated runs
         f"corr_g{suffix}"  : (Metrics.cosine_similarity, (g_gt, cube["g"], 2)),
@@ -975,10 +973,10 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
         f"mae-rr_ct{suffix}": (Metrics.pairwise_mae, (cube["ct"], 1)),
 
         f"agre_c{suffix}" : (Metrics.vote_entropy, (cube["c"],)),
-        f"agre_ct{suffix}": (Metrics.multi_label_vote_entropy, (cube["ct"],)),
+        f"agre_ct{suffix}": (Metrics.multi_label_vote_entropy, (cube["ct_norm"],)),
 
         f"cert_c{suffix}" : (Metrics.consensus_entropy, (cube["c"],)),
-        f"cert_ct{suffix}": (Metrics.multi_label_consensus_entropy, (cube["ct"],)),
+        f"cert_ct{suffix}": (Metrics.multi_label_consensus_entropy, (cube["ct_norm"],)),
     }
 
 tasks = {}
@@ -997,7 +995,7 @@ elif args.mode == "sc":
 
     tasks.update({
         "euc-sc_c": (Metrics.euclidean_distance, (gt_coords, pred_coords)),
-        "cons-sc_c": (Metrics.spatial_consistency, (pred_coords,)),
+        "euc-rr-sc_c": (Metrics.spatial_consistency, (pred_coords,)),
     })
 
 
