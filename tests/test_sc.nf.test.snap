@@ -85,6 +85,12 @@
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml",
                 "sc",
+                "sc/celltrek",
+                "sc/celltrek/test1",
+                "sc/celltrek/test1/test1_seed1_celltrek_positions.csv",
+                "sc/celltrek/test1/test1_seed1_celltrek_positions.h5ad",
+                "sc/celltrek/test1/test1_seed2_celltrek_positions.csv",
+                "sc/celltrek/test1/test1_seed2_celltrek_positions.h5ad",
                 "sc/simo",
                 "sc/simo/test1",
                 "sc/simo/test1/test1_seed1_simo_positions.csv",
@@ -105,10 +111,10 @@
                 
             ]
         ],
-        "timestamp": "2026-08-18T12:59:49.691401828",
+        "timestamp": "2026-08-20T13:41:51.062132471",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.6"
+            "nextflow": "25.10.4"
         }
     },
     "bench mode grid -profile test_sc": {

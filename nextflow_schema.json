@@ -305,6 +305,62 @@
                 }
             }
         },
+        "celltrek_options": {
+            "title": "CellTrek options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marker-alt",
+            "description": "Configuration options for the CellTrek spatial single-cell mapping tool.",
+            "properties": {
+                "celltrek_n_features": {
+                    "type": "integer",
+                    "description": "Number of features for integration.",
+                    "help_text": "Defaults to 3000 if not set.",
+                    "default": 3000
+                },
+                "celltrek_dist_thresh": {
+                    "type": "number",
+                    "description": "Distance threshold.",
+                    "help_text": "Defaults to 0.4 if not set.",
+                    "default": 0.4
+                },
+                "celltrek_spot_n": {
+                    "type": "integer",
+                    "description": "Maximum number of cells that one spot can contain.",
+                    "help_text": "Defaults to 400 if not set.",
+                    "default": 400
+                },
+                "celltrek_top_spot": {
+                    "type": "integer",
+                    "description": "Maximum number of spots that one cell can be charted.",
+                    "help_text": "Defaults to 5 if not set.",
+                    "default": 5
+                },
+                "celltrek_repel_r": {
+                    "type": "number",
+                    "description": "Repelling radius.",
+                    "help_text": "Defaults to 25 if not set.",
+                    "default": 25
+                },
+                "celltrek_repel_iter": {
+                    "type": "integer",
+                    "description": "Repelling iterations.",
+                    "help_text": "Defaults to 20 if not set.",
+                    "default": 20
+                },
+                "celltrek_intp_pnt": {
+                    "type": "integer",
+                    "description": "Number of interpolation points.",
+                    "help_text": "Defaults to 10000 if not set.",
+                    "default": 10000
+                },
+                "celltrek_nPCS": {
+                    "type": "integer",
+                    "description": "Number of PCs.",
+                    "help_text": "Defaults to 10 if not set.",
+                    "default": 10
+                }
+            }
+        },
         "institutional_config_options": {
             "title": "Institutional config options",
             "type": "object",
@@ -448,6 +504,9 @@
         },
         {
             "$ref": "#/$defs/simo_options"
+        },
+        {
+            "$ref": "#/$defs/celltrek_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"
