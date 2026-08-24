@@ -40,7 +40,6 @@ process CYTOSPACE_PRE {
     "${task.process}":
         python:  \$(python3 -c 'import platform; print(platform.python_version())')
         anndata: \$(python3 -c 'import anndata as ad; print(ad.__version__)'')
-        scipy:   \$(python3 -c 'import scipy; print(scipy.__version__)')
     END_VERSIONS
     """
 }

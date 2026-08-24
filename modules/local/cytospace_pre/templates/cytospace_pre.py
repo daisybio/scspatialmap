@@ -103,7 +103,6 @@ versions = {
     "${task.process}": {
         "python": platform.python_version(),
         "anndata": ad.__version__,
-        "scipy": scipy.__version__,
     }
 }
 
