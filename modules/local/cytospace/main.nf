@@ -30,9 +30,9 @@ process CYTOSPACE {
     export R_FUTURE_GLOBALS_MAXSIZE=Inf
 
     cytospace \
-        --scRNA-path ${sc_rna} \
+        --scRNA-path ${sc_rna}/matrix.mtx \
         --cell-type-path ${cell_type} \
-        --st-path ${st} \
+        --st-path ${st}/matrix.mtx \
         --coordinates-path ${coordinates} \
         --solver-method lap_CSPR \
         --seed ${seed} \

@@ -14,6 +14,9 @@ from pathlib import Path
 import anndata as ad
 import pandas as pd
 import re
+import scipy
+import scipy.io as sio
+import scipy.sparse as sp
 
 class Arguments:
     """Parses the input arguments coming from nextflow"""
@@ -50,14 +53,13 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
 
-        directories = {
-            "sc_rna",
-            "cell_type",
-            "st",
-            "coordinates"
-        }
+        # sc_rna and st are written as sparse-matrix triplets (matrix.mtx,
+        # genes.tsv, cells.tsv) under their own directory, per CytoSPACE's
+        # sparse matrix input convention.
+        for dir in ("sc_rna", "st"):
+            setattr(self, dir, Path(f"{self.prefix}_cytospace_{dir}"))
 
-        for dir in directories:
+        for dir in ("cell_type", "coordinates"):
             setattr(self, dir, f"{self.prefix}_cytospace_{dir}.txt")
 
     def print(self) -> None:
@@ -74,28 +76,22 @@ ad_sp = ad.read_h5ad(args.sp_path)
 def write(df, path):
     df.to_csv(path, sep="\t", quoting=3)
 
+def write_mtx(adata, outdir):
+    """Write genes x cells sparse expression as matrix.mtx + genes.tsv + cells.tsv."""
+    outdir.mkdir(parents=True, exist_ok=True)
+    expr = adata.X.T if sp.issparse(adata.X) else sp.csr_matrix(adata.X.T)
+    sio.mmwrite(str(outdir / "matrix.mtx"), expr.tocoo())
+    pd.Series(adata.var_names).to_csv(outdir / "genes.tsv", sep="\t", header=False, index=False)
+    pd.Series(adata.obs_names).to_csv(outdir / "cells.tsv", sep="\t", header=False, index=False)
+
 # 1. scRNA expression (genes x cells)
-sc_expr = pd.DataFrame(
-    ad_sc.X.toarray().T,
-    index=ad_sc.var_names,
-    columns=ad_sc.obs_names,
-)
-sc_expr.index.name = "Gene"
-sc_expr = sc_expr.astype(float)
-write(sc_expr, args.sc_rna)
+write_mtx(ad_sc, args.sc_rna)
 
 # 2. Cell type labels
 write(pd.DataFrame({"CellType": ad_sc.obs["cell_type"]}).rename_axis("Cell IDs", axis='index'), args.cell_type)
 
 # 3. ST expression (genes x spots)
-st_expr = pd.DataFrame(
-    ad_sp.X.toarray().T,
-    index=ad_sp.var_names,
-    columns=ad_sp.obs_names,
-)
-st_expr.index.name = "Gene"
-st_expr = st_expr.astype(float)
-write(st_expr, args.st)
+write_mtx(ad_sp, args.st)
 
 # 4. Coordinates
 coords = ad_sp.obsm["spatial"]
@@ -107,6 +103,7 @@ versions = {
     "${task.process}": {
         "python": platform.python_version(),
         "anndata": ad.__version__,
+        "scipy": scipy.__version__,
     }
 }
 

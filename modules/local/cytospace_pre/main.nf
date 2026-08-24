@@ -11,9 +11,9 @@ process CYTOSPACE_PRE {
     tuple val(meta), path(single_cell), path(spatial)
 
     output:
-    tuple val(meta), path("*_sc_rna.txt")     , emit: sc_rna
+    tuple val(meta), path("*_sc_rna")         , emit: sc_rna
     tuple val(meta), path("*_cell_type.txt")  , emit: cell_type
-    tuple val(meta), path("*_st.txt")         , emit: st
+    tuple val(meta), path("*_st")             , emit: st
     tuple val(meta), path("*_coordinates.txt"), emit: coordinates
     path "versions.yml"                       , emit: versions
 
@@ -30,15 +30,17 @@ process CYTOSPACE_PRE {
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch ${prefix}_scRNA.txt
-    touch ${prefix}_cell.txt
-    touch ${prefix}_st.txt
-    touch ${prefix}_coordinates.txt
+    mkdir -p ${prefix}_cytospace_sc_rna ${prefix}_cytospace_st
+    touch ${prefix}_cytospace_sc_rna/matrix.mtx ${prefix}_cytospace_sc_rna/genes.tsv ${prefix}_cytospace_sc_rna/cells.tsv
+    touch ${prefix}_cytospace_st/matrix.mtx ${prefix}_cytospace_st/genes.tsv ${prefix}_cytospace_st/cells.tsv
+    touch ${prefix}_cytospace_cell_type.txt
+    touch ${prefix}_cytospace_coordinates.txt
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         python:  \$(python3 -c 'import platform; print(platform.python_version())')
         anndata: \$(python3 -c 'import anndata as ad; print(ad.__version__)'')
+        scipy:   \$(python3 -c 'import scipy; print(scipy.__version__)')
     END_VERSIONS
     """
 }
