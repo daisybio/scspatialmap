@@ -6,6 +6,8 @@ include { GRAPHST                    } from '../../../modules/local/graphst'
 include { CYTOSPACE_PRE              } from '../../../modules/local/cytospace_pre'
 include { CYTOSPACE                  } from '../../../modules/local/cytospace'
 include { CYTOSPACE_POST             } from '../../../modules/local/cytospace_post'
+include { STEM                       } from '../../../modules/local/stem'
+
 
 workflow MAP_CELL_TO_SPOT {
     take:
@@ -96,6 +98,16 @@ workflow MAP_CELL_TO_SPOT {
         //ch_versions = ch_versions.mix(CYTOSPACE.out.versions)
         ch_versions = ch_versions.mix(CYTOSPACE_PRE.out.versions)
         ch_versions = ch_versions.mix(CYTOSPACE_POST.out.versions)
+    }
+
+    if (tools.contains('stem')) {
+        STEM(ch_tools)
+        ch_cell_x_spot = ch_cell_x_spot.mix(
+            STEM.out.adata
+            .groupTuple()
+            .map { meta, cell_x_spot -> [ meta, "stem", cell_x_spot ] }
+        )
+        ch_versions = ch_versions.mix(STEM.out.versions)
     }
 
     emit:

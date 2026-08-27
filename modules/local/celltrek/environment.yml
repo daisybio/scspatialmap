@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json
+channels:
+  - conda-forge
+  - bioconda
+  - bioturing
+dependencies:
+  - conda-forge::r-base=4.3.3
+  - bioturing::r-celltrek=0.0.94
+  - conda-forge::r-seurat=4.4.0
+  - conda-forge::r-seuratobject=4.1.4
+  - conda-forge::r-reticulate=1.36.0
+  - bioconda::bioconductor-consensusclusterplus=1.66.0
+  - conda-forge::python=3.10.14
+  - conda-forge::anndata=0.10.7
+  - conda-forge::scipy=1.13.0
+  - conda-forge::numpy=1.26.4

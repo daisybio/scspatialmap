@@ -72,7 +72,7 @@ def extract_tool_name(path: Path) -> int:
 
 
 def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str, args: Arguments) -> None:
-    plt.figure(figsize=(6, 4))
+    plt.figure(figsize=(14, 8))
     sns.heatmap(heatmap_data, annot=True, cmap='viridis', fmt=".3f")
     plt.title(f"{layer.capitalize()} {"raw" if value == 'value' else "normalized"} Heatmap")
     plt.xlabel("Tool")
@@ -99,46 +99,8 @@ for layer in args.layers:
         else:
             data[layer] = df
 
-flipable = {
- 'con_c_euc',
- 'con_c_rmse',
- 'con_ct_rmse',
- 'con_g_rmse',
- 'con_s_euc',
- 'con_s_rmse_c',
- 'con_s_rmse_ct',
- 'con_s_rmse_g',
- 'con_c_corr',
- 'con_ct_corr',
- 'con_c_cert',
- 'con_ct_cert',
- 'con_c_agre',
- 'con_ct_agre',
- 'cat_c_euc',
- 'cat_c_spatial_cons'
-}
-
 all_df = pd.concat(data.values(), axis=0)
-
 all_df['value'] = pd.to_numeric(all_df['value'], errors='coerce')
-
-is_k_metric = all_df['metric'].str.contains(r'_\\d+\$')
-
-df_k = all_df[is_k_metric].copy()
-df_standard = all_df[~is_k_metric].copy()
-
-
-if not df_k.empty:
-    parsed = df_k['metric'].str.extract(r'^(.*)_(\\d+)\$')
-    df_k['base_metric'] = parsed[0]
-    df_k['k'] = parsed[1].astype(int)
-
-    for nbr_metric in df_k['base_metric'].unique():
-        summary_k = (df_k[df_k['base_metric'] == nbr_metric]
-        .groupby(['k', 'tool'], as_index=False)['value'].mean()
-        .pivot(index='k', columns='tool', values='value'))
-
-        summary_k.to_csv(args.creat_output_dir(type=nbr_metric, out="summary", ext="csv"))
 
 if not all_df.empty:
     tmp = all_df.groupby(['metric', 'tool'], as_index=False)['value'].mean()
@@ -146,13 +108,18 @@ if not all_df.empty:
         lambda x: (x - x.min()) / (x.max() - x.min())
     )
 
-
-    mask = tmp['metric'].isin(flipable)
+    prefixes = ("rmse", "mae", "euc", "corr_ct","corr_c", "agre", "cert")
+    mask = tmp["metric"].str.startswith(prefixes)
     tmp.loc[mask, 'norm_value'] = 1 - tmp.loc[mask, 'norm_value']
 
     for value in ['value', 'norm_value']:
         hm = tmp.pivot(index='metric', columns='tool', values=value).sort_index()
         hm.to_csv(args.creat_output_dir(type=value, out="summary", ext="csv"))
+
+        # add and sort for mean
+        tool_means = hm.mean(axis=0)
+        sorted_cols = tool_means.sort_values(ascending=False).index
+        hm = hm[sorted_cols.tolist()]
         plot_heatmap(hm, 'all', value, args)
 
 # -------------------------------------- versions ----------------------------------

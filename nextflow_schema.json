@@ -29,10 +29,10 @@
                 },
                 "spot_tools": {
                     "type": "string",
-                    "default": "come,cytospace,graphst,seutca,tangram,tangram+,polyomino",
+                    "default": "cytospace,graphst,tangram,tangram+,tangram2,polyomino,stem",
                     "description": "Tools used for mapping at spot resolution.",
                     "fa_icon": "fas fa-th",
-                    "pattern": "^((come|cytospace|graphst|seutca|tangram|tangram\\+|tangram2|polyomino)(,(come|cytospace|graphst|seutca|tangram|tangram\\+|tangram2|polyomino))*)?$"
+                    "pattern": "^((cytospace|graphst|stem|tangram|tangram\\+|tangram2|polyomino)(,(cytospace|graphst|stem|tangram|tangram\\+|tangram2|polyomino))*)?$"
                 },
                 "sc_tools": {
                     "type": "string",
@@ -185,6 +185,16 @@
                     "description": "Comma-separated list of K nearest neighbor values for categorial neighborhood metrics.",
                     "fa_icon": "fas fa-seedling",
                     "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "n_top_genes": {
+                    "type": "integer",
+                    "default": "50",
+                    "description": "Top n genes to include for SSIM."
+                },
+                "contribution_threshold": {
+                    "type": "number",
+                    "default": "0.001",
+                    "description": "Minimum contribution threshold per spot to sort gene list for SSIM."
                 }
             }
         },
@@ -345,6 +355,62 @@
                 }
             }
         },
+        "celltrek_options": {
+            "title": "CellTrek options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marker-alt",
+            "description": "Configuration options for the CellTrek spatial single-cell mapping tool.",
+            "properties": {
+                "celltrek_n_features": {
+                    "type": "integer",
+                    "description": "Number of features for integration.",
+                    "help_text": "Defaults to 3000 if not set.",
+                    "default": 3000
+                },
+                "celltrek_dist_thresh": {
+                    "type": "number",
+                    "description": "Distance threshold.",
+                    "help_text": "Defaults to 0.4 if not set.",
+                    "default": 0.4
+                },
+                "celltrek_spot_n": {
+                    "type": "integer",
+                    "description": "Maximum number of cells that one spot can contain.",
+                    "help_text": "Defaults to 400 if not set.",
+                    "default": 400
+                },
+                "celltrek_top_spot": {
+                    "type": "integer",
+                    "description": "Maximum number of spots that one cell can be charted.",
+                    "help_text": "Defaults to 5 if not set.",
+                    "default": 5
+                },
+                "celltrek_repel_r": {
+                    "type": "number",
+                    "description": "Repelling radius.",
+                    "help_text": "Defaults to 25 if not set.",
+                    "default": 25
+                },
+                "celltrek_repel_iter": {
+                    "type": "integer",
+                    "description": "Repelling iterations.",
+                    "help_text": "Defaults to 20 if not set.",
+                    "default": 20
+                },
+                "celltrek_intp_pnt": {
+                    "type": "integer",
+                    "description": "Number of interpolation points.",
+                    "help_text": "Defaults to 10000 if not set.",
+                    "default": 10000
+                },
+                "celltrek_nPCS": {
+                    "type": "integer",
+                    "description": "Number of PCs.",
+                    "help_text": "Defaults to 10 if not set.",
+                    "default": 10
+                }
+            }
+        },
         "institutional_config_options": {
             "title": "Institutional config options",
             "type": "object",
@@ -490,7 +556,11 @@
             "$ref": "#/$defs/simo_options"
         },
         {
+<<<<<<< HEAD
             "$ref": "#/$defs/spatrio_options"
+=======
+            "$ref": "#/$defs/celltrek_options"
+>>>>>>> dev
         },
         {
             "$ref": "#/$defs/institutional_config_options"
