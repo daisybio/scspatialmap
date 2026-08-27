@@ -13,6 +13,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 import scanpy as sc
+import math
 import spatrio
 from spatrio.spatrio import process_anndata
 import yaml
@@ -103,7 +104,7 @@ class Arguments:
         parser.add_argument(
             "--top_num",
             type=int,
-            default=40,
+            default=-1,
         )
         parser.add_argument(
             "--marker_use",
@@ -119,6 +120,11 @@ class Arguments:
             "--spatial_resolution",
             type=float,
             default=0.4,
+        )
+        parser.add_argument(
+            "--n_components",
+            type=int,
+            default=30,
         )
 
         args = parser.parse_args(args_list)
@@ -143,13 +149,17 @@ class Arguments:
 
 args = Arguments()
 
-if args.seed is not None:
-    np.random.seed(args.seed)
-    random.seed(args.seed)
-    sc.settings.seed = args.seed
+np.random.seed(args.seed)
+random.seed(args.seed)
+sc.settings.seed = args.seed
 
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
+
+if args.top_num == -1:
+    n_cells = ad_sc.n_obs
+    n_spots = ad_sp.n_obs
+    args.top_num = math.ceil((n_cells / n_spots)) * 2
 
 ad_sp.obsm["spatial"] = pd.DataFrame(
     ad_sp.obsm["spatial"],
@@ -161,7 +171,7 @@ ad_sc.obs["type"] = ad_sc.obs["cell_type"].astype(str)
 
 ad_sc_pca = process_anndata(
     ad_sc.copy(),
-    ndims=30,
+    ndims=args.n_components,
     scale=True,
     pca=True,
 )
@@ -173,7 +183,7 @@ ad_sc.obsm["reduction"] = pd.DataFrame(
 
 ad_sp_pca = process_anndata(
     ad_sp.copy(),
-    ndims=30,
+    ndims=args.n_components,
     scale=True,
     pca=True,
 )
@@ -201,6 +211,7 @@ spatrio_decon = spatrio.ot_alignment(
     adata2=data2,
     alpha=args.alpha,
     k=args.k,
+    n_components=args.n_components
 )
 
 spatrio_map = spatrio.assign_coord(

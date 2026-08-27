@@ -307,35 +307,36 @@
                     "help_text": "Defaults to 0.1 if not set.",
                     "default": 0.1
                 },
-
                 "spatrio_k": {
                     "type": "integer",
                     "description": "Number of nearest neighbors (k) used for constructing the spatial connectivity graph.",
                     "help_text": "Defaults to 10 if not set.",
                     "default": 10
                 },
-
+                "spatrio_n_components": {
+                    "type": "integer",
+                    "description": "Number of components used by SpaTrio during optimal transport alignment.",
+                    "help_text": "Defaults to 30 if not set.",
+                    "default": 30
+                },
                 "spatrio_top_num": {
                     "type": "integer",
                     "description": "Maximum number of cells that can be assigned to a single spatial spot.",
-                    "help_text": "Defaults to 40 if not set.",
-                    "default": 40
+                    "help_text": "Defaults to -1, which automatically triggers a heuristic (2x the average cells per spot) to account for local tissue density variations and ensure that all cells are successfully mapped.",
+                    "default": -1
                 },
-
                 "spatrio_marker_use": {
                     "type": "boolean",
                     "description": "Use marker genes during SpaTrio input processing.",
                     "help_text": "Defaults to true if not set.",
                     "default": true
                 },
-
                 "spatrio_top_marker_num": {
                     "type": "integer",
                     "description": "Number of top marker genes used during SpaTrio input processing.",
                     "help_text": "Defaults to 100 if not set.",
                     "default": 100
                 },
-
                 "spatrio_spatial_resolution": {
                     "type": "number",
                     "description": "Leiden clustering resolution used to infer spatial spot types when spatial cell-type annotations are not provided.",

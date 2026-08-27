@@ -45,7 +45,7 @@ workflow MAP_CELL_TO_POSITION {
     }
 
     if (tools.contains('spatrio')) {
-        SPATRIO(ch_tool_inputs)
+        SPATRIO(ch_tools)
         ch_positions_csv = ch_positions_csv.mix(
             SPATRIO.out.csv
             .groupTuple()
