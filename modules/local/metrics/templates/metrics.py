@@ -198,6 +198,15 @@ class Metrics:
             },
         }
 
+        # weighted ("_w") variants are computed from soft/probs assignments (spot mode
+        # only, see build_tasks(cubes["probs"], suffix="_w") in metrics.py); sc-mode-only
+        # metrics have no probs-based counterpart, so they're excluded here.
+        sc_only_metrics = {"euc-sc_c", "euc-rr-sc_c"}
+        for metric_list in self.layers.values():
+            for metric in list(metric_list):
+                if metric not in sc_only_metrics:
+                    metric_list.add(f"{metric}_w")
+
         for layer_name, metric_list in self.layers.items():
             for metric in list(metric_list):
                 self.metric_to_layer[metric] = layer_name

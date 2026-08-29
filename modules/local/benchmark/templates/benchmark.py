@@ -72,8 +72,9 @@ def extract_tool_name(path: Path) -> int:
 
 
 def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str, args: Arguments) -> None:
-    plt.figure(figsize=(14, 8))
-    sns.heatmap(heatmap_data, annot=True, cmap='viridis', fmt=".3f")
+    n_rows = heatmap_data.shape[0]
+    plt.figure(figsize=(14,  max(8, n_rows * 0.20)))
+    sns.heatmap(heatmap_data, annot=True, cmap='viridis', fmt=".3f", yticklabels=True)
     plt.title(f"{layer.capitalize()} {"raw" if value == 'value' else "normalized"} Heatmap")
     plt.xlabel("Tool")
     plt.ylabel("Metric")
