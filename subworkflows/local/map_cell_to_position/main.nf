@@ -59,7 +59,7 @@ workflow MAP_CELL_TO_POSITION {
         )
         ch_versions = ch_versions.mix(SPATRIO.out.versions)
     }
-    
+
     if (tools.contains('celltrek')) {
         CELLTREK(ch_tools)
         ch_positions_csv = ch_positions_csv.mix(

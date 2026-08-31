@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: "spatrio"
-description:  A module for mapping single-cell gene expression data onto spatial transcriptomics data using SpaTrio, predicting spatial coordinates for individual cells.
+description: A module for mapping single-cell gene expression data onto spatial transcriptomics data using SpaTrio, predicting spatial coordinates for individual cells.
 keywords:
   - single-cell
   - spatial transcriptomics

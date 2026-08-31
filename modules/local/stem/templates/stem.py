@@ -176,7 +176,7 @@ ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
 if args.sigma == -1:
-    spatial_coords = np.asarray(ad_sp.obsm["spatial"])    
+    spatial_coords = np.asarray(ad_sp.obsm["spatial"])
     tree = KDTree(spatial_coords)
     distances, _ = tree.query(spatial_coords, k=2)
     mean_nn_dist = np.mean(distances[:, 1])

@@ -158,7 +158,7 @@ ad_sc_pca = process_anndata(
 )
 
 ad_sc.obsm["reduction"] = pd.DataFrame(
-    ad_sc_pca.obsm["X_pca"], 
+    ad_sc_pca.obsm["X_pca"],
     index=ad_sc.obs_names
 )
 
