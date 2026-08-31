@@ -219,8 +219,8 @@
                 "stem_sigma": {
                     "type": "number",
                     "description": "Bandwidth variance parameter (Sigma) for the RBF kernel.",
-                    "help_text": "Defaults to 3.0 if not set.",
-                    "default": 3
+                    "help_text": "Defaults to -1, which automatically calculates sigma as half the mean nearest neighbor distance of the spatial spots.",
+                    "default": -1
                 },
                 "stem_alpha": {
                     "type": "number",
@@ -332,8 +332,8 @@
                 "spatrio_top_num": {
                     "type": "integer",
                     "description": "Maximum number of cells that can be assigned to a single spatial spot.",
-                    "help_text": "Defaults to -1, which automatically triggers a heuristic (2x the average cells per spot) to account for local tissue density variations and ensure that all cells are successfully mapped.",
-                    "default": -1
+                    "help_text": "Defaults to 20 if not set.",
+                    "default": 20
                 },
                 "spatrio_marker_use": {
                     "type": "boolean",
@@ -556,11 +556,10 @@
             "$ref": "#/$defs/simo_options"
         },
         {
-<<<<<<< HEAD
             "$ref": "#/$defs/spatrio_options"
-=======
+        },
+        {
             "$ref": "#/$defs/celltrek_options"
->>>>>>> dev
         },
         {
             "$ref": "#/$defs/institutional_config_options"

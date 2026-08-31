@@ -104,7 +104,7 @@ class Arguments:
         parser.add_argument(
             "--top_num",
             type=int,
-            default=-1,
+            default=20,
         )
         parser.add_argument(
             "--marker_use",
@@ -156,10 +156,6 @@ sc.settings.seed = args.seed
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
-if args.top_num == -1:
-    n_cells = ad_sc.n_obs
-    n_spots = ad_sp.n_obs
-    args.top_num = math.ceil((n_cells / n_spots)) * 2
 
 ad_sp.obsm["spatial"] = pd.DataFrame(
     ad_sp.obsm["spatial"],

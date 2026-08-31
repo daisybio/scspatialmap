@@ -24,6 +24,7 @@ import pandas as pd
 import importlib.metadata as meta
 import torch.nn.functional as F
 import scipy.sparse as sp
+from scipy.spatial import KDTree
 import numpy as np
 import STEM as stem
 from types import SimpleNamespace
@@ -102,7 +103,7 @@ class Arguments:
             "--sigma",
             help="The spatial variance parameter in the Gaussian function",
             type=float,
-            default=3.0
+            default=-1
         )
         parser.add_argument(
             "--alpha",
@@ -173,6 +174,13 @@ stem.seed_all(args.seed)
 
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
+
+if args.sigma == -1:
+    spatial_coords = np.asarray(ad_sp.obsm["spatial"])    
+    tree = KDTree(spatial_coords)
+    distances, _ = tree.query(spatial_coords, k=2)
+    mean_nn_dist = np.mean(distances[:, 1])
+    args.sigma = mean_nn_dist / 2.0
 
 sc.pp.normalize_total(ad_sc)
 sc.pp.log1p(ad_sc)

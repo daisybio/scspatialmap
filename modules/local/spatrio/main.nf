@@ -4,8 +4,8 @@ process SPATRIO {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://depot.galaxyproject.org/singularity/simo-omics:1.0.0--pyhdfd78af_2' :
-        'quay.io/biocontainers/simo-omics:1.0.0--pyhdfd78af_2' }"
+        'docker://ghcr.io/askmadsen/scspatialmap-spatrio:1.0.0' :
+        'ghcr.io/askmadsen/scspatialmap-spatrio:1.0.0' }"
 
     input:
     tuple val(meta), path(single_cell), path(spatial), val(seed)
