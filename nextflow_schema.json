@@ -338,8 +338,8 @@
                 "spatrio_marker_use": {
                     "type": "boolean",
                     "description": "Use marker genes during SpaTrio input processing.",
-                    "help_text": "Defaults to true if not set.",
-                    "default": true
+                    "help_text": "Defaults to false if not set.",
+                    "default": false
                 },
                 "spatrio_top_marker_num": {
                     "type": "integer",

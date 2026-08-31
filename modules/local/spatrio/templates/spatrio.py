@@ -68,22 +68,6 @@ class Arguments:
         seed = "${seed}"
         self.seed = None if seed in ("", "null") else int(seed)
 
-    @staticmethod
-    def str2bool(value):
-        if isinstance(value, bool):
-            return value
-
-        value = value.lower()
-
-        if value in ("true", "1", "yes"):
-            return True
-        if value in ("false", "0", "no"):
-            return False
-
-        raise argparse.ArgumentTypeError(
-            "Expected true/false."
-        )
-
     def parse_ext_args(self, args_string: str) -> None:
         if args_string == "null":
             args_string = ""
@@ -108,8 +92,8 @@ class Arguments:
         )
         parser.add_argument(
             "--marker_use",
-            type=self.str2bool,
-            default=True,
+            action="store_true",
+            default=False,
         )
         parser.add_argument(
             "--top_marker_num",
@@ -156,6 +140,7 @@ sc.settings.seed = args.seed
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
+print(args.marker_use)
 
 ad_sp.obsm["spatial"] = pd.DataFrame(
     ad_sp.obsm["spatial"],
