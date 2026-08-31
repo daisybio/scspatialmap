@@ -1,18 +1,23 @@
 nextflow_pipeline {
 
-    name "Test pipeline with conf/test_pseudo.config"
+    name "Test pipeline with mode pseudo"
     script "../main.nf"
-    tag "pipeline"
-    tag "test_pseudo"
-    profile "test_pseudo"
 
-    test("-profile test_pseudo grid") {
+    test("-profile test_spot --method chunk --aggregation rarify") {
+
+        tag 'chunk_rarify'
 
         when {
             params {
-                outdir = "$outputDir"
-                method = "grid"
-                grid_diameter = 1000
+                outdir       = "$outputDir"
+                mode         = 'pseudo'
+                input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_spot_tiny_single.csv'
+                method       = 'chunk'
+                x_chunk_size = 2
+                y_chunk_size = 2
+                min_barcodes = 4
+                max_barcodes = 4
+                aggregation  = 'rarify'
             }
         }
 
@@ -21,38 +26,37 @@ nextflow_pipeline {
             def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
             // stable_path: All files in ${params.outdir}/ with stable content
             def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
-            // h5ad_files: All anndata files in ${params.outdir}/
-            def h5ad_files = getAllFilesFromDir(params.outdir, relative: false, include: ['create/*.h5ad'])
-            def h5ad_checks = h5ad_files.collect { file ->
-                [
-                    name      : file.name,
-                    exists    : file.exists(),
-                    non_empty : file.length() > 0,
-                    is_hdf5   : file.bytes[0..3] == [-119, 72, 68, 70]
-                ]
-            }.sort { it.name }
-
             assertAll(
                 { assert workflow.success},
                 { assert snapshot(
                     // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
-                    removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
+                    // TODO add if we will use mqc
+                    // removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
                     // All stable path name, with a relative path
                     stable_name,
                     // All files with stable contents
-                    stable_path,
-                    h5ad_checks
+                    stable_path
                 ).match() }
             )
         }
     }
-    test("-profile test_pseudo cluster") {
+
+    test("-profile test_spot --method chunk --aggregation sum --random_pseudospots true") {
+
+        tag 'chunk_sum_random'
 
         when {
             params {
-                outdir = "$outputDir"
-                method = "cluster"
-                avg_cells_per_spot = 10
+                outdir       = "$outputDir"
+                mode         = 'pseudo'
+                input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_spot_tiny_single.csv'
+                method       = 'chunk'
+                x_chunk_size = 2
+                y_chunk_size = 2
+                min_barcodes = 4
+                max_barcodes = 4
+                aggregation  = 'sum'
+                random_pseudospots = true
             }
         }
 
@@ -61,28 +65,78 @@ nextflow_pipeline {
             def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
             // stable_path: All files in ${params.outdir}/ with stable content
             def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
-            def h5ad_files = getAllFilesFromDir(params.outdir, relative: false, include: ['create/*.h5ad'])
-
-            def h5ad_checks = h5ad_files.collect { file ->
-                [
-                    name      : file.name,
-                    exists    : file.exists(),
-                    non_empty : file.length() > 0,
-                    is_hdf5   : file.bytes[0..3] == [-119, 72, 68, 70]
-                ]
-            }.sort { it.name }
             assertAll(
                 { assert workflow.success},
                 { assert snapshot(
                     // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
-                    removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
+                    // TODO add if we will use mqc
+                    // removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
                     // All stable path name, with a relative path
                     stable_name,
                     // All files with stable contents
-                    stable_path,
-                    h5ad_checks
+                    stable_path
                 ).match() }
             )
         }
     }
+
+    test("-profile test_sc grid") {
+
+        when {
+            params {
+                outdir       = "$outputDir"
+                mode         = 'pseudo'
+                input        = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
+                method       = "grid"
+                spacing      = 10
+                min_barcodes = 1
+                max_barcodes = 20
+                aggregation  = 'sum'
+            }
+        }
+
+        then {
+            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+
+            assertAll(
+                { assert workflow.success },
+                { assert snapshot(
+                    stable_name,
+                    stable_path
+                ).match() }
+            )
+        }
+    }
+
+    test("-profile test_sc visium") {
+
+        when {
+            params {
+                outdir        = "$outputDir"
+                mode          = 'pseudo'
+                input         = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
+                method        = "visium"
+                spot_diameter = 8
+                spacing       = 10
+                min_barcodes  = 1
+                max_barcodes  = 20
+                aggregation  = 'sum'
+            }
+        }
+
+        then {
+            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+
+            assertAll(
+                { assert workflow.success },
+                { assert snapshot(
+                    stable_name,
+                    stable_path
+                ).match() }
+            )
+        }
+    }
+
 }

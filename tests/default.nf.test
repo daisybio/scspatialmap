@@ -3,30 +3,46 @@ nextflow_pipeline {
     name "Test pipeline"
     script "../main.nf"
     tag "pipeline"
+    profile "test"
 
     test("-profile test") {
 
         when {
             params {
                 outdir = "$outputDir"
+
+                // general
+                input               = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_spatial.csv'
+                mode                = 'bench'
+                tool                = 'both'
+                spot_tools          = ''
+                sc_tools            = ''
+                runs                = 2
+
+                // pseudospots
+                method              = 'grid'
+                min_barcodes        = 1
+                max_barcodes        = 20
+                spacing             = 10
+                aggregation         = 'sum'
             }
         }
 
         then {
-            // stable_name: All files + folders in ${params.outdir}/ with a stable name
-            def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
-            // stable_path: All files in ${params.outdir}/ with stable content
-            def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            // stable_path: All files + folders in ${params.outdir}/ with a stable path (including file name)
+            def stable_path = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
+            // stable_content: All files in ${params.outdir}/ with stable content
+            def stable_content = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
+            assert workflow.success
             assertAll(
-                { assert workflow.success},
                 { assert snapshot(
                     // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
                     // TODO add if we will use mqc
                     // removeNextflowVersion("$outputDir/pipeline_info/nf_core_scspatialmap_software_mqc_versions.yml"),
                     // All stable path name, with a relative path
-                    stable_name,
+                    stable_path,
                     // All files with stable contents
-                    stable_path
+                    stable_content
                 ).match() }
             )
         }

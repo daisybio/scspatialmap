@@ -4,18 +4,18 @@ process METRICS {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/d6/d64eeb022d7cb7278d2ac2e258b24479c0c8ff28850048c6e459696643a9f3d3/data':
-        'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:10f95f03c0ee440a' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/c5/c5dc517f3f1436a445b42b9853805169379b1b4520189cf1bb1d1a7d623e3ab9/data':
+        'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:107bcc4e7f5542c0' }"
 
     input:
     tuple val(meta), val(tool), path(predictions), path(sc_gt), path(spot_gt)
-    tuple val(is_continuous), val(metrics), val(k_values)
+    tuple val(mode), val(metrics), val(k_values), val(n_top_genes), val(contribution_threshold)
 
     output:
-    tuple val(meta), path("*_c_metrics.csv") , emit: cell
-    tuple val(meta), path("*_s_metrics.csv") , emit: spot
-    tuple val(meta), path("*_g_metrics.csv") , emit: gene
-    tuple val(meta), path("*_ct_metrics.csv"), emit: cell_type
+    tuple val(meta), path("*_c_metrics.csv") , emit: cell     , optional: true
+    tuple val(meta), path("*_s_metrics.csv") , emit: spot     , optional: true
+    tuple val(meta), path("*_g_metrics.csv") , emit: gene     , optional: true
+    tuple val(meta), path("*_ct_metrics.csv"), emit: cell_type, optional: true
     path("versions.yml")                     , emit: versions
 
     when:
@@ -29,7 +29,10 @@ process METRICS {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch  ${prefix}_${tool}_results.csv
+    touch  ${prefix}_${tool}_c_metrics.csv
+    touch  ${prefix}_${tool}_s_metrics.csv
+    touch  ${prefix}_${tool}_g_metrics.csv
+    touch  ${prefix}_${tool}_ct_metrics.csv
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":

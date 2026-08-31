@@ -13,6 +13,7 @@ import importlib.metadata as metadata
 from pathlib import Path
 
 # main
+import numpy as np
 from GraphST import GraphST
 import scanpy as sc
 import torch
@@ -34,14 +35,16 @@ class Arguments:
         self.sc_path = "${single_cell}"
         self.sp_path = "${spatial}"
         self.seed = "${seed}"
+        self.round_digits = "${round_digits}"
 
         path_vars = {
             "sc_path",
             "sp_path",
         }
 
-        other_vars = {
+        int_vars = {
             "seed",
+            "round_digits",
         }
 
         def _tranlate_to_python(input_str, value_str):
@@ -53,18 +56,18 @@ class Arguments:
                     if not path.exists():
                         raise FileNotFoundError(f"Path does not exist: {path}")
                     return path
-                elif input_str == "seed":
+                elif input_str in int_vars:
                     return int(value_str)
 
-        for var in path_vars.union(other_vars):
+        for var in path_vars.union(int_vars):
             raw_value = getattr(self, var)
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
 
     def creat_output_dirs(self) -> None:
         directories = {
-            "h5ad": "cell_x_spot.h5ad",
-            "csv": "cell_x_spot.csv"
+            "h5ad": "graphst_cell_x_spot.h5ad",
+            "csv": "graphst_cell_x_spot.csv"
         }
 
         for output, directory in directories.items():
@@ -84,16 +87,16 @@ class Arguments:
 # use a different HVG flavor, such as `"cell_ranger"`, which does not require `skmisc`.
 
 def preprocess(adata):
-    sc.pp.highly_variable_genes(adata, flavor="cell_ranger", n_top_genes=3000)
     sc.pp.normalize_total(adata, target_sum=1e4)
     sc.pp.log1p(adata)
+    sc.pp.highly_variable_genes(adata, flavor="cell_ranger", n_top_genes=3000)
     sc.pp.scale(adata, zero_center=False, max_value=10)
 
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
 
-# the script mainly follows the tutorial at https://deepst-tutorials.readthedocs.io/en/latest/Tutorial%202_scRNA%20and%20ST%20data%20integration.html
+# the script follows the tutorial at https://deepst-tutorials.readthedocs.io/en/latest/Tutorial%202_scRNA%20and%20ST%20data%20integration.html
 adata_sc = ad.read_h5ad(args.sc_path)
 adata_sp = ad.read_h5ad(args.sp_path)
 
@@ -119,7 +122,7 @@ GraphST.get_feature(adata_sp)
 device = torch.device('cuda:1' if torch.cuda.is_available() else 'cpu')
 
 # train model
-model = GraphST.GraphST(adata_sp, adata_sc, device=device, deconvolution=True)
+model = GraphST.GraphST(adata_sp, adata_sc, epochs=1200, random_seed=args.seed, device=device, deconvolution=True)
 adata_sp, adata_sc = model.train_map()
 
 # only keep info from cell x spot matrix
@@ -137,6 +140,9 @@ coords = pd.DataFrame(
 
 adata_cell_x_spot.var["x"] = coords.loc[adata_cell_x_spot.var_names, "x"]
 adata_cell_x_spot.var["y"] = coords.loc[adata_cell_x_spot.var_names, "y"]
+
+if args.round_digits is not None:
+    adata_cell_x_spot.X = np.round(adata_cell_x_spot.X, args.round_digits)
 
 adata_cell_x_spot.write_h5ad(args.h5ad)
 adata_cell_x_spot.to_df().to_csv(args.csv)

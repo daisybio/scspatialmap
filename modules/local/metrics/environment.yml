@@ -12,3 +12,4 @@ dependencies:
   - conda-forge::pyyaml=6.0.3
   - conda-forge::scikit-learn=1.4.2
   - conda-forge::scipy=1.12.0
+  - conda-forge::scanpy=1.10.0

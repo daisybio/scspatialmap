@@ -1,5 +1,7 @@
 include { STEM       } from '../../../modules/local/stem'
-include { CMAP       } from '../../../modules/local/cmap'
+include { SIMO       } from '../../../modules/local/simo'
+include { CELLTREK   } from '../../../modules/local/celltrek'
+
 
 workflow MAP_CELL_TO_POSITION {
     take:
@@ -7,18 +9,13 @@ workflow MAP_CELL_TO_POSITION {
     tools    // list of tools to run spot resolution mapping
 
     main:
-    ch_tool_inputs = ch_tools
-        .combine( Channel
-            .from( params.random_seeds.split(',').take(params.runs) )
-            .map { it as Integer }
-        )
-    ch_seeds = Channel.from( params.random_seeds.split(',').take(params.runs) ).map { it as Integer }
+
     ch_positions_csv = Channel.empty()
     ch_positions_adata = Channel.empty()
     ch_versions    = Channel.empty()
 
     if (tools.contains('stem')) {
-        STEM(ch_tool_inputs)
+        STEM(ch_tools)
         ch_positions_csv = ch_positions_csv.mix(
             STEM.out.csv
             .groupTuple()
@@ -32,23 +29,38 @@ workflow MAP_CELL_TO_POSITION {
         ch_versions = ch_versions.mix(STEM.out.versions)
     }
 
-    if (tools.contains('cmap')) {
-        CMAP(ch_tool_inputs)
+    if (tools.contains('simo')) {
+        SIMO(ch_tools)
         ch_positions_csv = ch_positions_csv.mix(
-            CMAP.out.csv
+            SIMO.out.csv
             .groupTuple()
-            .map { meta, csv -> [ meta, "cmap", csv ] }
+            .map { meta, csv -> [ meta, "simo", csv ] }
         )
         ch_positions_adata = ch_positions_adata.mix(
-            CMAP.out.adata
+            SIMO.out.adata
             .groupTuple()
-            .map { meta, adata -> [ meta, "cmap", adata ] }
+            .map { meta, adata -> [ meta, "simo", adata ] }
         )
-        ch_versions = ch_versions.mix(CMAP.out.versions)
+        ch_versions = ch_versions.mix(SIMO.out.versions)
+    }
+
+    if (tools.contains('celltrek')) {
+        CELLTREK(ch_tools)
+        ch_positions_csv = ch_positions_csv.mix(
+            CELLTREK.out.csv
+            .groupTuple()
+            .map { meta, csv -> [ meta, "celltrek", csv ] }
+        )
+        ch_positions_adata = ch_positions_adata.mix(
+            CELLTREK.out.adata
+            .groupTuple()
+            .map { meta, adata -> [ meta, "celltrek", adata ] }
+        )
+        ch_versions = ch_versions.mix(CELLTREK.out.versions)
     }
 
 
     emit:
     positions = ch_positions_adata
-    versions    = ch_versions
+    versions  = ch_versions
 }

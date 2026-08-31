@@ -156,9 +156,9 @@ class Arguments:
 
         for output, directory in directories.items():
             if self.seed is None:
-                setattr(self, output, f"{self.prefix}_{directory}")
+                setattr(self, output, f"{self.prefix}_stem_{directory}")
             else:
-                setattr(self, output, f"{self.prefix}_seed{self.seed}_{directory}")
+                setattr(self, output, f"{self.prefix}_seed{self.seed}_stem_{directory}")
 
     def print_args(self) -> None:
         for attr in vars(self):
@@ -192,11 +192,6 @@ spcoor = pd.DataFrame(
 
 stdata = stdata.loc[spcoor.index]
 
-
-# Calculate the dropout rate
-#sc.pp.calculate_qc_metrics(ad_sc, percent_top = None, log1p = False, inplace = True)
-#sc.pp.calculate_qc_metrics(ad_sp, percent_top = None, log1p = False, inplace = True)
-#dp = max(0, 1 - ad_sc.obs['n_genes_by_counts'].median() / ad_sp.obs['n_genes_by_counts'].median())
 
 # Initialize the STEM model
 opt = SimpleNamespace(
@@ -245,7 +240,8 @@ df_out = pd.DataFrame(
 df_out.index.name = 'barcode'
 df_out.to_csv(args.positions_csv)
 
-ad_out = ad.AnnData(X=ad_sc.X, obs=ad_sc.obs.copy(), var=ad_sc.var.copy())
+ad_out = ad.AnnData(X=netsc2st, obs=ad_sc.obs.copy(), var=pd.DataFrame(index=ad_sp.obs_names))
+
 ad_out.obs['X'] = df_out['pred_x']
 ad_out.obs['Y'] = df_out['pred_y']
 ad_out.obsm['spatial'] = df_out[['pred_x', 'pred_y']].to_numpy().astype(float)
