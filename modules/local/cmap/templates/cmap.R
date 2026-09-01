@@ -38,12 +38,6 @@ except ImportError:
 
 options(repos = c(CRAN = "https://cloud.r-project.org"))
 
-if (!requireNamespace("harmony", quietly = TRUE)) {
-    remotes::install_url(
-        "https://cran.r-project.org/src/contrib/Archive/harmony/harmony_0.1.1.tar.gz",
-        upgrade = "never"
-    )
-}
 
 if (!requireNamespace("smfishHmrf", quietly = TRUE)) {
     remotes::install_bitbucket(
@@ -102,29 +96,29 @@ args <- list(
     beta = parse_ext_arg("$task.ext.beta", 45L, "integer"),
     maximum_distance = parse_ext_arg("$task.ext.maximum_distance", 370, "numeric"),
     cross_para = parse_ext_arg("$task.ext.cross_para", 4L, "integer"),
-    num_epochs = parse_ext_arg("$task.ext.num_epochs", 2000L, "integer"),
+    num_epochs = parse_ext_arg("$task.ext.num_epochs", 20L, "integer"),
     para_distance = parse_ext_arg("$task.ext.para_distance", 1.0, "numeric"),
     para_density = parse_ext_arg("$task.ext.para_density", 1.0, "numeric"),
     spatial_type = parse_ext_arg("$task.ext.spatial_type", "singlecell_level"),
     radius = parse_ext_arg("$task.ext.radius", 150, "numeric")
 )
 
-args$positions_csv <- paste0(args$prefix, "_seed", args$seed, "_positions.csv")
-args$positions_adata <- paste0(args$prefix, "_seed", args$seed, "_positions.h5ad")
+args\$positions_csv <- paste0(args\$prefix, "_seed", args\$seed, "_positions.csv")
+args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_positions.h5ad")
 
 ################################################
 ## VALIDATE INPUTS
 ################################################
 
-if (!file.exists(args$sc_path)) stop(paste0(args$sc_path, " is not a valid file"))
-if (!file.exists(args$sp_path)) stop(paste0(args$sp_path, " is not a valid file"))
+if (!file.exists(args\$sc_path)) stop(paste0(args\$sc_path, " is not a valid file"))
+if (!file.exists(args\$sp_path)) stop(paste0(args\$sp_path, " is not a valid file"))
 
 ################################################
 ## ENVIRONMENT AND SEED SETTING
 ################################################
 
 Sys.setenv(
-    PYTHONHASHSEED = args$seed,
+    PYTHONHASHSEED = args\$seed,
     `_JAVA_OPTIONS` = "-Xms4g -Xmx8g",
     OMP_NUM_THREADS = "1",
     OPENBLAS_NUM_THREADS = "1",
@@ -134,8 +128,8 @@ Sys.setenv(
 )
 
 reticulate::use_python(Sys.which("python"), required = TRUE)
-set.seed(args$seed)
-py_seed_fn(args$seed)
+set.seed(args\$seed)
+py_seed_fn(args\$seed)
 
 ################################################
 ## LOAD PYTHON MODULES
@@ -144,29 +138,29 @@ py_seed_fn(args$seed)
 ad <- reticulate::import("anndata")
 np <- reticulate::import("numpy")
 sp <- reticulate::import("scipy.sparse")
-python_path <- reticulate::py_config()$python
+python_path <- reticulate::py_config()\$python
 
 ################################################
 ## LOAD INPUT DATA
 ################################################
 
-ad_sc <- ad$read_h5ad(args$sc_path)
-ad_sp <- ad$read_h5ad(args$sp_path)
+ad_sc <- ad\$read_h5ad(args\$sc_path)
+ad_sp <- ad\$read_h5ad(args\$sp_path)
 
-sc_counts <- t(as.matrix(ad_sc$X))
-rownames(sc_counts) <- as.character(ad_sc$var_names$to_list())
-colnames(sc_counts) <- as.character(ad_sc$obs_names$to_list())
+sc_counts <- t(as.matrix(ad_sc\$X))
+rownames(sc_counts) <- as.character(ad_sc\$var_names\$to_list())
+colnames(sc_counts) <- as.character(ad_sc\$obs_names\$to_list())
 
-sc_meta <- as.data.frame(ad_sc$obs)
-rownames(sc_meta) <- as.character(ad_sc$obs_names$to_list())
+sc_meta <- as.data.frame(ad_sc\$obs)
+rownames(sc_meta) <- as.character(ad_sc\$obs_names\$to_list())
 
-sp_counts <- t(as.matrix(ad_sp$X))
-rownames(sp_counts) <- as.character(ad_sp$var_names$to_list())
-colnames(sp_counts) <- as.character(ad_sp$obs_names$to_list())
+sp_counts <- t(as.matrix(ad_sp\$X))
+rownames(sp_counts) <- as.character(ad_sp\$var_names\$to_list())
+colnames(sp_counts) <- as.character(ad_sp\$obs_names\$to_list())
 
-spatial_location <- as.data.frame(ad_sp$obsm[["spatial"]])
+spatial_location <- as.data.frame(ad_sp\$obsm[["spatial"]])
 colnames(spatial_location) <- c("x", "y")
-rownames(spatial_location) <- as.character(ad_sp$obs_names$to_list())
+rownames(spatial_location) <- as.character(ad_sp\$obs_names\$to_list())
 
 sc_counts <- sc_counts[rowSums(sc_counts) > 0, , drop = FALSE]
 sp_counts <- sp_counts[rowSums(sp_counts) > 0, , drop = FALSE]
@@ -220,7 +214,7 @@ spatial_obj <- createSpatialNetwork(
     gobject = spatial_obj,
     method = "kNN",
     k = 6,
-    maximum_distance_knn = args$maximum_distance,
+    maximum_distance_knn = args\$maximum_distance,
     minimum_k = 1,
     name = "KNN_network"
 )
@@ -235,30 +229,34 @@ kmtest <- binSpect(
 spatial_genes_selected <- hmrf_spatial_gene(
     spatial_obj,
     kmtest,
-    k = args$cluster_k
+    k = args\$cluster_k
 )
+
+
+#set.seed(args\$seed)
+#py_seed_fn(args\$seed)
 
 HMRF_spatial_genes <- doHMRF(
     gobject = spatial_obj,
     expression_values = "scaled",
     spatial_genes = spatial_genes_selected,
-    k = args$cluster_k,
+    k = args\$cluster_k,
     spatial_network_name = "KNN_network",
     betas = c(0, 45, 2),
     python_path = python_path,
     output_folder = file.path(hmrf_folder, "Spatial_genes/SG_topgenes_elbow_k_scaled"),
-    seed = args$seed
+    seed = args\$seed
 )
 
 spatial_obj <- addHMRF(
     gobject = spatial_obj,
     HMRFoutput = HMRF_spatial_genes,
-    k = args$cluster_k,
-    betas_to_add = args$beta,
+    k = args\$cluster_k,
+    betas_to_add = args\$beta,
     hmrf_name = "HMRF"
 )
 
-hmrf_col <- paste0("HMRF_k", args$cluster_k, "_b.", args$beta)
+hmrf_col <- paste0("HMRF_k", args\$cluster_k, "_b.", args\$beta)
 
 spatial_location <- spatial_location[
     as.data.frame(spatial_obj@cell_metadata)[["cell_ID"]],
@@ -288,11 +286,11 @@ matrix <- data_to_transform(
 
 train_set <- cbind(
     as.data.frame(t(matrix[, colnames(st_norm), drop = FALSE])),
-    label = spatial_location$HMRF_cluster
+    label = spatial_location\$HMRF_cluster
 )
 
 test_set <- as.data.frame(t(matrix[, colnames(sc_norm), drop = FALSE]))
-train_set$label <- as.factor(train_set$label)
+train_set\$label <- as.factor(train_set\$label)
 
 parameters <- tune_parameter(
     train_set,
@@ -301,10 +299,10 @@ parameters <- tune_parameter(
     scale = TRUE,
     class.weight = TRUE,
     verbose = TRUE,
-    cross_para = args$cross_para
+    cross_para = args\$cross_para
 )
 
-cross_key <- paste0("cross_", args$cross_para)
+cross_key <- paste0("cross_", args\$cross_para)
 
 pred_st_svm <- PredictDomain(
     train_set,
@@ -337,9 +335,9 @@ cell_spot_map <- map_cell_to_spot(
     pred_st_svm = pred_st_svm,
     python_path = python_path,
     batch = FALSE,
-    num_epochs = args$num_epochs,
-    para_distance = args$para_distance,
-    para_density = args$para_density
+    num_epochs = args\$num_epochs,
+    para_distance = args\$para_distance,
+    para_density = args\$para_density
 )
 
 ################################################
@@ -348,7 +346,7 @@ cell_spot_map <- map_cell_to_spot(
 
 spot_neigh_list <- spatial_relation_all(
     spatial_location,
-    spatial_data_type = args$spatial_type
+    spatial_data_type = args\$spatial_type
 )
 
 sc_meta_coord <- calculate_cell_location(
@@ -360,7 +358,7 @@ sc_meta_coord <- calculate_cell_location(
     parallel = FALSE,
     batch = FALSE,
     spot_neigh_list = spot_neigh_list,
-    radius = args$radius
+    radius = args\$radius
 )
 
 ################################################
@@ -374,18 +372,18 @@ df_out <- data.frame(
     row.names = NULL
 )
 
-write.csv(df_out, file = args$positions_csv, row.names = FALSE)
+write.csv(df_out, file = args\$positions_csv, row.names = FALSE)
 
-X_out <- t(sc_counts[, df_out$barcode, drop = FALSE])
-X_sparse <- sp$csr_matrix(X_out)
+X_out <- t(sc_counts[, df_out\$barcode, drop = FALSE])
+X_sparse <- sp\$csr_matrix(X_out)
 
-obs_out <- sc_meta[df_out$barcode, , drop = FALSE]
-obs_out[["X"]] <- df_out$pred_x
-obs_out[["Y"]] <- df_out$pred_y
+obs_out <- sc_meta[df_out\$barcode, , drop = FALSE]
+obs_out[["X"]] <- df_out\$pred_x
+obs_out[["Y"]] <- df_out\$pred_y
 
 var_out <- data.frame(row.names = rownames(sc_counts))
 
-ad_out <- ad$AnnData(
+ad_out <- ad\$AnnData(
     X = X_sparse,
     obs = obs_out,
     var = var_out
@@ -394,11 +392,11 @@ ad_out <- ad$AnnData(
 spatial_matrix <- as.matrix(df_out[, c("pred_x", "pred_y")])
 dimnames(spatial_matrix) <- NULL
 
-ad_out$obsm$update(
-    spatial = np$array(spatial_matrix, dtype = np$float64)
+ad_out\$obsm\$update(
+    spatial = np\$array(spatial_matrix, dtype = np\$float64)
 )
 
-ad_out$write_h5ad(args$positions_adata, compression = "gzip")
+ad_out\$write_h5ad(args\$positions_adata, compression = "gzip")
 
 ################################################
 ## SAVE VERSIONS
