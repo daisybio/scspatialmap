@@ -4,15 +4,22 @@
 ## HELPER FUNCTIONS
 ################################################
 
-parse_ext_arg <- function(key, default, type = "character") {
-    raw <- trimws(key)
-    if (raw == "null" || raw == "") return(default)
-    switch(type,
-        integer = as.integer(raw),
-        numeric = as.numeric(raw),
-        logical = tolower(raw) == "true",
-        raw
-    )
+get_cli_flag <- function(args_str, flag_name, default, type = "character") {
+    tokens <- unlist(strsplit(trimws(args_str), "[ \t\n\r]+"))
+    target <- paste0("--", flag_name)
+
+    idx <- which(tokens == target)
+    if (length(idx) > 0 && idx[1] < length(tokens)) {
+        raw <- tokens[idx[1] + 1]
+        if (raw == "null" || raw == "" || is.na(raw)) return(default)
+        return(switch(type,
+            integer   = as.integer(raw),
+            numeric   = as.numeric(raw),
+            logical   = tolower(raw) == "true",
+            raw
+        ))
+    }
+    return(default)
 }
 
 py_seed_fn <- function(seed) {
@@ -87,24 +94,43 @@ library(Giotto)
 ## USE PARAMETERS FROM NEXTFLOW
 ################################################
 
+ext_args_string <- "$task.ext.args"
+
 args <- list(
-    prefix = if ("$task.ext.prefix" != "null") "$task.ext.prefix" else "$meta.id",
+     # ── Nextflow channel inputs ──────────────────────────────────────────────
+    prefix  = if ("$task.ext.prefix" != "null") "$task.ext.prefix" else "$meta.id",
     sc_path = "$single_cell",
     sp_path = "$spatial",
-    seed = as.integer("$seed"),
-    cluster_k = parse_ext_arg("$task.ext.cluster_k", 6L, "integer"),
-    beta = parse_ext_arg("$task.ext.beta", 45L, "integer"),
-    maximum_distance = parse_ext_arg("$task.ext.maximum_distance", 370, "numeric"),
-    cross_para = parse_ext_arg("$task.ext.cross_para", 4L, "integer"),
-    num_epochs = parse_ext_arg("$task.ext.num_epochs", 20L, "integer"),
-    para_distance = parse_ext_arg("$task.ext.para_distance", 1.0, "numeric"),
-    para_density = parse_ext_arg("$task.ext.para_density", 1.0, "numeric"),
-    spatial_type = parse_ext_arg("$task.ext.spatial_type", "singlecell_level"),
-    radius = parse_ext_arg("$task.ext.radius", 150, "numeric")
+    seed    = as.integer("$seed"),
+
+    # ── spatial network (createSpatialNetwork) ──────────────────────────────
+    spatial_network_k  = get_cli_flag(ext_args_string, "spatial_network_k", 6L,  "integer"),
+    maximum_distance   = get_cli_flag(ext_args_string, "maximum_distance",  370, "numeric"),
+
+    # ── QC filtering (filterGiotto) — dataset-scale dependent ───────────────
+    gene_det_in_min_cells  = get_cli_flag(ext_args_string, "gene_det_in_min_cells",  5L,  "integer"),
+    min_det_genes_per_cell = get_cli_flag(ext_args_string, "min_det_genes_per_cell", 10L, "integer"),
+
+    # ── HMRF clustering (doHMRF / addHMRF) ──────────────────────────────────
+    cluster_k = get_cli_flag(ext_args_string, "cluster_k", 6L, "integer"),
+    beta      = get_cli_flag(ext_args_string, "beta",      45, "numeric"),
+
+    # ── SVM domain prediction (tune_parameter) ──────────────────────────────
+    cross_para = get_cli_flag(ext_args_string, "cross_para", 4L, "integer"),
+
+    # ── cell-to-spot mapping (map_cell_to_spot) ─────────────────────────────
+    num_epochs    = get_cli_flag(ext_args_string, "num_epochs",    2000L, "integer"),
+    para_distance = get_cli_flag(ext_args_string, "para_distance", 1.0,   "numeric"),
+    para_density  = get_cli_flag(ext_args_string, "para_density",  1.0,   "numeric"),
+
+    # ── exact cell location (spatial_relation_all / calculate_cell_location) ─
+    spatial_type = get_cli_flag(ext_args_string, "spatial_type", "singlecell_level"),
+    radius       = get_cli_flag(ext_args_string, "radius",        150, "numeric")
 )
 
-args\$positions_csv <- paste0(args\$prefix, "_seed", args\$seed, "_positions.csv")
-args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_positions.h5ad")
+# Output paths
+args\$positions_csv <- paste0(args\$prefix, "_seed", args\$seed, "_cmap_positions.csv")
+args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_cmap_positions.h5ad")
 
 ################################################
 ## VALIDATE INPUTS
@@ -112,6 +138,14 @@ args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_positions.h
 
 if (!file.exists(args\$sc_path)) stop(paste0(args\$sc_path, " is not a valid file"))
 if (!file.exists(args\$sp_path)) stop(paste0(args\$sp_path, " is not a valid file"))
+
+if (!(args\$beta %in% c(0, 45))) {
+    stop(sprintf(
+        "beta=%s is not supported — doHMRF computes results for beta=0 (tumor-like) and beta=45 (non-tumor) only. Set beta to one of these.",
+        args\$beta
+    ), call. = FALSE)
+}
+
 
 ################################################
 ## ENVIRONMENT AND SEED SETTING
@@ -198,8 +232,8 @@ spatial_obj <- createGiottoObject(
 spatial_obj <- filterGiotto(
     gobject = spatial_obj,
     expression_threshold = 1,
-    gene_det_in_min_cells = 5,
-    min_det_genes_per_cell = 10,
+    gene_det_in_min_cells = args\$gene_det_in_min_cells,
+    min_det_genes_per_cell = args\$min_det_genes_per_cell,
     expression_values = "raw",
     verbose = TRUE
 )
@@ -213,7 +247,7 @@ spatial_obj <- normalizeGiotto(
 spatial_obj <- createSpatialNetwork(
     gobject = spatial_obj,
     method = "kNN",
-    k = 6,
+    k = args\$spatial_network_k,
     maximum_distance_knn = args\$maximum_distance,
     minimum_k = 1,
     name = "KNN_network"
@@ -232,9 +266,6 @@ spatial_genes_selected <- hmrf_spatial_gene(
     k = args\$cluster_k
 )
 
-
-#set.seed(args\$seed)
-#py_seed_fn(args\$seed)
 
 HMRF_spatial_genes <- doHMRF(
     gobject = spatial_obj,
@@ -326,19 +357,20 @@ pred_sc_svm <- PredictDomain(
 ## CELL TO SPOT MAPPING
 ################################################
 
+
 cell_spot_map <- map_cell_to_spot(
-    sc_norm = sc_norm,
-    sc_meta = sc_meta,
-    st_norm = st_norm,
-    spatial_location = spatial_location,
-    pred_sc_svm = pred_sc_svm,
-    pred_st_svm = pred_st_svm,
-    python_path = python_path,
-    batch = FALSE,
-    num_epochs = args\$num_epochs,
-    para_distance = args\$para_distance,
-    para_density = args\$para_density
-)
+            sc_norm = sc_norm,
+            sc_meta = sc_meta,
+            st_norm = st_norm,
+            spatial_location = spatial_location,
+            pred_sc_svm = pred_sc_svm,
+            pred_st_svm = pred_st_svm,
+            python_path = python_path,
+            batch = TRUE,
+            num_epochs = args\$num_epochs,
+            para_distance = args\$para_distance,
+            para_density = args\$para_density
+        )
 
 ################################################
 ## CALCULATE CELL LOCATIONS
@@ -356,7 +388,7 @@ sc_meta_coord <- calculate_cell_location(
     sc_norm = sc_norm,
     st_norm = st_norm,
     parallel = FALSE,
-    batch = FALSE,
+    batch = TRUE,
     spot_neigh_list = spot_neigh_list,
     radius = args\$radius
 )
