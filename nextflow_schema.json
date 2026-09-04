@@ -376,8 +376,8 @@
                 "cmap_maximum_distance": {
                     "type": "number",
                     "description": "Maximum distance allowed between neighbors in the spatial kNN network.",
-                    "help_text": "Defaults to 200 if not set.",
-                    "default": 200
+                    "help_text": "Defaults to 150 if not set.",
+                    "default": 150
                 },
                 "cmap_gene_det_in_min_cells": {
                     "type": "integer",
@@ -432,14 +432,14 @@
                     "type": "string",
                     "description": "Geometry of the input spatial assay, used to set neighbor counting defaults for exact cell placement.",
                     "help_text": "Defaults to 'singlecell_level' if not set. Use 'honeycomb' for hexagonal grid assays (e.g. Visium), 'square' for square grid assays, or 'singlecell_level' for single cell resolution data.",
-                    "default": "singlecell_level",
+                    "default": "square",
                     "enum": ["honeycomb", "square", "singlecell_level"]
                 },
                 "cmap_radius": {
                     "type": "number",
                     "description": "Jitter radius applied when placing a cell whose assigned spot has no usable spatial neighbor structure.",
-                    "help_text": "Defaults to 100 if not set.",
-                    "default": 100
+                    "help_text": "Defaults to 50 if not set. Recommended setting: half of the spot diameter for Visium assays, or half of the grid spacing for grid based assays.",
+                    "default": 50
                 }
             }
         },

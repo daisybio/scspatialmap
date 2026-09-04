@@ -139,14 +139,6 @@ args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_cmap_positi
 if (!file.exists(args\$sc_path)) stop(paste0(args\$sc_path, " is not a valid file"))
 if (!file.exists(args\$sp_path)) stop(paste0(args\$sp_path, " is not a valid file"))
 
-if (!(args\$beta %in% c(0, 45))) {
-    stop(sprintf(
-        "beta=%s is not supported — doHMRF computes results for beta=0 (tumor-like) and beta=45 (non-tumor) only. Set beta to one of these.",
-        args\$beta
-    ), call. = FALSE)
-}
-
-
 ################################################
 ## ENVIRONMENT AND SEED SETTING
 ################################################

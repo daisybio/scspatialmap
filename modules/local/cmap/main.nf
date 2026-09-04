@@ -3,9 +3,9 @@ process CMAP {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    //container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-    //    'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/6d/6d63210b90bdadc321e15610f40c337ab08fa724719b7d4be0785944a86755fb/data':
-    //    'community.wave.seqera.io/library/pip_tangram-sc:dee12a9f674af21a' }"
+    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+        'docker://askmadsen/scspatialmap-cmap:1.0.0' :
+        'docker.io/askmadsen/scspatialmap-cmap:1.0.0' }"
 
     input:
     tuple val(meta), path(single_cell), path(spatial), val(seed)
