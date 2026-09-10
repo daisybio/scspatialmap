@@ -104,8 +104,8 @@ args <- list(
     seed    = as.integer("$seed"),
 
     # ── spatial network (createSpatialNetwork) ──────────────────────────────
-    spatial_network_k  = get_cli_flag(ext_args_string, "spatial_network_k", 6L,  "integer"),
-    maximum_distance   = get_cli_flag(ext_args_string, "maximum_distance",  370, "numeric"),
+    spatial_network_k  = get_cli_flag(ext_args_string, "spatial_network_k", 4L,  "integer"),
+    maximum_distance   = get_cli_flag(ext_args_string, "maximum_distance",  -1, "numeric"),
 
     # ── QC filtering (filterGiotto) — dataset-scale dependent ───────────────
     gene_det_in_min_cells  = get_cli_flag(ext_args_string, "gene_det_in_min_cells",  5L,  "integer"),
@@ -124,8 +124,8 @@ args <- list(
     para_density  = get_cli_flag(ext_args_string, "para_density",  1.0,   "numeric"),
 
     # ── exact cell location (spatial_relation_all / calculate_cell_location) ─
-    spatial_type = get_cli_flag(ext_args_string, "spatial_type", "singlecell_level"),
-    radius       = get_cli_flag(ext_args_string, "radius",        150, "numeric")
+    spatial_type = get_cli_flag(ext_args_string, "spatial_type", "square"),
+    radius       = get_cli_flag(ext_args_string, "radius",        50, "numeric")
 )
 
 # Output paths
@@ -187,6 +187,14 @@ colnames(sp_counts) <- as.character(ad_sp\$obs_names\$to_list())
 spatial_location <- as.data.frame(ad_sp\$obsm[["spatial"]])
 colnames(spatial_location) <- c("x", "y")
 rownames(spatial_location) <- as.character(ad_sp\$obs_names\$to_list())
+
+if (args\$maximum_distance == -1) {
+    coords <- as.matrix(spatial_location[, c("x", "y")])
+    d <- as.matrix(dist(coords))
+    diag(d) <- Inf
+    mean_nn <- mean(apply(d, 1, min))
+    args\$maximum_distance <- 1.5 * mean_nn
+}
 
 sc_counts <- sc_counts[rowSums(sc_counts) > 0, , drop = FALSE]
 sp_counts <- sp_counts[rowSums(sp_counts) > 0, , drop = FALSE]

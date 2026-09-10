@@ -370,14 +370,14 @@
                 "cmap_spatial_network_k": {
                     "type": "integer",
                     "description": "Number of nearest neighbors used to build the spatial kNN network.",
-                    "help_text": "Defaults to 6 if not set. Use 4 for square grid data and 6 for hexagonal grid data (e.g. Visium)",
-                    "default": 6
+                    "help_text": "Defaults to 4 if not set. Use 4 for square grid data and 6 for hexagonal grid data (e.g. Visium)",
+                    "default": 4
                 },
                 "cmap_maximum_distance": {
                     "type": "number",
                     "description": "Maximum distance allowed between neighbors in the spatial kNN network.",
-                    "help_text": "Defaults to 150 if not set.",
-                    "default": 150
+                    "help_text": "Defaults to -1, which auto computes the threshold as 1.5x the mean nearest neighbor spot distance of the input spatial data.",
+                    "default": -1
                 },
                 "cmap_gene_det_in_min_cells": {
                     "type": "integer",
@@ -425,7 +425,7 @@
                 "cmap_para_density": {
                     "type": "number",
                     "description": "Weight given to cellular spatial density in the cell to spot mapping objective.",
-                    "help_text": "Defaults to 1.0 if not set.",
+                    "help_text": "Defaults to 1.0 if not set. Set to 0 to disable the density term for tissue with extreme, uneven cell density",
                     "default": 1.0
                 },
                 "cmap_spatial_type": {
