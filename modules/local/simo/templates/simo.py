@@ -246,11 +246,12 @@ df_result = simo.assign_coord_1(
 
 df_out = df_result[['cell', 'Cell_xcoord', 'Cell_ycoord']].copy()
 df_out = df_out.rename(columns={'cell': 'barcode', 'Cell_xcoord': 'pred_x', 'Cell_ycoord': 'pred_y'})
-df_out.index = df_out['barcode']
-df_out.index.name = 'barcode'
+df_out.set_index('barcode', inplace = True)
+
+df_out = df_out.reindex(ad_sc.obs_names)
 df_out.to_csv(args.positions_csv)
 
-ad_out = ad_sc[df_out['barcode']].copy()
+ad_out = ad_sc.copy()
 ad_out.obsm['spatial'] = df_out[['pred_x', 'pred_y']].to_numpy().astype(float)
 ad_out.write_h5ad(args.positions_adata, compression='gzip')
 

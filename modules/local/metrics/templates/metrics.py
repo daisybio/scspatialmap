@@ -161,6 +161,9 @@ class Metrics:
                 # sc mode
                 "euc-sc_c",
                 "euc-rr-sc_c",
+                "nbr-c",
+                "nbr-ct",
+                "nbr-g",
             },
 
             "s": {
@@ -244,7 +247,7 @@ class Metrics:
         ])
 
     def assign_to_layer(self,metric_name,res):
-        lookup = re.sub(r'_\\d+\$', '', metric_name)
+        lookup = re.sub(r'-\\d+_c\$', '', metric_name)
         layer = self.metric_to_layer.get(lookup)
 
         if layer is None:
@@ -517,16 +520,33 @@ class Metrics:
         Compute the K nearest neighbor indices for each cell using a BallTree.
 
         Finds the spatial neighbors for each point, explicitly excluding the
-        query point itself from the returned index list.
+        query point itself from the returned index list. Cells with a NaN
+        coordinate (dropped by the mapping tool) are excluded as neighbor
+        candidates for every other cell, and get an all -1 placeholder row of
+        their own.
 
         Args:
-            coords (np.ndarray) : Spatial coordinates (C, 2)
+            coords (np.ndarray) : Spatial coordinates (C, 2). Rows containing
+                                  NaN are treated as absent cells.
             k (int)             : Neighborhood size
 
         Returns:
-            np.ndarray: Indices of the K nearest neighbors for each cell (C, K)
+            np.ndarray: Indices of the K nearest neighbors for each cell (C, K).
+                        Rows for NaN coordinate cells are filled with -1.
         """
-        return BallTree(coords).query(coords, k=k + 1, return_distance=False)[:, 1:]
+        C = len(coords)
+        nbrs = np.full((C, k), -1, dtype=int)
+
+        valid = ~np.isnan(coords).any(axis=1)
+        if valid.sum() <= k:
+            return nbrs
+
+        valid_coords = coords[valid]
+        valid_idx = np.flatnonzero(valid)
+
+        local_nbrs = BallTree(valid_coords).query(valid_coords, k=k + 1, return_distance=False)[:, 1:]
+        nbrs[valid] = valid_idx[local_nbrs]
+        return nbrs
 
     def _build_celltype_composition(nbrs: np.ndarray, cell_types: np.ndarray) -> np.ndarray:
         """
@@ -545,18 +565,25 @@ class Metrics:
         one_hot = (nbr_ids[:, :, None] == np.arange(T))
         return one_hot.sum(axis=1).astype(float)
 
-    def _build_mean_neighborhood_expr(nbrs: np.ndarray, cell_x_gene: np.ndarray) -> np.ndarray:
+    def _build_zscored_neighborhood_expr(nbrs: np.ndarray, cell_x_gene: np.ndarray) -> np.ndarray:
         """
-        Compute mean neighborhood gene expression centered against a global tissue baseline.
+        Mean neighborhood expression in per gene z-scored space.
+
+        Each gene is centered and scaled to unit variance across all cells before
+        averaging over the neighborhood.
 
         Args:
-            nbrs         (np.ndarray) : Neighbor indices (C, K)
-            cell_x_gene  (np.ndarray) : Gene expression matrix (C, G)
+            nbrs        (np.ndarray) : Neighbor indices (C, K)
+            cell_x_gene (np.ndarray) : Gene expression matrix (C, G)
 
         Returns:
-            np.ndarray : Baseline-centered mean neighborhood expression (C, G)
+            np.ndarray : Mean z-scored neighborhood expression (C, G)
         """
-        return cell_x_gene[nbrs].mean(axis=1) - cell_x_gene.mean(axis=0)[np.newaxis, :]
+        mu = cell_x_gene.mean(axis=0)
+        sd = cell_x_gene.std(axis=0) + 1e-8
+        z = (cell_x_gene - mu) / sd
+        return z[nbrs].mean(axis=1)
+
 
     def euclidean_distance(gt_coords: np.ndarray, pred_coords: np.ndarray) -> np.ndarray:
         """
@@ -609,6 +636,9 @@ class Metrics:
         Computes K-nearest-neighbor indices once for ground truth and once per predicted
         run, builds a representation from each via build_fn, then scores the pair via compare_fn.
 
+        Cells with no valid neighborhood that run (all -1 from Metrics._knn) are set to
+        NaN in the output.
+
         Args:
             gt_coords   (np.ndarray)                                     : Ground truth coordinates (C, 2)
             pred_coords (np.ndarray)                                     : Predicted coordinates (R, C, 2)
@@ -617,14 +647,16 @@ class Metrics:
             compare_fn  (Callable[[np.ndarray, np.ndarray], np.ndarray]) : Scores a gt/pred representation pair, returning per-cell scores (C,)
 
         Returns:
-            np.ndarray : Per-run, per-cell score (R, C)
+            np.ndarray : Per-run, per-cell score (R, C). NaN for cells with no valid neighborhood that run.
         """
         R, C, _ = pred_coords.shape
         gt_repr  = build_fn(Metrics._knn(gt_coords, k))
         results  = np.empty((R, C))
 
         for r, coords in enumerate(pred_coords):
-            results[r] = compare_fn(gt_repr, build_fn(Metrics._knn(coords, k)))
+            nbrs = Metrics._knn(coords, k)
+            results[r] = compare_fn(gt_repr, build_fn(nbrs))
+            results[r, (nbrs == -1).all(axis=1)] = np.nan
 
         return results
 
@@ -1008,12 +1040,12 @@ elif args.mode == "sc":
                 lambda nbrs: Metrics._build_celltype_composition(nbrs, cell_types_array),
                 cosine)),
             f"nbr-g-{k}_c":  (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
-                lambda nbrs: Metrics._build_mean_neighborhood_expr(nbrs, cell_x_gene_dense),
+                lambda nbrs: Metrics._build_zscored_neighborhood_expr(nbrs, cell_x_gene_dense),
                 cosine)),
         })
 
 for name, (func, inputs) in tasks.items():
-    base_name = re.sub(r'_\\d+\$', '', name)
+    base_name = re.sub(r'-\\d+_c\$', '', name)
     if base_name in args.metrics or name in args.metrics:
         result = func(*inputs)
         m.assign_to_layer(name,result)

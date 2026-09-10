@@ -16,6 +16,7 @@ from pandas import DataFrame
 import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
+import re
 
 # ------------------------------------- functions ----------------------------------
 
@@ -73,7 +74,7 @@ def extract_tool_name(path: Path) -> int:
 
 def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str, args: Arguments) -> None:
     plt.figure(figsize=(14, 8))
-    sns.heatmap(heatmap_data, annot=True, cmap='viridis', fmt=".3f")
+    sns.heatmap(heatmap_data, annot=True, cmap='viridis', fmt=".3f", yticklabels=True)
     plt.title(f"{layer.capitalize()} {"raw" if value == 'value' else "normalized"} Heatmap")
     plt.xlabel("Tool")
     plt.ylabel("Metric")
@@ -113,7 +114,9 @@ if not all_df.empty:
     tmp.loc[mask, 'norm_value'] = 1 - tmp.loc[mask, 'norm_value']
 
     for value in ['value', 'norm_value']:
-        hm = tmp.pivot(index='metric', columns='tool', values=value).sort_index()
+        hm = tmp.pivot(index='metric', columns='tool', values=value).pipe(
+            lambda d: d.reindex(sorted(d.index, key=lambda s: re.sub(r'\\d+', lambda m: m.group().zfill(10), s)))
+        )
         hm.to_csv(args.creat_output_dir(type=value, out="summary", ext="csv"))
 
         # add and sort for mean

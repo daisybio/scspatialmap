@@ -110,28 +110,36 @@ def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coord
     Args:
         centers         (np.ndarray)                        : Pseudospot center coordinates (s, 2)
         spot_names      (List[str])                         : Pseudospot names of length s
-        pred_coords     (np.ndarray)                        : Predicted cell coordinates (c, 2)
+        pred_coords     (np.ndarray)                        : Predicted cell coordinates (c, 2). Cells
+                                                              with a NaN coordinate (dropped by the
+                                                              mapping tool) get an all zero row.
         max_dist        (float)                             : Maximum distance from center for assignment.
-                                                              Half side-length for grid, radius for Visium.
+                                                              Half side length for grid, radius for Visium.
         distance_metric (Literal["chebyshev", "euclidean"]) : Containment check metric. Chebyshev for
                                                               square grid spots, euclidean for Visium circles.
 
     Returns:
-        np.ndarray: Binary cell-by-spot assignment matrix of shape (c, s)
+        np.ndarray: Binary cell by spot assignment matrix of shape (c, s)
     """
-
-    _, assignments = cKDTree(centers).query(pred_coords, k=1)
-
-    if distance_metric == 'chebyshev':
-        diff = np.abs(pred_coords - centers[assignments])
-        valid = diff.max(axis=1) <= max_dist
-    else:  # euclidean
-        distances, _ = cKDTree(centers).query(pred_coords, k=1)
-        valid = distances <= max_dist
-
     c, s = len(pred_coords), len(spot_names)
     cell_x_spot = np.zeros((c, s), dtype=np.float32)
-    cell_x_spot[valid, assignments[valid]] = 1.0
+
+    valid_rows = ~np.isnan(pred_coords).any(axis=1)
+    if not valid_rows.any():
+        return cell_x_spot
+
+    coords = pred_coords[valid_rows]
+    _, assignments = cKDTree(centers).query(coords, k=1)
+
+    if distance_metric == 'chebyshev':
+        diff = np.abs(coords - centers[assignments])
+        valid = diff.max(axis=1) <= max_dist
+    else:  # euclidean
+        distances, _ = cKDTree(centers).query(coords, k=1)
+        valid = distances <= max_dist
+
+    row_idx = np.flatnonzero(valid_rows)[valid]
+    cell_x_spot[row_idx, assignments[valid]] = 1.0
     return cell_x_spot
 
 class Methods:
