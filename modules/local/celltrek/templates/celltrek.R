@@ -219,10 +219,16 @@ coords <- sc_out_unique@images[[1]]@coordinates
 ## SAVE RESULTS                               ##
 ################################################
 
+placed <- data.frame(
+    pred_x = coords\$imagecol,
+    pred_y = coords\$imagerow,
+    row.names = rownames(coords)
+)
+
 df_out <- data.frame(
-    barcode   = rownames(coords),
-    pred_x    = coords\$imagecol,
-    pred_y    = coords\$imagerow,
+    barcode = sc_cells,
+    pred_x  = placed[sc_cells, "pred_x"],
+    pred_y  = placed[sc_cells, "pred_y"],
     row.names = NULL
 )
 
@@ -232,27 +238,12 @@ write.csv(df_out, file = args\$positions_csv, row.names = FALSE)
 np <- reticulate::import("numpy")
 sp <- reticulate::import("scipy.sparse")
 
-out_counts <- GetAssayData(sc_out_unique, slot = "data")
-X_out     <- t(out_counts)
-X_sparse  <- sp\$csr_matrix(X_out)
-
-obs_out <- sc_out_unique@meta.data
-obs_out[["X"]] <- df_out\$pred_x
-obs_out[["Y"]] <- df_out\$pred_y
-
-var_out <- data.frame(row.names = rownames(out_counts))
-
-ad_out <- ad\$AnnData(
-    X   = X_sparse,
-    obs = obs_out,
-    var = var_out
-)
 
 spatial_matrix <- as.matrix(df_out[, c("pred_x", "pred_y")])
 dimnames(spatial_matrix) <- NULL
 np_spatial <- np\$array(spatial_matrix, dtype = np\$float64)
-ad_out\$obsm\$update(spatial = np_spatial)
-ad_out\$write_h5ad(args\$positions_adata, compression = "gzip")
+ad_sc\$obsm\$update(spatial = np_spatial)
+ad_sc\$write_h5ad(args\$positions_adata, compression = "gzip")
 
 
 ################################################
