@@ -225,8 +225,8 @@
                 "stem_alpha": {
                     "type": "number",
                     "description": "Loss function balancing weight (Alpha) for domain adversarial alignment.",
-                    "help_text": "Defaults to 0.8 if not set.",
-                    "default": 0.8
+                    "help_text": "Defaults to 0.5 if not set.",
+                    "default": 0.5
                 },
                 "stem_mmdbatch": {
                     "type": "integer",

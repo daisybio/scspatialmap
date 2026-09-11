@@ -109,7 +109,7 @@ class Arguments:
             "--alpha",
             help=" Maximum Mean Discrepancy (MMD) loss weight",
             type=float,
-            default=0.8
+            default=0.5
         )
         parser.add_argument(
             "--mmdbatch",

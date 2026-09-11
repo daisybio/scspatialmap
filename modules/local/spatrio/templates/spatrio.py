@@ -140,8 +140,6 @@ sc.settings.seed = args.seed
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
-print(args.marker_use)
-
 ad_sp.obsm["spatial"] = pd.DataFrame(
     ad_sp.obsm["spatial"],
     index=ad_sp.obs_names,
@@ -206,36 +204,20 @@ spatrio_map = spatrio.assign_coord(
 df_out = pd.DataFrame(
     {
         "barcode": spatrio_map["cell"].astype(str),
-        "pred_x": pd.to_numeric(
-            spatrio_map["Cell_xcoord"],
-            errors="raise",
-        ),
-        "pred_y": pd.to_numeric(
-            spatrio_map["Cell_ycoord"],
-            errors="raise",
-        ),
+        "pred_x": pd.to_numeric(spatrio_map["Cell_xcoord"], errors="raise"),
+        "pred_y": pd.to_numeric(spatrio_map["Cell_ycoord"], errors="raise"),
     }
 )
-
-df_out.index = df_out["barcode"]
-df_out.index.name = "barcode"
-
+df_out.set_index("barcode", inplace=True)
+df_out = df_out.reindex(ad_sc.obs_names)
 df_out.to_csv(args.positions_csv)
 
-ad_out = ad_sc[df_out["barcode"].tolist(), :].copy()
-
+ad_out = ad_sc.copy()
 ad_out.obsm.pop("reduction", None)
+ad_out.obsm["spatial"] = df_out[["pred_x", "pred_y"]].to_numpy().astype(float)
 
-ad_out.obsm["spatial"] = (
-    df_out[["pred_x", "pred_y"]]
-    .to_numpy()
-    .astype(float)
-)
+ad_out.write_h5ad(args.positions_adata, compression="gzip")
 
-ad_out.write_h5ad(
-    args.positions_adata,
-    compression="gzip",
-)
 
 # -------------------------------------- versions ----------------------------------
 
