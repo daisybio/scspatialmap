@@ -178,7 +178,6 @@ class Metrics:
 
             "g": {
                 "cosi_g",
-                "cosi_ct",
                 "cons_g",
                 "rmse_g",
                 "ssim_g",
@@ -189,6 +188,7 @@ class Metrics:
 
             "ct": {
                 "corr_ct",
+                "cosi_ct",
                 "cons_ct",
                 "agre_ct",
                 "cert_ct",
