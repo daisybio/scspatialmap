@@ -54,9 +54,6 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
 
-        # sc_rna and st are written as sparse-matrix triplets (matrix.mtx,
-        # genes.tsv, cells.tsv) under their own directory, per CytoSPACE's
-        # sparse matrix input convention.
         for dir in ("sc_rna", "st"):
             setattr(self, dir, Path(f"{self.prefix}_cytospace_{dir}"))
 
