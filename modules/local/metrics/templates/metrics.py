@@ -169,14 +169,16 @@ class Metrics:
                 "rmse-ct_s",
                 "euc-spot_s",
                 "hits_s",
-                "corr-g_s",
+                "cosi-g_s",
+                "cosi-ct_s",
                 "mae-c_s",
                 "mae-g_s",
                 "mae-ct_s",
             },
 
             "g": {
-                "corr_g",
+                "cosi_g",
+                "cosi_ct",
                 "cons_g",
                 "rmse_g",
                 "ssim_g",
@@ -637,7 +639,7 @@ class Metrics:
 
         return results
 
-    def structural_similarity_index(true_values: np.array, pred_values: np.array, C1: float = 0.01, C2: float = 0.03) -> np.array:
+    def structural_similarity_index(true_values: np.array, pred_values: np.array, C1: float = 0.01**2, C2: float = 0.03**2) -> np.array:
         """
         Compute the structural similarity index (SSIM) between true and predicted values.
 
@@ -663,8 +665,8 @@ class Metrics:
             variance_pred = np.var(pv, axis=1, keepdims=True)
             cov = np.mean((true_values - mean_gt) * (pv - mean_pred), axis=1, keepdims=True)
 
-            numerator = (2 * mean_gt * mean_pred + C1**2) * (2 * cov + C2**2)
-            denominator = (mean_gt**2 + mean_pred**2 + C1**2) * (variance_gt + variance_pred + C2**2)
+            numerator = (2 * mean_gt * mean_pred + C1) * (2 * cov + C2)
+            denominator = (mean_gt**2 + mean_pred**2 + C1) * (variance_gt + variance_pred + C2)
 
             tmp.append(np.squeeze(numerator / denominator, axis=1))
 
@@ -965,10 +967,12 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
         f"ssim_ct{suffix}": (Metrics.structural_similarity_index, (ct_gt_abun, cube["ct_abun"])),
         f"ssim_g{suffix}" : (Metrics.structural_similarity_index_g, (g_gt, cube["g"], args.n_top_genes, args.contribution_threshold)),
 
-        # repeated runs
-        f"corr_g{suffix}"  : (Metrics.cosine_similarity, (g_gt, cube["g"], 2)),
-        f"corr-g_s{suffix}": (Metrics.cosine_similarity, (g_gt, cube["g"], 1)),
+        f"cosi_g{suffix}"  : (Metrics.cosine_similarity, (g_gt, cube["g"], 2)),
+        f"cosi-g_s{suffix}": (Metrics.cosine_similarity, (g_gt, cube["g"], 1)),
+        f"cosi_ct{suffix}"  : (Metrics.cosine_similarity, (ct_gt, cube["ct"], 2)),
+        f"cosi-ct_s{suffix}": (Metrics.cosine_similarity, (ct_gt, cube["ct"], 1)),
 
+        # repeated runs
         f"cons_g{suffix}" : (Metrics.pearson_corr_over_axis, (cube["g"], 1)),
         f"cons_c{suffix}" : (Metrics.pearson_corr_over_axis, (cube["c"], 1)),
         f"cons_ct{suffix}": (Metrics.pearson_corr_over_axis, (cube["ct"], 1)),

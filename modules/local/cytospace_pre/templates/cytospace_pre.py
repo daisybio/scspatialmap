@@ -12,6 +12,7 @@ from pathlib import Path
 
 # main
 import anndata as ad
+import numpy as np
 import pandas as pd
 import re
 import scipy
@@ -80,7 +81,11 @@ def write_mtx(adata, outdir):
     """Write genes x cells sparse expression as matrix.mtx + genes.tsv + cells.tsv."""
     outdir.mkdir(parents=True, exist_ok=True)
     expr = adata.X.T if sp.issparse(adata.X) else sp.csr_matrix(adata.X.T)
-    sio.mmwrite(str(outdir / "matrix.mtx"), expr.tocoo())
+    expr = expr.tocoo()
+    # Cast unsigned dtypes so MatrixMarket is readable by R's Matrix::readMM.
+    if np.issubdtype(expr.dtype, np.unsignedinteger):
+        expr = expr.astype(np.int64)
+    sio.mmwrite(str(outdir / "matrix.mtx"), expr)
     pd.Series(adata.var_names).to_csv(outdir / "genes.tsv", sep="\t", header=False, index=False)
     pd.Series(adata.obs_names).to_csv(outdir / "cells.tsv", sep="\t", header=False, index=False)
 
