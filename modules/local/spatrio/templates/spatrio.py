@@ -167,7 +167,9 @@ ad_sp_pca = process_anndata(
     pca=True,
 )
 
-if "type" not in ad_sp.obs:
+if "cell_type" in ad_sp.obs:
+    ad_sp.obs["type"] = ad_sp.obs["cell_type"].astype(str)
+else:
     sc.pp.neighbors(ad_sp_pca)
     sc.tl.leiden(
         ad_sp_pca,
@@ -225,6 +227,16 @@ versions = {
     "${task.process}": {
         "python": platform.python_version(),
         "spatrio": meta.version("SpaTrio"),
+        "numpy": np.__version__,
+        "pandas": pd.__version__,
+        "scanpy": sc.__version__,
+        "anndata": ad.__version__,
+        "scipy": meta.version("scipy"),
+        "scikit-learn": meta.version("scikit-learn"),
+        "python-igraph": meta.version("igraph"),
+        "leidenalg": meta.version("leidenalg"),
+        "matplotlib": meta.version("matplotlib"),
+        "pot": meta.version("POT"),
     }
 }
 

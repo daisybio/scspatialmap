@@ -175,6 +175,7 @@ stem.seed_all(args.seed)
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
+# Auto-select sigma from spot spacing
 if args.sigma == -1:
     spatial_coords = np.asarray(ad_sp.obsm["spatial"])
     tree = KDTree(spatial_coords)

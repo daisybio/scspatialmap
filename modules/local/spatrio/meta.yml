@@ -46,6 +46,13 @@ output:
           pattern: "*.csv"
           ontologies:
             - edam: "http://edamontology.org/format_3752" # CSV format
+      - "*.h5ad":
+          type: file
+          description: AnnData object containing predicted spatial coordinates for each cell stored in
+            obsm['spatial'] (x, y).
+          pattern: "*.h5ad"
+          ontologies:
+            - edam: "http://edamontology.org/format_3590" # HDF5 format
   versions:
     - versions.yml:
         type: file
