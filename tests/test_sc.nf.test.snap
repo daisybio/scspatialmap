@@ -91,12 +91,6 @@
                 "sc/celltrek/test1/test1_seed1_celltrek_positions.h5ad",
                 "sc/celltrek/test1/test1_seed2_celltrek_positions.csv",
                 "sc/celltrek/test1/test1_seed2_celltrek_positions.h5ad",
-                "sc/cmap",
-                "sc/cmap/test1",
-                "sc/cmap/test1/test1_seed1_cmap_positions.csv",
-                "sc/cmap/test1/test1_seed1_cmap_positions.h5ad",
-                "sc/cmap/test1/test1_seed2_cmap_positions.csv",
-                "sc/cmap/test1/test1_seed2_cmap_positions.h5ad",
                 "sc/simo",
                 "sc/simo/test1",
                 "sc/simo/test1/test1_seed1_simo_positions.csv",
@@ -123,7 +117,7 @@
                 
             ]
         ],
-        "timestamp": "2026-09-14T11:41:19.352448646",
+        "timestamp": "2026-09-14T19:16:11.77824254",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.6"

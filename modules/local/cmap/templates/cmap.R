@@ -397,18 +397,61 @@ ad_out\$obsm\$update(
 
 ad_out\$write_h5ad(args\$positions_adata, compression = "gzip")
 
+
 ################################################
 ## SAVE VERSIONS
 ################################################
 
 r.version <- paste(R.version[["major"]], R.version[["minor"]], sep = ".")
-cmap.version <- as.character(packageVersion("CMAP"))
 
-writeLines(
-    c(
-        '"${task.process}":',
-        paste("r-base:", r.version),
-        paste("r-cmap:", cmap.version)
-    ),
-    "versions.yml"
+r_packages <- c(
+    "r-cmap" = "CMAP", "r-harmony" = "harmony", "r-rbibutils" = "rbibutils",
+    "r-rdpack" = "Rdpack", "r-pracma" = "pracma", "r-seurat" = "Seurat",
+    "r-seuratobject" = "SeuratObject", "r-reticulate" = "reticulate",
+    "r-e1071" = "e1071", "r-purrr" = "purrr", "r-dplyr" = "dplyr",
+    "r-proc" = "pROC", "r-rdist" = "rdist", "r-dbscan" = "dbscan",
+    "r-doparallel" = "doParallel", "r-foreach" = "foreach",
+    "r-clusterr" = "ClusterR", "r-irlba" = "irlba",
+    "r-data.table" = "data.table", "r-reshape2" = "reshape2",
+    "r-proxy" = "proxy", "r-circlize" = "circlize",
+    "r-getoptlong" = "GetoptLong", "r-globaloptions" = "GlobalOptions",
+    "r-remotes" = "remotes", "r-rcppparallel" = "RcppParallel",
+    "r-rfast" = "Rfast", "r-igraph" = "igraph", "r-magick" = "magick",
+    "bioconductor-complexheatmap" = "ComplexHeatmap",
+    "bioconductor-preprocesscore" = "preprocessCore",
+    "bioconductor-s4vectors" = "S4Vectors",
+    "bioconductor-iranges" = "IRanges", "bioconductor-lfa" = "lfa",
+    "bioconductor-limma" = "limma", "bioconductor-qvalue" = "qvalue"
 )
+
+r_versions <- vapply(
+    r_packages,
+    function(pkg) tryCatch(as.character(packageVersion(pkg)),
+                           error = function(e) "NOT FOUND"),
+    character(1)
+)
+
+py_versions <- reticulate::py_run_string("
+from importlib.metadata import version, PackageNotFoundError
+import platform
+
+names = ['numpy', 'scipy', 'pandas', 'anndata', 'scanpy', 'scikit-image',
+         'numba', 'umap-learn', 'joblib', 'torch', 'torchvision',
+         'opencv-python-headless', 'smfishhmrf']
+
+versions = {'python': platform.python_version()}
+for name in names:
+    try:
+        versions[name] = version(name)
+    except PackageNotFoundError:
+        versions[name] = 'NOT FOUND'
+")\$versions
+
+version_lines <- c(
+    paste0('"${task.process}":'),
+    paste0("    r-base: ", r.version),
+    paste0("    ", names(r_versions), ": ", r_versions),
+    paste0("    ", names(py_versions), ": ", unlist(py_versions))
+)
+
+writeLines(version_lines, "versions.yml")
