@@ -4,8 +4,8 @@ process SPATRIO {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://ghcr.io/askmadsen/scspatialmap-spatrio:1.0.0' :
-        'ghcr.io/askmadsen/scspatialmap-spatrio:1.0.0' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/b6/b668fbe3da539e6b92928a17dab9b13f176ce0019991626f01a02c587cb0a3e3/data' :
+        'community.wave.seqera.io/library/python_python-igraph_leidenalg_matplotlib_pruned:1909ca9bff4e1c04' }"
 
     input:
     tuple val(meta), path(single_cell), path(spatial), val(seed)
@@ -33,16 +33,9 @@ process SPATRIO {
     "${task.process}":
         python: \$(python3 -c 'import platform; print(platform.python_version())')
         spatrio: \$(python3 -c 'import spatrio; print(spatrio.__version__)')
-        numpy: \$(python3 -c 'from importlib.metadata import version; print(version("numpy"))')
-        pandas: \$(python3 -c 'from importlib.metadata import version; print(version("pandas"))')
-        scipy: \$(python3 -c 'from importlib.metadata import version; print(version("scipy"))')
-        scikit-learn: \$(python3 -c 'from importlib.metadata import version; print(version("scikit-learn"))')
-        scanpy: \$(python3 -c 'from importlib.metadata import version; print(version("scanpy"))')
-        anndata: \$(python3 -c 'from importlib.metadata import version; print(version("anndata"))')
         python-igraph: \$(python3 -c 'from importlib.metadata import version; print(version("python-igraph"))')
         leidenalg: \$(python3 -c 'from importlib.metadata import version; print(version("leidenalg"))')
         matplotlib: \$(python3 -c 'from importlib.metadata import version; print(version("matplotlib"))')
-        pot: \$(python3 -c 'from importlib.metadata import version; print(version("POT"))')
     END_VERSIONS
     """
 }

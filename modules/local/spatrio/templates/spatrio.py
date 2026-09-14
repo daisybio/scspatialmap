@@ -227,16 +227,9 @@ versions = {
     "${task.process}": {
         "python": platform.python_version(),
         "spatrio": meta.version("SpaTrio"),
-        "numpy": np.__version__,
-        "pandas": pd.__version__,
-        "scanpy": sc.__version__,
-        "anndata": ad.__version__,
-        "scipy": meta.version("scipy"),
-        "scikit-learn": meta.version("scikit-learn"),
         "python-igraph": meta.version("igraph"),
         "leidenalg": meta.version("leidenalg"),
         "matplotlib": meta.version("matplotlib"),
-        "pot": meta.version("POT"),
     }
 }
 

@@ -34,22 +34,27 @@ input:
         ontologies:
           - edam: "http://edamontology.org/format_3590" # HDF5 format
 output:
-  cell_x_pos:
+  csv:
     - - meta:
           type: map
           description: |
             Groovy Map containing sample information
             e.g. `[ id:'sample1' ]`
-      - "*.csv":
+      - "*_positions.csv":
           type: file
           description: Output file containing predicted x,y coordinates for each cell in CSV format
           pattern: "*.csv"
           ontologies:
             - edam: "http://edamontology.org/format_3752" # CSV format
-      - "*.h5ad":
+  adata:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1' ]`
+      - "*_positions.h5ad":
           type: file
-          description: AnnData object containing predicted spatial coordinates for each cell stored in
-            obsm['spatial'] (x, y).
+          description: AnnData object containing predicted spatial coordinates for each cell stored in obsm['spatial'] (x, y).
           pattern: "*.h5ad"
           ontologies:
             - edam: "http://edamontology.org/format_3590" # HDF5 format
