@@ -14,7 +14,7 @@ nextflow_pipeline {
             params {
                 outdir                 = "$outputDir"
                 input                  = 'https://github.com/nf-core/test-datasets/raw/refs/heads/scspatialmap/samplesheets/samplesheet_sc_single_sample.csv'
-                sc_tools               = 'stem,simo,celltrek'
+                sc_tools               = 'stem,simo,celltrek,spatrio'
                 tool                   = 'sc'
                 mode                   = 'map'
                 runs                   = 2
@@ -41,7 +41,7 @@ nextflow_pipeline {
             // stable_path: All files in ${params.outdir}/ with stable content
             def stable_path = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore', ignore: ['assign/*'])
             // files produced by the cell mapping tools that vary in predicted coordinates across systems
-            def tool_files = getAllFilesFromDir(params.outdir, relative: false, include: ['stem/*', 'simo/*', 'celltrek/*'])
+            def tool_files = getAllFilesFromDir(params.outdir, relative: false, include: ['stem/*', 'simo/*', 'celltrek/*', 'spatrio/*'])
 
             def tool_checks = tool_files.collect { file ->
                 if (file.name.endsWith(".csv")) {

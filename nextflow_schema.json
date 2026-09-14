@@ -226,14 +226,14 @@
                 "stem_sigma": {
                     "type": "number",
                     "description": "Bandwidth variance parameter (Sigma) for the RBF kernel.",
-                    "help_text": "Defaults to 3.0 if not set.",
-                    "default": 3
+                    "help_text": "Defaults to -1, which automatically calculates sigma as half the mean nearest neighbor distance of the spatial spots.",
+                    "default": -1
                 },
                 "stem_alpha": {
                     "type": "number",
                     "description": "Loss function balancing weight (Alpha) for domain adversarial alignment.",
-                    "help_text": "Defaults to 0.8 if not set.",
-                    "default": 0.8
+                    "help_text": "Defaults to 0.5 if not set.",
+                    "default": 0.5
                 },
                 "stem_mmdbatch": {
                     "type": "integer",
@@ -309,6 +309,56 @@
                     "description": ".",
                     "help_text": "Defaults to 1 if not set.",
                     "default": 1
+                }
+            }
+        },
+        "spatrio_options": {
+            "title": "SpaTrio options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marker-alt",
+            "description": "Configuration options for the SpaTrio spatial transcriptomics cell mapping tool.",
+            "properties": {
+                "spatrio_alpha": {
+                    "type": "number",
+                    "description": "Alignment tuning parameter controlling the balance between feature and spatial alignment.",
+                    "help_text": "Defaults to 0.1 if not set.",
+                    "default": 0.1
+                },
+                "spatrio_k": {
+                    "type": "integer",
+                    "description": "Number of nearest neighbors (k) used for constructing the spatial connectivity graph.",
+                    "help_text": "Defaults to 10 if not set.",
+                    "default": 10
+                },
+                "spatrio_n_components": {
+                    "type": "integer",
+                    "description": "Number of components used by SpaTrio during optimal transport alignment.",
+                    "help_text": "Defaults to 30 if not set.",
+                    "default": 30
+                },
+                "spatrio_top_num": {
+                    "type": "integer",
+                    "description": "Maximum number of cells that can be assigned to a single spatial spot.",
+                    "help_text": "Defaults to 20 if not set.",
+                    "default": 20
+                },
+                "spatrio_marker_use": {
+                    "type": "boolean",
+                    "description": "Use marker genes during SpaTrio input processing.",
+                    "help_text": "Defaults to false if not set.",
+                    "default": false
+                },
+                "spatrio_top_marker_num": {
+                    "type": "integer",
+                    "description": "Number of top marker genes used during SpaTrio input processing.",
+                    "help_text": "Defaults to 100 if not set.",
+                    "default": 100
+                },
+                "spatrio_spatial_resolution": {
+                    "type": "number",
+                    "description": "Leiden clustering resolution used to infer spatial spot types when spatial cell-type annotations are not provided.",
+                    "help_text": "Defaults to 0.4 if not set.",
+                    "default": 0.4
                 }
             }
         },
@@ -511,6 +561,9 @@
         },
         {
             "$ref": "#/$defs/simo_options"
+        },
+        {
+            "$ref": "#/$defs/spatrio_options"
         },
         {
             "$ref": "#/$defs/celltrek_options"

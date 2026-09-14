@@ -97,6 +97,12 @@
                 "sc/simo/test1/test1_seed1_simo_positions.h5ad",
                 "sc/simo/test1/test1_seed2_simo_positions.csv",
                 "sc/simo/test1/test1_seed2_simo_positions.h5ad",
+                "sc/spatrio",
+                "sc/spatrio/test1",
+                "sc/spatrio/test1/test1_seed1_spatrio_positions.csv",
+                "sc/spatrio/test1/test1_seed1_spatrio_positions.h5ad",
+                "sc/spatrio/test1/test1_seed2_spatrio_positions.csv",
+                "sc/spatrio/test1/test1_seed2_spatrio_positions.h5ad",
                 "sc/stem",
                 "sc/stem/test1",
                 "sc/stem/test1/test1_seed1_stem_positions.csv",
@@ -111,7 +117,7 @@
                 
             ]
         ],
-        "timestamp": "2026-08-20T13:41:51.062132471",
+        "timestamp": "2026-08-31T11:52:50.740591903",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "25.10.4"
@@ -168,11 +174,11 @@
             [
                 "test1_gt-sc-grid_c_metrics.csv:md5,3439c77ecc6371a551e4d2a5194b1fcf",
                 "test1_gt-sc-grid_ct_metrics.csv:md5,08fa236506f3b6874d538612d80122a4",
-                "test1_gt-sc-grid_g_metrics.csv:md5,56103f5fa618aa470206c31cfbc3d236",
+                "test1_gt-sc-grid_g_metrics.csv:md5,e68faeb663d8403f701f78b63dba2351",
                 "test1_gt-sc-grid_s_metrics.csv:md5,d2abf4624edeac6aed12c4b3f17c38a3",
                 "test1_random-sc-grid_c_metrics.csv:md5,9bfaa7cac7ad328372b25ccee184d92f",
                 "test1_random-sc-grid_ct_metrics.csv:md5,07135db3196e5e3c9b8740502446af40",
-                "test1_random-sc-grid_g_metrics.csv:md5,6d87fb1b92443137797875de6d207e69",
+                "test1_random-sc-grid_g_metrics.csv:md5,4f2f4e02e5ca7694f0af143b4a22de82",
                 "test1_random-sc-grid_s_metrics.csv:md5,48f0c6f47ab2e13d594461b60463f71b",
                 "test1_pseudospots.csv:md5,04472afe01bc4729588121594095cb03",
                 "test1_sc.h5ad:md5,1f1b001c0fcb33715a93a2611092ae77",
@@ -180,7 +186,7 @@
                 "test1_sp.h5ad:md5,f459baa69edf7f5599b20c86f8312ab4",
                 "test1_spot_gt.h5ad:md5,95b286e7da2edfc07a16625d41d0485b",
                 "test1_norm_value_summary.csv:md5,a8b291851aae24bc989fbe6539119935",
-                "test1_value_summary.csv:md5,3107f3268bc2bf420423a880fcb1d3d3",
+                "test1_value_summary.csv:md5,a8296446f26fe6b894046db03f91e858",
                 "test1_seed1_gt-sc-grid_assignment.h5ad:md5,86f3d3ed0598e4a0dc3b1a000887e55a",
                 "test1_seed1_random-sc-grid_assignment.h5ad:md5,7560b4f041bdbfc7895a1ce9973c54c2",
                 "test1_seed2_gt-sc-grid_assignment.h5ad:md5,86f3d3ed0598e4a0dc3b1a000887e55a",
@@ -191,7 +197,7 @@
                 "test1_seed2_random-sc_positions.h5ad:md5,abf5c15f1830d8f6ddaba14dd354f75d"
             ]
         ],
-        "timestamp": "2026-09-13T11:20:42.548240881",
+        "timestamp": "2026-09-14T07:41:39.502430567",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.6"
