@@ -50,11 +50,11 @@
             [
                 "test1_gt-sc-visium_c_metrics.csv:md5,519100917fb1dd04c2c487a4e0b7f233",
                 "test1_gt-sc-visium_ct_metrics.csv:md5,b468308982b5182d711dfb96c059af77",
-                "test1_gt-sc-visium_g_metrics.csv:md5,207c5d0a7bd430cb212692c626aaffcc",
+                "test1_gt-sc-visium_g_metrics.csv:md5,230471e0c940e8add17a06ae277aa3f3",
                 "test1_gt-sc-visium_s_metrics.csv:md5,adea05165cba2d859fa662cb887e5412",
                 "test1_random-sc-visium_c_metrics.csv:md5,f6b201c38b113003a0f5700762dbbc2a",
                 "test1_random-sc-visium_ct_metrics.csv:md5,c9dee1f1c797dd425aee0ef52dfcd6f2",
-                "test1_random-sc-visium_g_metrics.csv:md5,419d389e92abd97eb4931f8ff223674e",
+                "test1_random-sc-visium_g_metrics.csv:md5,2791a35058f150b558b73d4be79e6c61",
                 "test1_random-sc-visium_s_metrics.csv:md5,f4e2974f1b8327afc06c40e0d8eb40c6",
                 "test1_pseudospots.csv:md5,bbf4c0f5d6ecea9da67362816c9aedc8",
                 "test1_sc.h5ad:md5,df80cb10de573e2ddf1bc4d97fc32266",
@@ -62,7 +62,7 @@
                 "test1_sp.h5ad:md5,d23c4745cf15550f3b8f57752146544b",
                 "test1_spot_gt.h5ad:md5,246fd8f07c648008ad369248540c2104",
                 "test1_norm_value_summary.csv:md5,07ef2b53c9f718e5653af6379149ae2c",
-                "test1_value_summary.csv:md5,a9a18dbaa673446ea23926f3c97a4d08",
+                "test1_value_summary.csv:md5,2d32869e2e7bc7797803516a55ab31e8",
                 "test1_seed1_gt-sc-visium_assignment.h5ad:md5,58d5d269344c37796f52fa78c196b746",
                 "test1_seed1_random-sc-visium_assignment.h5ad:md5,0fc018138d8ca4770a62623a50ba58fe",
                 "test1_seed2_gt-sc-visium_assignment.h5ad:md5,58d5d269344c37796f52fa78c196b746",
@@ -73,7 +73,7 @@
                 "test1_seed2_random-sc_positions.h5ad:md5,3484e4860b5175e3e93ecb150da950f9"
             ]
         ],
-        "timestamp": "2026-09-13T11:24:01.687090153",
+        "timestamp": "2026-09-14T07:42:50.438652315",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.6"
@@ -168,11 +168,11 @@
             [
                 "test1_gt-sc-grid_c_metrics.csv:md5,3439c77ecc6371a551e4d2a5194b1fcf",
                 "test1_gt-sc-grid_ct_metrics.csv:md5,08fa236506f3b6874d538612d80122a4",
-                "test1_gt-sc-grid_g_metrics.csv:md5,56103f5fa618aa470206c31cfbc3d236",
+                "test1_gt-sc-grid_g_metrics.csv:md5,e68faeb663d8403f701f78b63dba2351",
                 "test1_gt-sc-grid_s_metrics.csv:md5,d2abf4624edeac6aed12c4b3f17c38a3",
                 "test1_random-sc-grid_c_metrics.csv:md5,9bfaa7cac7ad328372b25ccee184d92f",
                 "test1_random-sc-grid_ct_metrics.csv:md5,07135db3196e5e3c9b8740502446af40",
-                "test1_random-sc-grid_g_metrics.csv:md5,6d87fb1b92443137797875de6d207e69",
+                "test1_random-sc-grid_g_metrics.csv:md5,4f2f4e02e5ca7694f0af143b4a22de82",
                 "test1_random-sc-grid_s_metrics.csv:md5,48f0c6f47ab2e13d594461b60463f71b",
                 "test1_pseudospots.csv:md5,04472afe01bc4729588121594095cb03",
                 "test1_sc.h5ad:md5,1f1b001c0fcb33715a93a2611092ae77",
@@ -180,7 +180,7 @@
                 "test1_sp.h5ad:md5,f459baa69edf7f5599b20c86f8312ab4",
                 "test1_spot_gt.h5ad:md5,95b286e7da2edfc07a16625d41d0485b",
                 "test1_norm_value_summary.csv:md5,a8b291851aae24bc989fbe6539119935",
-                "test1_value_summary.csv:md5,3107f3268bc2bf420423a880fcb1d3d3",
+                "test1_value_summary.csv:md5,a8296446f26fe6b894046db03f91e858",
                 "test1_seed1_gt-sc-grid_assignment.h5ad:md5,86f3d3ed0598e4a0dc3b1a000887e55a",
                 "test1_seed1_random-sc-grid_assignment.h5ad:md5,7560b4f041bdbfc7895a1ce9973c54c2",
                 "test1_seed2_gt-sc-grid_assignment.h5ad:md5,86f3d3ed0598e4a0dc3b1a000887e55a",
@@ -191,7 +191,7 @@
                 "test1_seed2_random-sc_positions.h5ad:md5,abf5c15f1830d8f6ddaba14dd354f75d"
             ]
         ],
-        "timestamp": "2026-09-13T11:20:42.548240881",
+        "timestamp": "2026-09-14T07:41:39.502430567",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.6"
