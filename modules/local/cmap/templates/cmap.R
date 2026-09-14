@@ -116,7 +116,8 @@ Sys.setenv(
     OPENBLAS_NUM_THREADS = "1",
     MKL_NUM_THREADS = "1",
     BLIS_NUM_THREADS = "1",
-    NUMEXPR_NUM_THREADS = "1"
+    NUMEXPR_NUM_THREADS = "1",
+    NUMBA_CACHE_DIR = "./tmp/numba"
 )
 
 reticulate::use_python(Sys.which("python"), required = TRUE)
