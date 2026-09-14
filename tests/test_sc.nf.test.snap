@@ -50,11 +50,11 @@
             [
                 "test1_gt-sc-visium_c_metrics.csv:md5,519100917fb1dd04c2c487a4e0b7f233",
                 "test1_gt-sc-visium_ct_metrics.csv:md5,b468308982b5182d711dfb96c059af77",
-                "test1_gt-sc-visium_g_metrics.csv:md5,207c5d0a7bd430cb212692c626aaffcc",
+                "test1_gt-sc-visium_g_metrics.csv:md5,e5e20ad7272ce03fc6dd7d55cd1f0bb0",
                 "test1_gt-sc-visium_s_metrics.csv:md5,adea05165cba2d859fa662cb887e5412",
                 "test1_random-sc-visium_c_metrics.csv:md5,f6b201c38b113003a0f5700762dbbc2a",
                 "test1_random-sc-visium_ct_metrics.csv:md5,c9dee1f1c797dd425aee0ef52dfcd6f2",
-                "test1_random-sc-visium_g_metrics.csv:md5,419d389e92abd97eb4931f8ff223674e",
+                "test1_random-sc-visium_g_metrics.csv:md5,f4f22e259f5f866d676bfb989d64fe4b",
                 "test1_random-sc-visium_s_metrics.csv:md5,f4e2974f1b8327afc06c40e0d8eb40c6",
                 "test1_pseudospots.csv:md5,bbf4c0f5d6ecea9da67362816c9aedc8",
                 "test1_sc.h5ad:md5,df80cb10de573e2ddf1bc4d97fc32266",
@@ -62,7 +62,7 @@
                 "test1_sp.h5ad:md5,d23c4745cf15550f3b8f57752146544b",
                 "test1_spot_gt.h5ad:md5,246fd8f07c648008ad369248540c2104",
                 "test1_norm_value_summary.csv:md5,07ef2b53c9f718e5653af6379149ae2c",
-                "test1_value_summary.csv:md5,a9a18dbaa673446ea23926f3c97a4d08",
+                "test1_value_summary.csv:md5,f59c1103e38a29a3dceaa486114e0c31",
                 "test1_seed1_gt-sc-visium_assignment.h5ad:md5,58d5d269344c37796f52fa78c196b746",
                 "test1_seed1_random-sc-visium_assignment.h5ad:md5,0fc018138d8ca4770a62623a50ba58fe",
                 "test1_seed2_gt-sc-visium_assignment.h5ad:md5,58d5d269344c37796f52fa78c196b746",
@@ -73,7 +73,7 @@
                 "test1_seed2_random-sc_positions.h5ad:md5,3484e4860b5175e3e93ecb150da950f9"
             ]
         ],
-        "timestamp": "2026-09-13T11:24:01.687090153",
+        "timestamp": "2026-09-14T16:00:34.842835053",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.6"

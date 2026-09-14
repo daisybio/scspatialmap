@@ -689,11 +689,11 @@ class Metrics:
         """
 
         mean_counts = true_values.mean(axis=1)
-        top_mean_idx = np.argsort(mean_counts)[-n_top:]
+        top_mean_idx = np.argsort(mean_counts, kind="stable")[-n_top:]
 
         contribution = true_values / true_values.sum(axis=0)
         n_spots_above_threshold = (contribution > contribution_threshold).sum(axis=1)
-        top_contribution_idx = np.argsort(n_spots_above_threshold)[-n_top:]
+        top_contribution_idx = np.argsort(n_spots_above_threshold, kind="stable")[-n_top:]
 
         selected_idx = np.union1d(top_mean_idx, top_contribution_idx)
 
@@ -714,7 +714,7 @@ class Metrics:
         mean_counts = true_values.mean(axis=1)
         n_select = int(round(len(mean_counts) * pct))
 
-        return np.argsort(mean_counts)[:n_select]
+        return np.argsort(mean_counts, kind="stable")[:n_select]
 
     def structural_similarity_index_g(true_values: np.array, pred_values: np.array, n_top=50, contribution_threshold=0.001) -> np.array:
         """
