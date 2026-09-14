@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "spatrio"
+description: A module for mapping single-cell gene expression data onto spatial transcriptomics data using SpaTrio, predicting spatial coordinates for individual cells.
+keywords:
+  - single-cell
+  - spatial transcriptomics
+  - mapping
+tools:
+  - "stem":
+      description: "SpaTrio is a computational method for mapping single-cell transcriptomic data onto spatial transcriptomics data using optimal transport and spatial information."
+      homepage: "https://github.com/ZJUFanLab/SpaTrio"
+      documentation: "https://github.com/ZJUFanLab/SpaTrio"
+      tool_dev_url: "https://github.com/ZJUFanLab/SpaTrio"
+      doi: "10.1016/j.xgen.2023.100446"
+      licence: ["GPL-3.0-only"]
+      identifier: ""
+
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. `[ id:'sample1' ]`
+    - single_cell:
+        type: file
+        description: Single-cell gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+    - spatial:
+        type: file
+        description: Spatial gene expression data in h5ad format
+        pattern: "*.h5ad"
+        ontologies:
+          - edam: "http://edamontology.org/format_3590" # HDF5 format
+output:
+  csv:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1' ]`
+      - "*_positions.csv":
+          type: file
+          description: Output file containing predicted x,y coordinates for each cell in CSV format
+          pattern: "*.csv"
+          ontologies:
+            - edam: "http://edamontology.org/format_3752" # CSV format
+  adata:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1' ]`
+      - "*_positions.h5ad":
+          type: file
+          description: AnnData object containing predicted spatial coordinates for each cell stored in obsm['spatial'] (x, y).
+          pattern: "*.h5ad"
+          ontologies:
+            - edam: "http://edamontology.org/format_3590" # HDF5 format
+  versions:
+    - versions.yml:
+        type: file
+        description: File containing software version
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+
+authors:
+  - "@askmadsen"
+maintainers:
+  - "@askmadsen"

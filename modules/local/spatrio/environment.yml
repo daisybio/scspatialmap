@@ -1,0 +1,12 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - conda-forge::python=3.10
+  - conda-forge::python-igraph=0.10.8
+  - conda-forge::leidenalg=0.10.2
+  - conda-forge::matplotlib=3.5.2
+  - conda-forge::pyyaml=6.0.2
+  - bioconda::spatrio=1.0.0
