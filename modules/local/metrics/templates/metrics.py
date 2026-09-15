@@ -51,6 +51,7 @@ class Arguments:
         self.k_values = "${k_values}"
         self.n_top_genes="${n_top_genes}"
         self.contribution_threshold="${contribution_threshold}"
+        self.pct_least_abundant_genes="${pct_least_abundant_genes}"
 
         path_vars = {
             "predictions",
@@ -64,7 +65,8 @@ class Arguments:
             "mode",
             "k_values",
             "n_top_genes",
-            "contribution_threshold"
+            "contribution_threshold",
+            "pct_least_abundant_genes"
         }
 
         self.allowed_modes = {"sc", "spot", "both"}
@@ -103,6 +105,8 @@ class Arguments:
                     return int(value_str.strip())
                 elif input_str == "contribution_threshold":
                     return float(value_str.strip())
+                elif input_str == "pct_least_abundant_genes":
+                    return [float(p.strip()) for p in value_str.split(",") if p.strip()]
                 else:
                     return value_str.strip()
 
@@ -169,24 +173,28 @@ class Metrics:
                 "rmse-ct_s",
                 "euc-spot_s",
                 "hits_s",
-                "corr-g_s",
+                "cosi-g_s",
+                "cosi-ct_s",
                 "mae-c_s",
                 "mae-g_s",
                 "mae-ct_s",
             },
 
             "g": {
-                "corr_g",
+                "cosi_g",
                 "cons_g",
                 "rmse_g",
                 "ssim_g",
                 "mae_g",
                 "rmse-rr_g",
                 "mae-rr_g",
+                "cosi-la_g",
+                "rmse-la_g",
             },
 
             "ct": {
                 "corr_ct",
+                "cosi_ct",
                 "cons_ct",
                 "agre_ct",
                 "cert_ct",
@@ -197,6 +205,12 @@ class Metrics:
                 "mae-rr_ct",
             },
         }
+
+        one_hot_only_metrics = {"euc-sc_c", "euc-rr-sc_c"}
+        for metric_list in self.layers.values():
+            for metric in list(metric_list):
+                if metric not in one_hot_only_metrics:
+                    metric_list.add(f"{metric}_w")
 
         for layer_name, metric_list in self.layers.items():
             for metric in list(metric_list):
@@ -244,7 +258,7 @@ class Metrics:
         ])
 
     def assign_to_layer(self,metric_name,res):
-        lookup = re.sub(r'_\\d+\$', '', metric_name)
+        lookup = re.sub(r'-[0-9.]+%', '', metric_name)
         layer = self.metric_to_layer.get(lookup)
 
         if layer is None:
@@ -628,7 +642,7 @@ class Metrics:
 
         return results
 
-    def structural_similarity_index(true_values: np.array, pred_values: np.array, C1: float = 0.01, C2: float = 0.03) -> np.array:
+    def structural_similarity_index(true_values: np.array, pred_values: np.array, C1: float = 0.01**2, C2: float = 0.03**2) -> np.array:
         """
         Compute the structural similarity index (SSIM) between true and predicted values.
 
@@ -654,8 +668,8 @@ class Metrics:
             variance_pred = np.var(pv, axis=1, keepdims=True)
             cov = np.mean((true_values - mean_gt) * (pv - mean_pred), axis=1, keepdims=True)
 
-            numerator = (2 * mean_gt * mean_pred + C1**2) * (2 * cov + C2**2)
-            denominator = (mean_gt**2 + mean_pred**2 + C1**2) * (variance_gt + variance_pred + C2**2)
+            numerator = (2 * mean_gt * mean_pred + C1) * (2 * cov + C2)
+            denominator = (mean_gt**2 + mean_pred**2 + C1) * (variance_gt + variance_pred + C2)
 
             tmp.append(np.squeeze(numerator / denominator, axis=1))
 
@@ -675,15 +689,32 @@ class Metrics:
         """
 
         mean_counts = true_values.mean(axis=1)
-        top_mean_idx = np.argsort(mean_counts)[-n_top:]
+        top_mean_idx = np.argsort(mean_counts, kind="stable")[-n_top:]
 
         contribution = true_values / true_values.sum(axis=0)
         n_spots_above_threshold = (contribution > contribution_threshold).sum(axis=1)
-        top_contribution_idx = np.argsort(n_spots_above_threshold)[-n_top:]
+        top_contribution_idx = np.argsort(n_spots_above_threshold, kind="stable")[-n_top:]
 
         selected_idx = np.union1d(top_mean_idx, top_contribution_idx)
 
         return selected_idx
+
+    def select_least_abundant_genes(true_values, pct):
+        """
+        Select the pct fraction of genes with the lowest mean counts across spots.
+
+        Args:
+            true_values (Array): Gene x spot count matrix.
+            pct (float): Fraction (0-1) of least abundant genes to select.
+
+        Returns:
+            Array: Indices of the selected least abundant genes.
+        """
+
+        mean_counts = true_values.mean(axis=1)
+        n_select = int(round(len(mean_counts) * pct))
+
+        return np.argsort(mean_counts, kind="stable")[:n_select]
 
     def structural_similarity_index_g(true_values: np.array, pred_values: np.array, n_top=50, contribution_threshold=0.001) -> np.array:
         """
@@ -857,6 +888,8 @@ layer_to_idx = {
     'ct': ct_idx,
 }
 
+pct_gene_idx = {}
+
 # ground truth (cell)
 cell_x_ct = pd.crosstab(sc_gt.obs_names, sc_gt.obs["cell_type"]).loc[c_idx,ct_idx].values
 cell_x_gene = sp.csr_matrix(sc_gt[c_idx,g_idx].X)
@@ -927,7 +960,7 @@ for i, pred in enumerate(sorted_preds):
 
 def build_tasks(cube: dict, suffix: str = "") -> dict:
     """Build the metric tasks computable with probs and one_hot"""
-    return {
+    tasks = {
 
         # ground truth
         f"rmse_c{suffix}"    : (Metrics.rmse, (cube["c"],  c_gt, 1)),
@@ -956,10 +989,12 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
         f"ssim_ct{suffix}": (Metrics.structural_similarity_index, (ct_gt_abun, cube["ct_abun"])),
         f"ssim_g{suffix}" : (Metrics.structural_similarity_index_g, (g_gt, cube["g"], args.n_top_genes, args.contribution_threshold)),
 
-        # repeated runs
-        f"corr_g{suffix}"  : (Metrics.cosine_similarity, (g_gt, cube["g"], 2)),
-        f"corr-g_s{suffix}": (Metrics.cosine_similarity, (g_gt, cube["g"], 1)),
+        f"cosi_g{suffix}"  : (Metrics.cosine_similarity, (g_gt, cube["g"], 2)),
+        f"cosi-g_s{suffix}": (Metrics.cosine_similarity, (g_gt, cube["g"], 1)),
+        f"cosi_ct{suffix}"  : (Metrics.cosine_similarity, (ct_gt, cube["ct"], 2)),
+        f"cosi-ct_s{suffix}": (Metrics.cosine_similarity, (ct_gt, cube["ct"], 1)),
 
+        # repeated runs
         f"cons_g{suffix}" : (Metrics.pearson_corr_over_axis, (cube["g"], 1)),
         f"cons_c{suffix}" : (Metrics.pearson_corr_over_axis, (cube["c"], 1)),
         f"cons_ct{suffix}": (Metrics.pearson_corr_over_axis, (cube["ct"], 1)),
@@ -978,6 +1013,21 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
         f"cert_c{suffix}" : (Metrics.consensus_entropy, (cube["c"],)),
         f"cert_ct{suffix}": (Metrics.multi_label_consensus_entropy, (cube["ct_norm"],)),
     }
+
+    pct_gene_idx[f"ssim_g{suffix}"] = Metrics.select_informative_genes(
+        g_gt, n_top=args.n_top_genes, contribution_threshold=args.contribution_threshold
+    )
+
+    for pct in args.pct_least_abundant_genes or []:
+        gene_idx = Metrics.select_least_abundant_genes(g_gt, pct)
+        cosi_name = f"cosi-la-{pct*100}%_g{suffix}"
+        rmse_name = f"rmse-la-{pct*100}%_g{suffix}"
+        tasks[cosi_name] = (Metrics.cosine_similarity, (g_gt[gene_idx], cube["g"][:, gene_idx, :], 2))
+        tasks[rmse_name] = (Metrics.rmse, (cube["g"][:, gene_idx, :], g_gt[gene_idx], 1))
+        pct_gene_idx[cosi_name] = gene_idx
+        pct_gene_idx[rmse_name] = gene_idx
+
+    return tasks
 
 tasks = {}
 
@@ -1013,7 +1063,7 @@ elif args.mode == "sc":
         })
 
 for name, (func, inputs) in tasks.items():
-    base_name = re.sub(r'_\\d+\$', '', name)
+    base_name = re.sub(r'-[0-9.]+%', '', name)
     if base_name in args.metrics or name in args.metrics:
         result = func(*inputs)
         m.assign_to_layer(name,result)
@@ -1026,9 +1076,8 @@ for layer in list(m.layer_to_dict.keys()):
         res = m.layer_to_dict[layer][metric]
         idx = layer_to_idx[layer]
 
-        if metric == "ssim_g_w" or metric == "ssim_g":
-            gene_idx = Metrics.select_informative_genes(g_gt,n_top=args.n_top_genes, contribution_threshold=args.contribution_threshold)
-            idx = layer_to_idx['g'][gene_idx]
+        if metric in pct_gene_idx:
+            idx = layer_to_idx['g'][pct_gene_idx[metric]]
 
         if len(res.shape) == 2 and res.shape[0] == len(sorted_preds) and res.shape[1] == len(idx):
             tmp = DataFrame(res, columns=idx)

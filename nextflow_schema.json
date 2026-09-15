@@ -195,6 +195,13 @@
                     "type": "number",
                     "default": "0.001",
                     "description": "Minimum contribution threshold per spot to sort gene list for SSIM."
+                },
+                "pct_least_abundant_genes": {
+                    "type": "string",
+                    "default": "0.01,0.1,0.2",
+                    "description": "Comma-separated list of percentages (0-1) of least abundant genes (by mean count) to additionally compute cosine similarity and RMSE for.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^(0|1|0?\\.[0-9]+)(,(0|1|0?\\.[0-9]+))*$"
                 }
             }
         },

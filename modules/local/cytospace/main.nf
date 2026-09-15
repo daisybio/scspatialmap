@@ -24,10 +24,15 @@ process CYTOSPACE {
     export NUMBA_CACHE_DIR=\$PWD/numba_cache
     mkdir -p \$NUMBA_CACHE_DIR
 
+    # CytoSpace's internal Seurat v3 cell-type-fraction step uses future::plan()
+    # for parallelism, which by default caps exported globals at 500 MiB and
+    # errors out on larger scRNA references. Lift that cap.
+    export R_FUTURE_GLOBALS_MAXSIZE=Inf
+
     cytospace \
-        --scRNA-path ${sc_rna} \
+        --scRNA-path ${sc_rna}/matrix.mtx \
         --cell-type-path ${cell_type} \
-        --st-path ${st} \
+        --st-path ${st}/matrix.mtx \
         --coordinates-path ${coordinates} \
         --solver-method lap_CSPR \
         --seed ${seed} \
