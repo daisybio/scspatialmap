@@ -418,6 +418,88 @@
                 }
             }
         },
+        "cmap_options": {
+            "title": "CMAP options",
+            "type": "object",
+            "fa_icon": "fas fa-project-diagram",
+            "description": "Configuration options for the CMAP HMRF based spatial domain clustering and cell to spot mapping tool.",
+            "properties": {
+                "cmap_spatial_network_k": {
+                    "type": "integer",
+                    "description": "Number of nearest neighbors used to build the spatial kNN network.",
+                    "help_text": "Defaults to 4 if not set. Use 4 for square grid data and 6 for hexagonal grid data (e.g. Visium)",
+                    "default": 4
+                },
+                "cmap_maximum_distance": {
+                    "type": "number",
+                    "description": "Maximum distance allowed between neighbors in the spatial kNN network.",
+                    "help_text": "Defaults to -1, which auto computes the threshold as 1.5x the mean nearest neighbor spot distance of the input spatial data.",
+                    "default": -1
+                },
+                "cmap_gene_det_in_min_cells": {
+                    "type": "integer",
+                    "description": "Minimum number of cells a gene must be detected in to pass QC filtering.",
+                    "help_text": "Defaults to 5 if not set.",
+                    "default": 5
+                },
+                "cmap_min_det_genes_per_cell": {
+                    "type": "integer",
+                    "description": "Minimum number of genes that must be detected in a cell to pass QC filtering.",
+                    "help_text": "Defaults to 10 if not set.",
+                    "default": 10
+                },
+                "cmap_cluster_k": {
+                    "type": "integer",
+                    "description": "Number of spatial domains to identify via HMRF clustering.",
+                    "help_text": "Defaults to 6 if not set.",
+                    "default": 6
+                },
+                "cmap_beta": {
+                    "type": "number",
+                    "description": "HMRF spatial smoothing strength selected from the precomputed beta results.",
+                    "help_text": "Defaults to 45 if not set. CMAP computes results for beta=0 and beta=45 only; beta=0 is recommended for tumor like tissue with sharp domain boundaries, beta=45 for non tumor tissue with smoother spatial structure. Any other value is rejected at runtime.",
+                    "default": 45,
+                    "enum": [0, 45]
+                },
+                "cmap_cross_para": {
+                    "type": "integer",
+                    "description": "Number of cross validation folds used when tuning the SVM domain prediction model.",
+                    "help_text": "Defaults to 4 if not set.",
+                    "default": 4
+                },
+                "cmap_num_epochs": {
+                    "type": "integer",
+                    "description": "Training epochs for the cell to spot optimal transport mapping step.",
+                    "help_text": "Defaults to 2000 if not set.",
+                    "default": 2000
+                },
+                "cmap_para_distance": {
+                    "type": "number",
+                    "description": "Weight given to expression pattern similarity in the cell to spot mapping objective.",
+                    "help_text": "Defaults to 1.0 if not set.",
+                    "default": 1.0
+                },
+                "cmap_para_density": {
+                    "type": "number",
+                    "description": "Weight given to cellular spatial density in the cell to spot mapping objective.",
+                    "help_text": "Defaults to 1.0 if not set. Set to 0 to disable the density term for tissue with extreme, uneven cell density",
+                    "default": 1.0
+                },
+                "cmap_spatial_type": {
+                    "type": "string",
+                    "description": "Geometry of the input spatial assay, used to set neighbor counting defaults for exact cell placement.",
+                    "help_text": "Defaults to 'singlecell_level' if not set. Use 'honeycomb' for hexagonal grid assays (e.g. Visium), 'square' for square grid assays, or 'singlecell_level' for single cell resolution data.",
+                    "default": "square",
+                    "enum": ["honeycomb", "square", "singlecell_level"]
+                },
+                "cmap_radius": {
+                    "type": "number",
+                    "description": "Jitter radius applied when placing a cell whose assigned spot has no usable spatial neighbor structure.",
+                    "help_text": "Defaults to 50 if not set. Recommended setting: half of the spot diameter for Visium assays, or half of the grid spacing for grid based assays.",
+                    "default": 50
+                }
+            }
+        },
         "institutional_config_options": {
             "title": "Institutional config options",
             "type": "object",
@@ -567,6 +649,9 @@
         },
         {
             "$ref": "#/$defs/celltrek_options"
+        },
+        {
+            "$ref": "#/$defs/cmap_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

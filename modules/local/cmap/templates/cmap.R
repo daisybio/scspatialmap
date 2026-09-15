@@ -1,0 +1,457 @@
+#!/usr/bin/env Rscript
+
+################################################
+## HELPER FUNCTIONS
+################################################
+
+get_cli_flag <- function(args_str, flag_name, default, type = "character") {
+    tokens <- unlist(strsplit(trimws(args_str), "[ \t\n\r]+"))
+    target <- paste0("--", flag_name)
+
+    idx <- which(tokens == target)
+    if (length(idx) > 0 && idx[1] < length(tokens)) {
+        raw <- tokens[idx[1] + 1]
+        if (raw == "null" || raw == "" || is.na(raw)) return(default)
+        return(switch(type,
+            integer   = as.integer(raw),
+            numeric   = as.numeric(raw),
+            logical   = tolower(raw) == "true",
+            raw
+        ))
+    }
+    return(default)
+}
+
+py_seed_fn <- function(seed) {
+    reticulate::py_run_string(paste0(
+        "import random, numpy as np
+random.seed(", seed, ")
+np.random.seed(", seed, ")
+try:
+    import torch
+    torch.manual_seed(", seed, ")
+    torch.cuda.manual_seed_all(", seed, ")
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+except ImportError:
+    pass
+"
+    ))
+}
+
+
+################################################
+## REQUIREMENTS AND LIBRARIES
+################################################
+
+options(stringsAsFactors = FALSE)
+
+library(CMAP)
+library(Seurat)
+library(reticulate)
+library(e1071)
+library(purrr)
+library(dplyr)
+library(preprocessCore)
+library(smfishHmrf)
+library(Giotto)
+
+################################################
+## USE PARAMETERS FROM NEXTFLOW
+################################################
+
+ext_args_string <- "$task.ext.args"
+
+args <- list(
+     # ── Nextflow channel inputs ──────────────────────────────────────────────
+    prefix  = if ("$task.ext.prefix" != "null") "$task.ext.prefix" else "$meta.id",
+    sc_path = "$single_cell",
+    sp_path = "$spatial",
+    seed    = as.integer("$seed"),
+
+    # ── spatial network (createSpatialNetwork) ──────────────────────────────
+    spatial_network_k  = get_cli_flag(ext_args_string, "spatial_network_k", 4L,  "integer"),
+    maximum_distance   = get_cli_flag(ext_args_string, "maximum_distance",  -1, "numeric"),
+
+    # ── QC filtering (filterGiotto) — dataset-scale dependent ───────────────
+    gene_det_in_min_cells  = get_cli_flag(ext_args_string, "gene_det_in_min_cells",  5L,  "integer"),
+    min_det_genes_per_cell = get_cli_flag(ext_args_string, "min_det_genes_per_cell", 10L, "integer"),
+
+    # ── HMRF clustering (doHMRF / addHMRF) ──────────────────────────────────
+    cluster_k = get_cli_flag(ext_args_string, "cluster_k", 6L, "integer"),
+    beta      = get_cli_flag(ext_args_string, "beta",      45, "numeric"),
+
+    # ── SVM domain prediction (tune_parameter) ──────────────────────────────
+    cross_para = get_cli_flag(ext_args_string, "cross_para", 4L, "integer"),
+
+    # ── cell-to-spot mapping (map_cell_to_spot) ─────────────────────────────
+    num_epochs    = get_cli_flag(ext_args_string, "num_epochs",    2000L, "integer"),
+    para_distance = get_cli_flag(ext_args_string, "para_distance", 1.0,   "numeric"),
+    para_density  = get_cli_flag(ext_args_string, "para_density",  1.0,   "numeric"),
+
+    # ── exact cell location (spatial_relation_all / calculate_cell_location) ─
+    spatial_type = get_cli_flag(ext_args_string, "spatial_type", "square"),
+    radius       = get_cli_flag(ext_args_string, "radius",        50, "numeric")
+)
+
+# Output paths
+args\$positions_csv <- paste0(args\$prefix, "_seed", args\$seed, "_cmap_positions.csv")
+args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_cmap_positions.h5ad")
+
+################################################
+## VALIDATE INPUTS
+################################################
+
+if (!file.exists(args\$sc_path)) stop(paste0(args\$sc_path, " is not a valid file"))
+if (!file.exists(args\$sp_path)) stop(paste0(args\$sp_path, " is not a valid file"))
+
+################################################
+## ENVIRONMENT AND SEED SETTING
+################################################
+
+Sys.setenv(
+    PYTHONHASHSEED = args\$seed,
+    `_JAVA_OPTIONS` = "-Xms4g -Xmx8g",
+    OMP_NUM_THREADS = "1",
+    OPENBLAS_NUM_THREADS = "1",
+    MKL_NUM_THREADS = "1",
+    BLIS_NUM_THREADS = "1",
+    NUMEXPR_NUM_THREADS = "1",
+    NUMBA_CACHE_DIR = "./tmp/numba"
+)
+
+reticulate::use_python(Sys.which("python"), required = TRUE)
+set.seed(args\$seed)
+py_seed_fn(args\$seed)
+
+################################################
+## LOAD PYTHON MODULES
+################################################
+
+ad <- reticulate::import("anndata")
+np <- reticulate::import("numpy")
+sp <- reticulate::import("scipy.sparse")
+python_path <- reticulate::py_config()\$python
+
+################################################
+## LOAD INPUT DATA
+################################################
+
+ad_sc <- ad\$read_h5ad(args\$sc_path)
+ad_sp <- ad\$read_h5ad(args\$sp_path)
+
+sc_counts <- t(as.matrix(ad_sc\$X))
+rownames(sc_counts) <- as.character(ad_sc\$var_names\$to_list())
+colnames(sc_counts) <- as.character(ad_sc\$obs_names\$to_list())
+
+sc_meta <- as.data.frame(ad_sc\$obs)
+rownames(sc_meta) <- as.character(ad_sc\$obs_names\$to_list())
+
+sp_counts <- t(as.matrix(ad_sp\$X))
+rownames(sp_counts) <- as.character(ad_sp\$var_names\$to_list())
+colnames(sp_counts) <- as.character(ad_sp\$obs_names\$to_list())
+
+spatial_location <- as.data.frame(ad_sp\$obsm[["spatial"]])
+colnames(spatial_location) <- c("x", "y")
+rownames(spatial_location) <- as.character(ad_sp\$obs_names\$to_list())
+
+if (args\$maximum_distance == -1) {
+    coords <- as.matrix(spatial_location[, c("x", "y")])
+    d <- as.matrix(dist(coords))
+    diag(d) <- Inf
+    mean_nn <- mean(apply(d, 1, min))
+    args\$maximum_distance <- 1.5 * mean_nn
+}
+
+sc_counts <- sc_counts[rowSums(sc_counts) > 0, , drop = FALSE]
+sp_counts <- sp_counts[rowSums(sp_counts) > 0, , drop = FALSE]
+
+sc_norm <- as.matrix(log1p(
+    sweep(sc_counts, 2, Matrix::colSums(sc_counts), "/") * 1e4
+))
+
+st_norm <- log1p(
+    sweep(sp_counts, 2, Matrix::colSums(sp_counts), "/") * 1e4
+)
+
+################################################
+## SPATIAL CLUSTERING (HMRF)
+################################################
+
+hmrf_folder <- "hmrf_output"
+if (!file.exists(hmrf_folder)) dir.create(hmrf_folder, recursive = TRUE)
+
+instrs <- createGiottoInstructions(
+    save_plot = FALSE,
+    show_plot = FALSE,
+    return_plot = FALSE,
+    python_path = python_path,
+    save_dir = hmrf_folder
+)
+
+spatial_obj <- createGiottoObject(
+    raw_exprs = sp_counts,
+    spatial_locs = spatial_location[, c("x", "y")],
+    instructions = instrs,
+    cell_metadata = spatial_location
+)
+
+spatial_obj <- filterGiotto(
+    gobject = spatial_obj,
+    expression_threshold = 1,
+    gene_det_in_min_cells = args\$gene_det_in_min_cells,
+    min_det_genes_per_cell = args\$min_det_genes_per_cell,
+    expression_values = "raw",
+    verbose = TRUE
+)
+
+spatial_obj <- normalizeGiotto(
+    gobject = spatial_obj,
+    scalefactor = 6000,
+    verbose = TRUE
+)
+
+spatial_obj <- createSpatialNetwork(
+    gobject = spatial_obj,
+    method = "kNN",
+    k = args\$spatial_network_k,
+    maximum_distance_knn = args\$maximum_distance,
+    minimum_k = 1,
+    name = "KNN_network"
+)
+
+kmtest <- binSpect(
+    spatial_obj,
+    calc_hub = TRUE,
+    hub_min_int = 5,
+    spatial_network_name = "KNN_network"
+)
+
+spatial_genes_selected <- hmrf_spatial_gene(
+    spatial_obj,
+    kmtest,
+    k = args\$cluster_k
+)
+
+
+HMRF_spatial_genes <- doHMRF(
+    gobject = spatial_obj,
+    expression_values = "scaled",
+    spatial_genes = spatial_genes_selected,
+    k = args\$cluster_k,
+    spatial_network_name = "KNN_network",
+    betas = c(0, 45, 2),
+    python_path = python_path,
+    output_folder = file.path(hmrf_folder, "Spatial_genes/SG_topgenes_elbow_k_scaled"),
+    seed = args\$seed
+)
+
+spatial_obj <- addHMRF(
+    gobject = spatial_obj,
+    HMRFoutput = HMRF_spatial_genes,
+    k = args\$cluster_k,
+    betas_to_add = args\$beta,
+    hmrf_name = "HMRF"
+)
+
+hmrf_col <- paste0("HMRF_k", args\$cluster_k, "_b.", args\$beta)
+
+spatial_location <- spatial_location[
+    as.data.frame(spatial_obj@cell_metadata)[["cell_ID"]],
+    ,
+    drop = FALSE
+]
+
+spatial_location <- cbind(
+    spatial_location,
+    HMRF_cluster = spatial_obj@cell_metadata[[hmrf_col]]
+)
+
+st_norm <- st_norm[, rownames(spatial_location), drop = FALSE]
+
+################################################
+## CELL DOMAIN PREDICTION (SVM)
+################################################
+
+matrix <- data_to_transform(
+    sc_norm,
+    st_norm,
+    spatial_genes_selected,
+    batch = TRUE,
+    pca_method = "prcomp_irlba",
+    npc = min(20L, length(spatial_genes_selected) - 1L)
+)
+
+train_set <- cbind(
+    as.data.frame(t(matrix[, colnames(st_norm), drop = FALSE])),
+    label = spatial_location\$HMRF_cluster
+)
+
+test_set <- as.data.frame(t(matrix[, colnames(sc_norm), drop = FALSE]))
+train_set\$label <- as.factor(train_set\$label)
+
+parameters <- tune_parameter(
+    train_set,
+    test_set,
+    kernel = "radial",
+    scale = TRUE,
+    class.weight = TRUE,
+    verbose = TRUE,
+    cross_para = args\$cross_para
+)
+
+cross_key <- paste0("cross_", args\$cross_para)
+
+pred_st_svm <- PredictDomain(
+    train_set,
+    test_set,
+    cost = parameters[[cross_key]][["cost"]],
+    gamma = parameters[[cross_key]][["gamma"]],
+    st_svm = TRUE,
+    verbose = FALSE
+)
+
+pred_sc_svm <- PredictDomain(
+    train_set,
+    test_set,
+    cost = parameters[[cross_key]][["cost"]],
+    gamma = parameters[[cross_key]][["gamma"]],
+    scale = TRUE,
+    verbose = TRUE
+)
+
+################################################
+## CELL TO SPOT MAPPING
+################################################
+
+
+cell_spot_map <- map_cell_to_spot(
+            sc_norm = sc_norm,
+            sc_meta = sc_meta,
+            st_norm = st_norm,
+            spatial_location = spatial_location,
+            pred_sc_svm = pred_sc_svm,
+            pred_st_svm = pred_st_svm,
+            python_path = python_path,
+            batch = TRUE,
+            num_epochs = args\$num_epochs,
+            para_distance = args\$para_distance,
+            para_density = args\$para_density
+        )
+
+################################################
+## CALCULATE CELL LOCATIONS
+################################################
+
+spot_neigh_list <- spatial_relation_all(
+    spatial_location,
+    spatial_data_type = args\$spatial_type
+)
+
+sc_meta_coord <- calculate_cell_location(
+    cell_spot_map = cell_spot_map,
+    st_meta = spatial_location,
+    sc_meta = sc_meta,
+    sc_norm = sc_norm,
+    st_norm = st_norm,
+    parallel = FALSE,
+    batch = TRUE,
+    spot_neigh_list = spot_neigh_list,
+    radius = args\$radius
+)
+
+################################################
+## SAVE RESULTS
+################################################
+
+df_out <- data.frame(
+    barcode = rownames(sc_meta_coord),
+    pred_x = sc_meta_coord[["pred_loc_x"]],
+    pred_y = sc_meta_coord[["pred_loc_y"]],
+    row.names = NULL
+)
+
+write.csv(df_out, file = args\$positions_csv, row.names = FALSE)
+
+X_out <- t(sc_counts[, df_out\$barcode, drop = FALSE])
+X_sparse <- sp\$csr_matrix(X_out)
+
+obs_out <- sc_meta[df_out\$barcode, , drop = FALSE]
+obs_out[["X"]] <- df_out\$pred_x
+obs_out[["Y"]] <- df_out\$pred_y
+
+var_out <- data.frame(row.names = rownames(sc_counts))
+
+ad_out <- ad\$AnnData(
+    X = X_sparse,
+    obs = obs_out,
+    var = var_out
+)
+
+spatial_matrix <- as.matrix(df_out[, c("pred_x", "pred_y")])
+dimnames(spatial_matrix) <- NULL
+
+ad_out\$obsm\$update(
+    spatial = np\$array(spatial_matrix, dtype = np\$float64)
+)
+
+ad_out\$write_h5ad(args\$positions_adata, compression = "gzip")
+
+
+################################################
+## SAVE VERSIONS
+################################################
+
+r.version <- paste(R.version[["major"]], R.version[["minor"]], sep = ".")
+
+r_packages <- c(
+    "r-cmap" = "CMAP", "r-harmony" = "harmony", "r-rbibutils" = "rbibutils",
+    "r-rdpack" = "Rdpack", "r-pracma" = "pracma", "r-seurat" = "Seurat",
+    "r-seuratobject" = "SeuratObject", "r-reticulate" = "reticulate",
+    "r-e1071" = "e1071", "r-purrr" = "purrr", "r-dplyr" = "dplyr",
+    "r-proc" = "pROC", "r-rdist" = "rdist", "r-dbscan" = "dbscan",
+    "r-doparallel" = "doParallel", "r-foreach" = "foreach",
+    "r-clusterr" = "ClusterR", "r-irlba" = "irlba",
+    "r-data.table" = "data.table", "r-reshape2" = "reshape2",
+    "r-proxy" = "proxy", "r-circlize" = "circlize",
+    "r-getoptlong" = "GetoptLong", "r-globaloptions" = "GlobalOptions",
+    "r-remotes" = "remotes", "r-rcppparallel" = "RcppParallel",
+    "r-rfast" = "Rfast", "r-igraph" = "igraph", "r-magick" = "magick",
+    "bioconductor-complexheatmap" = "ComplexHeatmap",
+    "bioconductor-preprocesscore" = "preprocessCore",
+    "bioconductor-s4vectors" = "S4Vectors",
+    "bioconductor-iranges" = "IRanges", "bioconductor-lfa" = "lfa",
+    "bioconductor-limma" = "limma", "bioconductor-qvalue" = "qvalue"
+)
+
+r_versions <- vapply(
+    r_packages,
+    function(pkg) tryCatch(as.character(packageVersion(pkg)),
+                           error = function(e) "NOT FOUND"),
+    character(1)
+)
+
+py_versions <- reticulate::py_run_string("
+from importlib.metadata import version, PackageNotFoundError
+import platform
+
+names = ['numpy', 'scipy', 'pandas', 'anndata', 'scanpy', 'scikit-image',
+         'numba', 'umap-learn', 'joblib', 'torch', 'torchvision',
+         'opencv-python-headless', 'smfishhmrf']
+
+versions = {'python': platform.python_version()}
+for name in names:
+    try:
+        versions[name] = version(name)
+    except PackageNotFoundError:
+        versions[name] = 'NOT FOUND'
+")\$versions
+
+version_lines <- c(
+    paste0('"${task.process}":'),
+    paste0("    r-base: ", r.version),
+    paste0("    ", names(r_versions), ": ", r_versions),
+    paste0("    ", names(py_versions), ": ", unlist(py_versions))
+)
+
+writeLines(version_lines, "versions.yml")
