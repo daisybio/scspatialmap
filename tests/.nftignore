@@ -3,6 +3,8 @@ pipeline_info/*.{html,json,txt,yml}
 sc/stem/**
 sc/simo/**
 sc/celltrek/**
+sc/spatrio/**
+sc/cmap/**
 spot/polyomino/*/*.h5ad
 spot/graphst/*/*.h5ad
 **/*.png
