@@ -28,6 +28,34 @@ from typing import Tuple, Literal
 
 # ------------------------------------- functions ----------------------------------
 
+def sanitize_nullable_strings(adata: AnnData) -> AnnData:
+    """
+    Cast obs/var indices and any pandas nullable 'string'-dtype columns
+    (incl. in `.raw.var`) back to plain object dtype in place. Input files
+    read here may carry the newer 'nullable-string-array' h5ad encoding,
+    which anndata < 0.11 (still used by several downstream tools/containers
+    in this pipeline) cannot read. Casting back to plain strings here keeps
+    every output of this module readable by older anndata, instead of
+    opting in to writing nullable strings (`ad.settings.allow_write_nullable_strings`)
+    and pushing the incompatibility downstream.
+    """
+    def _fix_frame(df: pd.DataFrame) -> pd.DataFrame:
+        df.index = df.index.astype(str)
+        for col in df.columns:
+            if isinstance(df[col].dtype, pd.StringDtype):
+                df[col] = df[col].astype(object)
+        return df
+
+    adata.obs = _fix_frame(adata.obs)
+    adata.var = _fix_frame(adata.var)
+
+    if adata.raw is not None:
+        raw_adata = adata.raw.to_adata()
+        raw_adata.var = _fix_frame(raw_adata.var)
+        adata.raw = raw_adata
+
+    return adata
+
 class Arguments:
     """Parses the input arguments coming from nextflow"""
 
@@ -754,6 +782,7 @@ if args.ground_truth is not None:
     raise NotImplementedError("Inferring ground truth from the user's input is not yet implemented.")
 else:
     adata = ad.read_h5ad(args.spatial)
+    sanitize_nullable_strings(adata)
     if not issparse(adata.X):
         adata.X = csr_matrix(adata.X)
 
