@@ -151,8 +151,8 @@ class Metrics:
 
         self.layers = {
             "c": {
-                "corr_c",
-                "cons_c",
+                "pear_c",
+                "pear-rr_c",
                 "agre_c",
                 "cert_c",
                 "rmse_c",
@@ -182,7 +182,8 @@ class Metrics:
 
             "g": {
                 "cosi_g",
-                "cons_g",
+                "pear_g",
+                "pear-rr_g",
                 "rmse_g",
                 "ssim_g",
                 "mae_g",
@@ -193,9 +194,9 @@ class Metrics:
             },
 
             "ct": {
-                "corr_ct",
+                "pear_ct",
                 "cosi_ct",
-                "cons_ct",
+                "pear-rr_ct",
                 "agre_ct",
                 "cert_ct",
                 "rmse_ct",
@@ -266,6 +267,10 @@ class Metrics:
 
         self.layer_to_dict[layer][metric_name] = res
 
+    # some of the metrics were adopted from https://github.com/daisybio/Tangram_Refinement_Strategies/blob/5e9eae39cace605d0563563c6df1a49c11651abf/benchmarking/metrics.py
+
+    # Correctness
+
     def euclidean_spot(c_cube: np.array, c_gt: np.array, dist_matrix: np.array, axis: Literal[1, 2] = 2) -> np.array:
         """
         Computes the Euclidean distance between cell’s mapped and true postion. This metric only is
@@ -311,71 +316,85 @@ class Metrics:
 
         return np.array(tmp)
 
-    # ---- mae/rmse gt ----
+    # ---- mae/rmse/pearson comparison ----
 
-    def _mae_reduce(diff: np.array, axis: int) -> np.array:
-        return np.mean(np.abs(diff), axis=axis)
+    def _mae(a: np.array, b: np.array, axis: int) -> np.array:
+        return np.mean(np.abs(a - b), axis=axis)
 
-    def _rmse_reduce(diff: np.array, axis: int) -> np.array:
-        return np.sqrt(np.mean(diff**2, axis=axis))
+    def _rmse(a: np.array, b: np.array, axis: int) -> np.array:
+        return np.sqrt(np.mean((a - b)**2, axis=axis))
 
-    def _error_vs_gt(cube: np.array, gt: np.array, axis: Literal[0, 1], reduce: Callable) -> np.array:
+    def _pearson(a: np.array, b: np.array, axis: int) -> np.array:
+        """Pearson correlation between two arrays, per entity on the axis not compared over."""
+        if axis == 0:
+            a, b = a.T, b.T
+        a_c = a - a.mean(axis=1, keepdims=True)
+        b_c = b - b.mean(axis=1, keepdims=True)
+        return (a_c * b_c).sum(axis=1) / np.sqrt((a_c**2).sum(axis=1) * (b_c**2).sum(axis=1))
+
+    # ---- mae/rmse/pearson gt ----
+
+    def _pred_vs_gt(cube: np.array, gt: np.array, axis: Literal[0, 1], pair_fn: Callable) -> np.array:
         """
-        Generic per-run pointwise error between predictions and ground truth.
+        Generic per-run pointwise comparison between predictions and ground truth.
         Args:
             cube (Array): Predictions (r,i,j)
             gt (Array): Ground truth (i,j)
-            axis (int): Axis to take the mean from.
-            reduce (Callable): (diff, axis) -> reduced array; _mae_reduce or _rmse_reduce
+            axis (int): Axis to compare over.
+            pair_fn (Callable): (a, b, axis) -> comparison array; _mae, _rmse, or _pearson
         Returns:
-            Array: Error for a given axis (r, ...)
+            Array: Comparison for a given axis (r, ...)
         Example:
             gt: cell x spot, cube: run x cell x spot, axis = 0 => run x spot
             gt: cell x spot, cube: run x cell x spot, axis = 1 => run x cell
             gt: gene x spot, cube: run x gene x spot, axis = 1 => run x gene
         """
-        return np.array([reduce(gt - cube[run], axis) for run in range(cube.shape[0])])
+        return np.array([pair_fn(gt, cube[run], axis) for run in range(cube.shape[0])])
 
-    def rmse(cube: np.array, gt: np.array, axis: Literal[0, 1]) -> np.array:
-        """Compute RMSE for every spot/cell. See _error_vs_gt for shape semantics."""
-        return Metrics._error_vs_gt(cube, gt, axis, Metrics._rmse_reduce)
+    def rmse_gt(cube: np.array, gt: np.array, axis: Literal[0, 1]) -> np.array:
+        """Compute RMSE for every spot/cell. See _pred_vs_gt for shape semantics."""
+        return Metrics._pred_vs_gt(cube, gt, axis, Metrics._rmse)
 
-    def mae(cube: np.array, gt: np.array, axis: Literal[0, 1]) -> np.array:
-        """Compute MAE for every spot/cell. See _error_vs_gt for shape semantics."""
-        return Metrics._error_vs_gt(cube, gt, axis, Metrics._mae_reduce)
+    def mae_gt(cube: np.array, gt: np.array, axis: Literal[0, 1]) -> np.array:
+        """Compute MAE for every spot/cell. See _pred_vs_gt for shape semantics."""
+        return Metrics._pred_vs_gt(cube, gt, axis, Metrics._mae)
 
-    # ---- mae/rmse rr ----
+    def pearson_gt(cube: np.array, gt: np.array, axis: Literal[0, 1]) -> np.array:
+        """Compute Pearson correlation for every spot/cell. See _pred_vs_gt for shape semantics."""
+        return Metrics._pred_vs_gt(cube, gt, axis, Metrics._pearson)
 
-    def _pairwise_error(cube: np.array, axis: Literal[0, 1], reduce: Callable) -> np.array:
+    # ---- mae/rmse/pearson rr ----
+
+    def _pairwise_reduce(cube: np.array, axis: Literal[0, 1], pair_fn: Callable) -> np.array:
         """
-        Mean pairwise error across all run pairs in a cube.
+        Mean pairwise comparison across all run pairs in a cube.
         Args:
             cube (Array): Values (r,i,j)
-            axis (int): Axis to reduce over, as in rmse/mae.
-            reduce (Callable): (diff, axis) -> reduced array; _mae_reduce or _rmse_reduce
+            axis (int): Axis to compare over, as in rmse_gt/mae_gt/pearson_gt.
+            pair_fn (Callable): (a, b, axis) -> comparison array between two runs; _mae, _rmse, or _pearson
         Returns:
-            Array: Mean pairwise error along the remaining axis.
+            Array: Mean pairwise comparison along the remaining axis.
         """
         runs = cube.shape[0]
 
         pairs = [
-            reduce(cube[i] - cube[j], axis)
+            pair_fn(cube[i], cube[j], axis)
             for i in range(runs - 1)
             for j in range(i + 1, runs)
         ]
         return np.stack(pairs, axis=0).mean(axis=0)
 
-    def pairwise_rmse(cube: np.array, axis: Literal[0, 1] = 1) -> np.array:
+    def rmse_pairwise(cube: np.array, axis: Literal[0, 1] = 1) -> np.array:
         """Mean pairwise RMSE across all run pairs (reproducibility)."""
-        return Metrics._pairwise_error(cube, axis, Metrics._rmse_reduce)
+        return Metrics._pairwise_reduce(cube, axis, Metrics._rmse)
 
-    def pairwise_mae(cube: np.array, axis: Literal[0, 1] = 1) -> np.array:
+    def mae_pairwise(cube: np.array, axis: Literal[0, 1] = 1) -> np.array:
         """Mean pairwise MAE across all run pairs (reproducibility)."""
-        return Metrics._pairwise_error(cube, axis, Metrics._mae_reduce)
+        return Metrics._pairwise_reduce(cube, axis, Metrics._mae)
 
-    # copied from https://github.com/daisybio/Tangram_Refinement_Strategies/blob/5e9eae39cace605d0563563c6df1a49c11651abf/benchmarking/metrics.py
-    # and adapted with minor changes
-    # METRICS FOR GROUND TRUTH COMPARISONS
+    def pearson_pairwise(cube: np.array, axis: Literal[0, 1] = 1) -> np.array:
+        """Mean pairwise Pearson correlation across all run pairs (reproducibility)."""
+        return Metrics._pairwise_reduce(cube, axis, Metrics._pearson)
 
     def cosine_similarity(true_values, pred_values, axis):
         """
@@ -415,40 +434,6 @@ class Metrics:
         return np.array(entropy)
 
     # METRICS FOR TRAINING RUN COMPARISONS
-
-    def pearson_corr(cube):
-        """
-        Compute the pearson correlation for the first axis
-        Args:
-            cube (Array): Values (r,n,j)
-        Returns:
-            Array: All pairwise Pearson correlations (r x r)
-        Example:
-            Cell (type) mapping or gene expression prediction consistency: n_runs x n_genes/cell(type)s x n_spots => n_runpairs
-        """
-        idx = np.tril_indices(cube.shape[0], -1)
-        return np.corrcoef(np.reshape(cube,(cube.shape[0],-1)))[idx]
-
-    def pearson_corr_over_axis(cube, axis):
-        """
-        Compute the pearson correlation for a given axis, averaged across all pairwise correlation from the first axis
-        Args:
-            cube (Array): Values (r,n,j)
-            axis (int): Axis, can be 1 or 2
-        Returns:
-            Array: Mean Pearson correlations along a specific axis (n) or (j)
-        Example:
-            Cell (type) mapping or gene expression prediction consistency: n_runs x n_genes/cell(type)s x n_spots => n_genes/cell(type)s or n_spots
-        """
-        all_pearsons = []
-        idx = np.tril_indices(cube.shape[0], -1)
-        if axis == 1:
-            for i in range(cube.shape[1]):
-                all_pearsons.append(np.corrcoef(cube[:,i,:])[idx].mean())
-        else: # axis == 2
-            for i in range(cube.shape[2]):
-                all_pearsons.append(np.corrcoef(cube[:,:,i])[idx].mean())
-        return np.array(all_pearsons)
 
     def shannon_entropy(pred_probs_cube):
         """
@@ -900,19 +885,23 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
     tasks = {
 
         # ground truth
-        f"rmse_c{suffix}"    : (Metrics.rmse, (cube["c"],  c_gt, 1)),
-        f"rmse-c_s{suffix}"  : (Metrics.rmse, (cube["c"],  c_gt, 0)),
-        f"rmse-g_s{suffix}"  : (Metrics.rmse, (cube["g"],  g_gt, 0)),
-        f"rmse-ct_s{suffix}" : (Metrics.rmse, (cube["ct"], ct_gt, 0)),
-        f"rmse_g{suffix}"    : (Metrics.rmse, (cube["g"],  g_gt, 1)),
-        f"rmse_ct{suffix}"   : (Metrics.rmse, (cube["ct"], ct_gt, 1)),
+        f"rmse_c{suffix}"    : (Metrics.rmse_gt, (cube["c"],  c_gt, 1)),
+        f"rmse-c_s{suffix}"  : (Metrics.rmse_gt, (cube["c"],  c_gt, 0)),
+        f"rmse-g_s{suffix}"  : (Metrics.rmse_gt, (cube["g"],  g_gt, 0)),
+        f"rmse-ct_s{suffix}" : (Metrics.rmse_gt, (cube["ct"], ct_gt, 0)),
+        f"rmse_g{suffix}"    : (Metrics.rmse_gt, (cube["g"],  g_gt, 1)),
+        f"rmse_ct{suffix}"   : (Metrics.rmse_gt, (cube["ct"], ct_gt, 1)),
 
-        f"mae_c{suffix}"     : (Metrics.mae,  (cube["c"],  c_gt, 1)),
-        f"mae-c_s{suffix}"   : (Metrics.mae,  (cube["c"],  c_gt, 0)),
-        f"mae-g_s{suffix}"   : (Metrics.mae,  (cube["g"],  g_gt, 0)),
-        f"mae-ct_s{suffix}"  : (Metrics.mae,  (cube["ct"], ct_gt, 0)),
-        f"mae_g{suffix}"     : (Metrics.mae,  (cube["g"],  g_gt, 1)),
-        f"mae_ct{suffix}"    : (Metrics.mae,  (cube["ct"], ct_gt, 1)),
+        f"mae_c{suffix}"     : (Metrics.mae_gt,  (cube["c"],  c_gt, 1)),
+        f"mae-c_s{suffix}"   : (Metrics.mae_gt,  (cube["c"],  c_gt, 0)),
+        f"mae-g_s{suffix}"   : (Metrics.mae_gt,  (cube["g"],  g_gt, 0)),
+        f"mae-ct_s{suffix}"  : (Metrics.mae_gt,  (cube["ct"], ct_gt, 0)),
+        f"mae_g{suffix}"     : (Metrics.mae_gt,  (cube["g"],  g_gt, 1)),
+        f"mae_ct{suffix}"    : (Metrics.mae_gt,  (cube["ct"], ct_gt, 1)),
+
+        f"pear_c{suffix}"    : (Metrics.pearson_gt, (cube["c"],  c_gt, 1)),
+        f"pear_g{suffix}"    : (Metrics.pearson_gt, (cube["g"],  g_gt, 1)),
+        f"pear_ct{suffix}"   : (Metrics.pearson_gt, (cube["ct"], ct_gt, 1)),
 
         f"euc-spot_c{suffix}": (Metrics.euclidean_spot, (cube["c"], c_gt, dist_mtx_spot, 2)),
         f"euc-spot_s{suffix}": (Metrics.euclidean_spot, (cube["c"], c_gt, dist_mtx_spot, 1)),
@@ -931,17 +920,17 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
         f"cosi-ct_s{suffix}": (Metrics.cosine_similarity, (ct_gt, cube["ct"], 1)),
 
         # repeated runs
-        f"cons_g{suffix}" : (Metrics.pearson_corr_over_axis, (cube["g"], 1)),
-        f"cons_c{suffix}" : (Metrics.pearson_corr_over_axis, (cube["c"], 1)),
-        f"cons_ct{suffix}": (Metrics.pearson_corr_over_axis, (cube["ct"], 1)),
+        f"pear-rr_g{suffix}" : (Metrics.pearson_pairwise, (cube["g"], 1)),
+        f"pear-rr_c{suffix}" : (Metrics.pearson_pairwise, (cube["c"], 1)),
+        f"pear-rr_ct{suffix}": (Metrics.pearson_pairwise, (cube["ct"], 1)),
 
-        f"rmse-rr_c{suffix}" : (Metrics.pairwise_rmse, (cube["c"] , 1)),
-        f"rmse-rr_g{suffix}" : (Metrics.pairwise_rmse, (cube["g"] , 1)),
-        f"rmse-rr_ct{suffix}": (Metrics.pairwise_rmse, (cube["ct"], 1)),
+        f"rmse-rr_c{suffix}" : (Metrics.rmse_pairwise, (cube["c"] , 1)),
+        f"rmse-rr_g{suffix}" : (Metrics.rmse_pairwise, (cube["g"] , 1)),
+        f"rmse-rr_ct{suffix}": (Metrics.rmse_pairwise, (cube["ct"], 1)),
 
-        f"mae-rr_c{suffix}" : (Metrics.pairwise_mae, (cube["c"] , 1)),
-        f"mae-rr_g{suffix}" : (Metrics.pairwise_mae, (cube["g"] , 1)),
-        f"mae-rr_ct{suffix}": (Metrics.pairwise_mae, (cube["ct"], 1)),
+        f"mae-rr_c{suffix}" : (Metrics.mae_pairwise, (cube["c"] , 1)),
+        f"mae-rr_g{suffix}" : (Metrics.mae_pairwise, (cube["g"] , 1)),
+        f"mae-rr_ct{suffix}": (Metrics.mae_pairwise, (cube["ct"], 1)),
 
         f"shan_c{suffix}" : (Metrics.shannon_entropy, (cube["c"],)),
     }
@@ -955,7 +944,7 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
         cosi_name = f"cosi-la-{pct*100}%_g{suffix}"
         rmse_name = f"rmse-la-{pct*100}%_g{suffix}"
         tasks[cosi_name] = (Metrics.cosine_similarity, (g_gt[gene_idx], cube["g"][:, gene_idx, :], 2))
-        tasks[rmse_name] = (Metrics.rmse, (cube["g"][:, gene_idx, :], g_gt[gene_idx], 1))
+        tasks[rmse_name] = (Metrics.rmse_gt, (cube["g"][:, gene_idx, :], g_gt[gene_idx], 1))
         pct_gene_idx[cosi_name] = gene_idx
         pct_gene_idx[rmse_name] = gene_idx
 
