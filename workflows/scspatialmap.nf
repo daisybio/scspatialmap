@@ -15,7 +15,8 @@ include { METRICS as METRICS_BOTH             } from '../modules/local/metrics'
 include { BENCHMARK                           } from '../modules/local/benchmark'
 include { GET_REFERENCE as RANDOM_SC          } from '../modules/local/get_reference'
 include { GET_REFERENCE as GROUND_TRUTH_SC    } from '../modules/local/get_reference'
-include { GET_REFERENCE as RANDOM_SPOT        } from '../modules/local/get_reference'
+include { GET_REFERENCE as RANDOM_ASSIGNMENT_SPOT     } from '../modules/local/get_reference'
+include { GET_REFERENCE as RANDOM_PROBABILITIES_SPOT  } from '../modules/local/get_reference'
 include { GET_REFERENCE as GROUND_TRUTH_SPOT  } from '../modules/local/get_reference'
 include { ASSIGNMENT as ASSIGN_SPOT           } from '../modules/local/assignment'
 include { ASSIGNMENT as ASSIGN_SC             } from '../modules/local/assignment'
@@ -73,13 +74,16 @@ workflow SCSPATIALMAP {
             // add references gt and random
             if (params.mode == 'bench') {
                 ch_get_reference = ch_input_metrics.map{ meta, _sc_gt, spot_gt -> [ meta, spot_gt ]}
-                RANDOM_SPOT(ch_get_reference, ["random",true, selected_seeds])
+                RANDOM_ASSIGNMENT_SPOT(ch_get_reference, ["random-assignment", true, selected_seeds])
+                RANDOM_PROBABILITIES_SPOT(ch_get_reference, ["random-probs", true, selected_seeds])
                 GROUND_TRUTH_SPOT(ch_get_reference,["gt",true, selected_seeds])
                 ch_cell_x_spot = ch_cell_x_spot
-                    .mix(RANDOM_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "random-spot", cell_x_spot ] })
+                    .mix(RANDOM_ASSIGNMENT_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "random-assignment", cell_x_spot ] })
+                    .mix(RANDOM_PROBABILITIES_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "random-probs", cell_x_spot ] })
                     .mix(GROUND_TRUTH_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "gt-spot", cell_x_spot ] })
                 // versions
-                ch_versions = ch_versions.mix(RANDOM_SPOT.out.versions)
+                ch_versions = ch_versions.mix(RANDOM_ASSIGNMENT_SPOT.out.versions)
+                ch_versions = ch_versions.mix(RANDOM_PROBABILITIES_SPOT.out.versions)
                 ch_versions = ch_versions.mix(GROUND_TRUTH_SPOT.out.versions)
             }
 

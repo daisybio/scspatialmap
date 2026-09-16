@@ -56,10 +56,10 @@ class Arguments:
                 if input_str == "seeds":
                     return [int(x.strip()) for x in value_str.split(",")]
                 if input_str == "type":
-                    if value_str == "random" or value_str == "gt":
+                    if value_str in ("random", "random-probs", "random-assignment", "gt"):
                         return value_str.strip()
                     else:
-                        raise ValueError(f"Invalid value for type: {value_str}. Only 'random' and 'gt' is allowed.")
+                        raise ValueError(f"Invalid value for type: {value_str}. Only 'random', 'random-probs', 'random-assignment' and 'gt' is allowed.")
 
                 else:
                     return value_str.strip()
@@ -109,7 +109,7 @@ if args.is_continuous:
     for seed in args.seeds:
         if args.type == "gt":
             ad.AnnData(c_gt).write_h5ad(args.creat_output_dir(seed=seed, tool='gt-spot', is_continuous=args.is_continuous))
-        elif args.type == "random":
+        elif args.type == "random-probs":
             rng = np.random.default_rng(seed)
             barcodes = df['barcode'].unique()
             pseudospots = df['pseudospot'].unique()
@@ -120,7 +120,17 @@ if args.is_continuous:
                 index=barcodes,
                 columns=pseudospots
             )
-            ad.AnnData(prob_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random-spot', is_continuous=args.is_continuous))
+            ad.AnnData(prob_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random-probs', is_continuous=args.is_continuous))
+        elif args.type == "random-assignment":
+            rng = np.random.default_rng(seed)
+            barcodes = df['barcode'].unique()
+            pseudospots = df['pseudospot'].unique()
+            assigned_spots = rng.choice(pseudospots, size=len(barcodes))
+            assignment_matrix = pd.get_dummies(
+                pd.Categorical(assigned_spots, categories=pseudospots)
+            ).astype(int)
+            assignment_matrix.index = barcodes
+            ad.AnnData(assignment_matrix).write_h5ad(args.creat_output_dir(seed=seed, tool='random-assignment', is_continuous=args.is_continuous))
 
 else:
     sc_gt = ad.read_h5ad(args.ground_truth)
