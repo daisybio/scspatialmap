@@ -153,14 +153,14 @@ class Metrics:
             "c": {
                 "pear_c",
                 "pear-rr_c",
-                "agre_c",
-                "cert_c",
                 "rmse_c",
                 "hits_c",
                 "euc-spot_c",
                 "mae_c",
                 "rmse-rr_c",
                 "mae-rr_c",
+                "cros_c",
+                "shan_c",
 
                 # sc mode
                 "euc-sc_c",
@@ -197,8 +197,6 @@ class Metrics:
                 "pear_ct",
                 "cosi_ct",
                 "pear-rr_ct",
-                "agre_ct",
-                "cert_ct",
                 "rmse_ct",
                 "ssim_ct",
                 "mae_ct",
