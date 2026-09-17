@@ -162,23 +162,15 @@ def load_ratio_summaries(
     benchmark_dir: str,
     datasets: Union[List[str], Dict[str, str]],
     ratios: List[str] = None,
-    kind: str = "norm_value",
 ) -> Tuple[Dict[Tuple[str, str], pd.DataFrame], List[str]]:
-    """Load every ``<kind>`` summary for the requested ratios/datasets.
+    """Load every ``norm_value`` summary for the requested ratios/datasets.
 
     ``datasets`` is the dataset ids / on-disk prefixes to include, either as
     a plain list or as an ``{id: display name}`` dict (only the keys are used
     here; :func:`build_benchmark` uses the display names).
 
-    Supports two on-disk layouts:
-
-    * flat (current) -- ``<benchmark_dir>/<ds>-ratio=<r>_<kind>_summary.csv``,
-      as produced by ``collect_norm_value_summaries.ipynb``.
-    * legacy nested   -- ``<benchmark_dir>/benchmark_ratio<r>/summary/<ds>/
-      <ds>_<kind>_summary.csv``.
-
-    The flat layout is tried first; if no matching files are found, this
-    falls back to the legacy nested layout.
+    Reads the flat on-disk layout -- ``<benchmark_dir>/<ds>-ratio=<r>_norm_value_summary.csv``,
+    as produced by ``collect_norm_value_summaries.ipynb``.
 
     Returns
     -------
@@ -197,49 +189,27 @@ def load_ratio_summaries(
         return d.T
 
     flat_re = re.compile(
-        rf"^(?P<ds>[^_]+)-ratio=(?P<ratio>[^_]+)_{re.escape(kind)}_summary\.csv$"
+        r"^(?P<ds>[^_]+)-ratio=(?P<ratio>[^_]+)_norm_value_summary\.csv$"
     )
     flat_files: Dict[Tuple[str, str], Path] = {}
-    for p in benchmark_dir.glob(f"*_{kind}_summary.csv"):
+    for p in benchmark_dir.glob("*_norm_value_summary.csv"):
         m = flat_re.match(p.name)
         if m:
             flat_files[(m.group("ds"), m.group("ratio"))] = p
 
     frames: Dict[Tuple[str, str], pd.DataFrame] = {}
 
-    if flat_files:
-        if ratios is None:
-            ratios = sorted({r for (ds, r) in flat_files if ds in datasets})
-        for ratio in ratios:
-            for ds in datasets:
-                path = flat_files.get((ds, ratio))
-                if path is None:
-                    raise FileNotFoundError(
-                        f"no {kind} summary for dataset={ds!r} ratio={ratio!r} "
-                        f"in {benchmark_dir}"
-                    )
-                frames[(ratio, ds)] = _read(path)
-        return frames, ratios
-
-    # ---- legacy nested layout ------------------------------------------
     if ratios is None:
-        ratios = sorted(
-            p.name.replace("benchmark_ratio", "")
-            for p in benchmark_dir.glob("benchmark_ratio*")
-            if p.is_dir()
-        )
-
+        ratios = sorted({r for (ds, r) in flat_files if ds in datasets})
     for ratio in ratios:
         for ds in datasets:
-            path = (
-                benchmark_dir
-                / f"benchmark_ratio{ratio}"
-                / "summary"
-                / ds
-                / f"{ds}_{kind}_summary.csv"
-            )
+            path = flat_files.get((ds, ratio))
+            if path is None:
+                raise FileNotFoundError(
+                    f"no norm_value summary for dataset={ds!r} ratio={ratio!r} "
+                    f"in {benchmark_dir}"
+                )
             frames[(ratio, ds)] = _read(path)
-
     return frames, ratios
 
 
