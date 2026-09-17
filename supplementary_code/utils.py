@@ -1,6 +1,6 @@
 import re
 from pathlib import Path
-from typing import List, Dict, Tuple
+from typing import List, Dict, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -17,20 +17,26 @@ import scanpy as sc
 # process token (lower-cased, first word of the last ":"-separated name part)
 # -> tool name as used in the *_summary.csv column headers
 TOOL_TRACE2SUMMARY: Dict[str, str] = {
-    "cytospace": "cytospace",            # the CYTOSPACE assignment step only
+    "cytospace": "cytospace",
     "polyomino": "polyomino",
     "stem": "stem",
     "tangram": "tangram",
     "tangram2": "tangram2",
     "tangram_refined": "tangram+",
-    "random_spot": "random-spot",
+    "random_assignment_spot": "random-assignment",
+    "random_probabilities_spot": "random-probs",
     "ground_truth_spot": "gt-spot",
 }
 
 RESOURCE_COLUMNS = ["Duration", "CPUs", "Peak memory", "Disk read", "Disk write"]
 
+# these run once (deterministic), not once per repeated run like the
+# other tools -- their one-off cost is amortised over the others' repeat count
+BASELINE_TOOLS = ("random_assignment_spot", "random_probabilities_spot", "ground_truth_spot")
 
-def _parse_size(x: str) -> float:
+def _parse_size(x) -> float:
+    if not isinstance(x, str) or x.strip() == "-":
+        return float("nan")
     num, unit = x.split()
     return float(num) * {
         "B": 1.0,
@@ -42,24 +48,35 @@ def _parse_size(x: str) -> float:
 
 
 def prepare_resources(
-    df: pd.DataFrame,
-    meta_id: str,
+    trace: Union[pd.DataFrame, List[pd.DataFrame]],
+    datasets: Union[List[str], Dict[str, str]],
     tools: List[str] = None,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Normalised resource-usage table (+ annotation table) for one dataset.
+    """Normalised resource-usage table (+ annotation table) for a set of datasets.
 
     Parameters
     ----------
-    df : pd.DataFrame
-        Raw Nextflow execution trace (``pd.read_csv(path, sep="\\t")``).
-    meta_id : str
-        Dataset id / prefix (``brainatac``, ``tonsil``, ``embryo`` ...). The
-        trace is filtered to this dataset only.
+    trace : pd.DataFrame or list of pd.DataFrame
+        One or more raw Nextflow execution traces
+        (``pd.read_csv(path, sep="\\t")``), e.g. one per pipeline run. They
+        are concatenated before use, so a tool's repeat runs may be spread
+        across several trace files.
+    datasets : list or dict
+        Dataset ids / prefixes to keep (e.g. the same ``DATASETS`` used for
+        the rest of the benchmark, keys used if a dict). Runs for any other
+        dataset are dropped.
     tools : list, optional
         Process tokens (lower-case) to keep. Defaults to the keys of
-        :data:`TOOL_TRACE2SUMMARY`. Only the *first* listed run of each tool is
-        used (matching the original guo25 behaviour); for cytospace this is the
-        ``CYTOSPACE`` assignment process, not ``CYTOSPACE_PRE`` / ``_POST``.
+        :data:`TOOL_TRACE2SUMMARY`. A tool's usage is the *mean* over all its
+        runs, across all kept datasets and trace files.
+        :data:`BASELINE_TOOLS` (``random_assignment_spot`` /
+        ``random_probabilities_spot`` / ``ground_truth_spot``) only run once
+        per dataset, so their one-off
+        cost is instead divided by the other tools' repeat count -- inferred
+        from the trace itself as the
+        largest number of times any (tool, dataset) pair recurs. For
+        cytospace this is the ``CYTOSPACE`` assignment process, not
+        ``CYTOSPACE_PRE`` / ``_POST``.
 
     Returns
     -------
@@ -71,36 +88,38 @@ def prepare_resources(
     """
     if tools is None:
         tools = list(TOOL_TRACE2SUMMARY)
+    dataset_ids = list(datasets)  # dict -> its keys, list -> itself
 
-    df = df.copy()
+    traces = [trace] if isinstance(trace, pd.DataFrame) else list(trace)
+    df = pd.concat(traces, ignore_index=True)
+
     last = df["name"].str.split(":").str[-1]
     df["tool"] = last.str.split().str[0].str.lower()
     df["meta_id"] = last.str.split().str[1].str.strip("()")
 
-    df = df[df["meta_id"] == meta_id]
-    df = df[df["tool"].isin(tools)]
-    df = df.groupby("tool", sort=False).first()
+    df = df[df["meta_id"].isin(dataset_ids) & df["tool"].isin(tools)].copy()
 
-    # numeric conversions -----------------------------------------------------
-    df["duration_sec"] = pd.to_timedelta(df["duration"]).dt.total_seconds()
-    df["cpu_pct"] = df["%cpu"].str.rstrip("%").astype(float)
+    # numeric conversions, per execution -------------------------------------
+    df["duration_sec"] = pd.to_timedelta(df["duration"]).dt.total_seconds().astype(float)
+    df["cpu_pct"] = df["%cpu"].astype(str).str.rstrip("%").astype(float)
     for col in ["peak_rss", "peak_vmem", "rchar", "wchar"]:
-        df[col + "_bytes"] = df[col].apply(_parse_size)
+        df[col + "_bytes"] = df[col].apply(_parse_size).astype(float)
 
-    raw = pd.DataFrame(
-        {
-            "Duration": df["duration_sec"],
-            "CPUs": df["cpu_pct"],
-            "Peak memory": df["peak_rss_bytes"],
-            "Disk read": df["rchar_bytes"],
-            "Disk write": df["wchar_bytes"],
-        }
-    )
+    grouped = df.groupby("tool", sort=False)
+    raw = grouped[["duration_sec", "cpu_pct", "peak_rss_bytes", "rchar_bytes", "wchar_bytes"]].mean()
+    raw.columns = RESOURCE_COLUMNS
 
-    # normalise: 1 - min-max  ->  higher == better (less resource use)
-    heatmap_data = 1 - (raw - raw.min()) / (raw.max() - raw.min())
+    # amortise the one-off baseline runs over the other tools' repeat count,
+    # inferred as the largest number of runs any non-baseline tool has for a
+    # single dataset (e.g. how often tangram ran on a given dataset)
+    non_baseline = df[~df["tool"].isin(BASELINE_TOOLS)]
+    if len(non_baseline):
+        n_runs = non_baseline.groupby(["tool", "meta_id"]).size().max()
+        for t in BASELINE_TOOLS:
+            if t in raw.index:
+                raw.loc[t] /= n_runs
 
-    # annotation strings ----------------------------------------------------
+    # annotation strings, from the same (mean, amortised) values -------------
     def fmt_duration(sec):
         if sec < 60:
             return f"{int(round(sec))} s"
@@ -117,13 +136,16 @@ def prepare_resources(
 
     annot = pd.DataFrame(
         {
-            "Duration": df["duration_sec"].apply(fmt_duration),
-            "CPUs": df["cpu_pct"].apply(lambda c: f"{c / 100:.1f}"),
-            "Peak memory": df["peak_rss_bytes"].apply(fmt_size),
-            "Disk read": df["rchar_bytes"].apply(fmt_size),
-            "Disk write": df["wchar_bytes"].apply(fmt_size),
+            "Duration": raw["Duration"].apply(fmt_duration),
+            "CPUs": raw["CPUs"].apply(lambda c: f"{c / 100:.1f}"),
+            "Peak memory": raw["Peak memory"].apply(fmt_size),
+            "Disk read": raw["Disk read"].apply(fmt_size),
+            "Disk write": raw["Disk write"].apply(fmt_size),
         }
     )
+
+    # normalise: 1 - min-max  ->  higher == better (less resource use)
+    heatmap_data = 1 - (raw - raw.min()) / (raw.max() - raw.min())
 
     rename = lambda t: TOOL_TRACE2SUMMARY.get(t, t)
     heatmap_data.index = heatmap_data.index.map(rename)
@@ -138,11 +160,25 @@ def prepare_resources(
 
 def load_ratio_summaries(
     benchmark_dir: str,
-    datasets: List[str],
+    datasets: Union[List[str], Dict[str, str]],
     ratios: List[str] = None,
     kind: str = "norm_value",
 ) -> Tuple[Dict[Tuple[str, str], pd.DataFrame], List[str]]:
-    """Load every ``<ds>_<kind>_summary.csv`` for the requested ratios/datasets.
+    """Load every ``<kind>`` summary for the requested ratios/datasets.
+
+    ``datasets`` is the dataset ids / on-disk prefixes to include, either as
+    a plain list or as an ``{id: display name}`` dict (only the keys are used
+    here; :func:`build_benchmark` uses the display names).
+
+    Supports two on-disk layouts:
+
+    * flat (current) -- ``<benchmark_dir>/<ds>-ratio=<r>_<kind>_summary.csv``,
+      as produced by ``collect_norm_value_summaries.ipynb``.
+    * legacy nested   -- ``<benchmark_dir>/benchmark_ratio<r>/summary/<ds>/
+      <ds>_<kind>_summary.csv``.
+
+    The flat layout is tried first; if no matching files are found, this
+    falls back to the legacy nested layout.
 
     Returns
     -------
@@ -151,11 +187,41 @@ def load_ratio_summaries(
         columns (the transpose of the on-disk CSV). The ``-max`` suffix is
         stripped from the tool names.
     ratios : list
-        The ratios that were loaded (auto-detected from
-        ``benchmark_ratio*`` folders when not given).
+        The ratios that were loaded (auto-detected when not given).
     """
     benchmark_dir = Path(benchmark_dir)
 
+    def _read(path: Path) -> pd.DataFrame:
+        d = pd.read_csv(path, index_col="metric")
+        d.columns = [c[:-4] if c.endswith("-max") else c for c in d.columns]
+        return d.T
+
+    flat_re = re.compile(
+        rf"^(?P<ds>[^_]+)-ratio=(?P<ratio>[^_]+)_{re.escape(kind)}_summary\.csv$"
+    )
+    flat_files: Dict[Tuple[str, str], Path] = {}
+    for p in benchmark_dir.glob(f"*_{kind}_summary.csv"):
+        m = flat_re.match(p.name)
+        if m:
+            flat_files[(m.group("ds"), m.group("ratio"))] = p
+
+    frames: Dict[Tuple[str, str], pd.DataFrame] = {}
+
+    if flat_files:
+        if ratios is None:
+            ratios = sorted({r for (ds, r) in flat_files if ds in datasets})
+        for ratio in ratios:
+            for ds in datasets:
+                path = flat_files.get((ds, ratio))
+                if path is None:
+                    raise FileNotFoundError(
+                        f"no {kind} summary for dataset={ds!r} ratio={ratio!r} "
+                        f"in {benchmark_dir}"
+                    )
+                frames[(ratio, ds)] = _read(path)
+        return frames, ratios
+
+    # ---- legacy nested layout ------------------------------------------
     if ratios is None:
         ratios = sorted(
             p.name.replace("benchmark_ratio", "")
@@ -163,7 +229,6 @@ def load_ratio_summaries(
             if p.is_dir()
         )
 
-    frames: Dict[Tuple[str, str], pd.DataFrame] = {}
     for ratio in ratios:
         for ds in datasets:
             path = (
@@ -173,9 +238,7 @@ def load_ratio_summaries(
                 / ds
                 / f"{ds}_{kind}_summary.csv"
             )
-            d = pd.read_csv(path, index_col="metric")
-            d.columns = [c[:-4] if c.endswith("-max") else c for c in d.columns]
-            frames[(ratio, ds)] = d.T
+            frames[(ratio, ds)] = _read(path)
 
     return frames, ratios
 
@@ -192,19 +255,11 @@ def mean_over_ratios_datasets(
     return cube.groupby(level="tool", sort=False).mean()
 
 
-def mean_over_datasets(
-    frames: Dict[Tuple[str, str], pd.DataFrame], ratio: str, datasets: List[str]
-) -> pd.DataFrame:
-    """Mean of every metric across datasets, for a single ratio -> tools x metrics."""
-    stacked = pd.concat([frames[(ratio, ds)] for ds in datasets])
-    return stacked.groupby(level=0, sort=False).mean()
-
-
 # ===========================================================================
 # Metric taxonomy
 # ===========================================================================
 
-_RR_PREFIXES = ("cons", "agre", "cert")
+_RR_PREFIXES = ("cons", "agre", "cert", "shan")
 
 _FAMILY_NAME = {
     "rmse": "RMSE",
@@ -213,15 +268,23 @@ _FAMILY_NAME = {
     "hits": "Hits",
     "corr": "Correctness",
     "ssim": "SSIM",
-    "cosi": "Cosine",
+    "cosi": "Cosine Similarity",
     "cons": "Consistency",
     "agre": "Agreement",
     "cert": "Certainty",
+    "cros": "Cross Entropy",
+    "pear": "Correlation",
+    "shan": "Shannon Entropy",
     "rmse-rr": "RMSE",
     "mae-rr": "MAE",
+    "pear-rr": "Correlation",
 }
 
-_MATRIX_LEVEL2 = {"c": "M", "g": "GE", "ct": "CT"}
+# "<family>-la-<pct>%<...>" -- a metric computed at a given label-availability
+# percentage; the percentage is pulled out into its own label marker rather
+# than being part of the family name (so "cosi-la-10.0%_g" and
+# "cosi-la-1.0%_g" both resolve to the "cosi" family).
+_LA_RE = re.compile(r"-la-(?P<pct>[\d.]+)%")
 
 
 def strip_weighted(metric: str) -> Tuple[str, bool]:
@@ -251,10 +314,29 @@ def metric_matrix(metric: str) -> str:
     return "c"
 
 
+def matrix_group_mean(data: pd.DataFrame, metrics: List[str]) -> pd.Series:
+    """Mean of the M / GE / CT subgroup means for ``metrics``.
+
+    Metrics are first bucketed by :func:`metric_matrix`, averaged within
+    each bucket, and only then averaged across the (up to three) buckets --
+    so a matrix with more metrics doesn't dominate a flat mean.
+    """
+    groups: Dict[str, List[str]] = {}
+    for m in metrics:
+        groups.setdefault(metric_matrix(m), []).append(m)
+    if not groups:
+        return pd.Series(np.nan, index=data.index)
+    group_means = pd.concat(
+        {g: data[cols].mean(axis=1) for g, cols in groups.items()}, axis=1
+    )
+    return group_means.mean(axis=1)
+
+
 def metric_family(metric: str) -> str:
     base, _ = strip_weighted(metric)
     base = re.sub(r"_s$", "", base)              # drop the spot-wise marker
     base = re.sub(r"[_-](c|g|ct)$", "", base)    # drop the matrix token
+    base = _LA_RE.sub("", base)                  # drop the "-la-<pct>%" marker
     return base
 
 
@@ -265,12 +347,17 @@ def metric_group(metric: str) -> str:
 
 
 def metric_label(metric: str) -> str:
-    """Human readable label. Weighted variants get a trailing ``(W)``."""
+    """Human readable label. Weighted variants get a trailing ``(W)``, and
+    ``-la-<pct>%`` metrics get a leading ``(<pct>%, ...)`` marker."""
     base, weighted = strip_weighted(metric)
     fam = metric_family(metric)
     name = _FAMILY_NAME.get(fam, fam)
 
     markers = []
+    la_match = _LA_RE.search(base)
+    if la_match:
+        pct = la_match.group("pct").rstrip("0").rstrip(".")
+        markers.append(f"{pct}%")
     if is_spotwise(metric):
         markers.append("S")
     if weighted:
@@ -303,7 +390,8 @@ TOOL_DISPLAY = {
     "tangram2": "Tangram2",
     "tangram+": "Tangram+",
     "gt-spot": "Ground Truth",
-    "random-spot": "Random",
+    "random-assignment": "Random",
+    "random-probs": "Random (%)",
 }
 
 GROUP2PALETTE = {
@@ -323,12 +411,12 @@ GROUP2LEVEL1 = {
     "overall": "",
     "Categories": "Categories",
     "datasets": "Dataset",
-    "gt_c": "Ground Truth",
-    "gt_g": "Ground Truth",
-    "gt_ct": "Ground Truth",
-    "rr_c": "Repeated Runs",
-    "rr_g": "Repeated Runs",
-    "rr_ct": "Repeated Runs",
+    "gt_c": "Correctness",
+    "gt_g": "Correctness",
+    "gt_ct": "Correctness",
+    "rr_c": "Consistency",
+    "rr_g": "Consistency",
+    "rr_ct": "Consistency",
     "Resources": "Resources",
 }
 
@@ -373,7 +461,7 @@ PALETTES = {
 def build_benchmark(
     frames: Dict[Tuple[str, str], pd.DataFrame],
     ratios: List[str],
-    datasets: List[str],
+    datasets: Union[List[str], Dict[str, str]],
     resources: pd.DataFrame,
     score_weights: Dict[str, float] = None,
     annot: pd.DataFrame = None,
@@ -387,8 +475,8 @@ def build_benchmark(
 
         Tool | Score | <gt/rr/resources means> |
         Per-dataset score [<dataset> (<ratio>) for every dataset x ratio] |
-        Ground Truth [M | GE | CT] |
-        Repeated Runs [M | GE | CT] |
+        Correctness [M | GE | CT] |
+        Consistency [M | GE | CT] |
         Resources
 
     All plotted values are the mean over ratios *and* datasets, except:
@@ -397,10 +485,21 @@ def build_benchmark(
         same weights as the overall score
       * Resources                     -> a single dataset (see ``prepare_resources``)
 
-    ``score = 0.5 * mean(ground truth) + 0.3 * mean(repeated runs)
+    ``gt_score`` / ``rr_score`` (and their per-dataset-score counterparts)
+    are each the mean of the three matrix-subgroup means (M, GE, CT) --
+    see :func:`matrix_group_mean` -- not a flat mean over every metric, so a
+    subgroup with more metrics doesn't dominate.
+
+    ``score = 0.5 * mean(correctness) + 0.3 * mean(consistency)
               + 0.2 * mean(resources)``
+
+    ``datasets`` is either a plain list of dataset ids, or an
+    ``{id: display name}`` dict giving the label used in the *Dataset*
+    column-group names (``"<display name> (<ratio>)"``); a plain list uses
+    the id itself as the display name.
     """
     score_weights = score_weights or {"gt": 0.5, "rr": 0.3, "resources": 0.2}
+    dataset_labels = dict(datasets) if isinstance(datasets, dict) else {d: d for d in datasets}
 
     metric_mean = mean_over_ratios_datasets(frames)          # tools x metrics
     metrics = list(metric_mean.columns)
@@ -408,11 +507,7 @@ def build_benchmark(
         metrics = [m for m in metrics if not is_spotwise(m)]
     if metric_blacklist:
         black = set(metric_blacklist)
-        # a bare name (e.g. "rmse_c") also drops its weighted twin ("rmse_c_w")
-        metrics = [
-            m for m in metrics
-            if m not in black and strip_weighted(m)[0] not in black
-        ]
+        metrics = [m for m in metrics if m not in black]
 
     gt_metrics = [m for m in metrics if not is_repeated_run(m)]
     rr_metrics = [m for m in metrics if is_repeated_run(m)]
@@ -430,29 +525,32 @@ def build_benchmark(
         benchmark[c] = resources[c]
     benchmark["r_score"] = benchmark[RESOURCE_COLUMNS].mean(axis=1)
 
+    def _score(gt, rr):
+        return (
+            score_weights["gt"] * gt
+            + score_weights["rr"] * rr
+            + score_weights["resources"] * benchmark["r_score"]
+        )
+
     # ---- per (dataset, ratio) overall score ------------------------------
     dataset_score_cols = []
-    for ds in datasets:
+    for ds in dataset_labels:
         for ratio in ratios:
             frame = frames[(ratio, ds)]
-            gt_ds = frame[gt_metrics].mean(axis=1)
-            rr_ds = frame[rr_metrics].mean(axis=1)
+            gt_ds = matrix_group_mean(frame, gt_metrics)
+            rr_ds = matrix_group_mean(frame, rr_metrics)
             col = f"score_{ds}_{ratio}"
-            benchmark[col] = (
-                score_weights["gt"] * gt_ds
-                + score_weights["rr"] * rr_ds
-                + score_weights["resources"] * benchmark["r_score"]
-            )
+            benchmark[col] = _score(gt_ds, rr_ds)
             dataset_score_cols.append((col, ds, ratio))
 
+    # order the dataset columns left-to-right by their mean score across
+    # tools, ascending (lowest first)
+    dataset_score_cols.sort(key=lambda t: benchmark[t[0]].mean())
+
     # ---- category means + overall score -------------------------------
-    benchmark["gt_score"] = benchmark[gt_metrics].mean(axis=1)
-    benchmark["rr_score"] = benchmark[rr_metrics].mean(axis=1)
-    benchmark["score"] = (
-        score_weights["gt"] * benchmark["gt_score"]
-        + score_weights["rr"] * benchmark["rr_score"]
-        + score_weights["resources"] * benchmark["r_score"]
-    )
+    benchmark["gt_score"] = matrix_group_mean(benchmark, gt_metrics)
+    benchmark["rr_score"] = matrix_group_mean(benchmark, rr_metrics)
+    benchmark["score"] = _score(benchmark["gt_score"], benchmark["rr_score"])
 
     benchmark = benchmark.sort_values("score", ascending=False)
     benchmark.reset_index(inplace=True)
@@ -476,14 +574,15 @@ def build_benchmark(
     rows.append({"id": "score", "group": "overall", "name": "Score", "geom": "bar",
                  "options": {"width": 3}, "palette": GROUP2PALETTE["overall"]})
 
-    for cid, cname in [("gt_score", "Ground truth"),
-                       ("rr_score", "Repeated runs"),
+    for cid, cname in [("gt_score", "Correctness"),
+                       ("rr_score", "Consistency"),
                        ("r_score", "Resources")]:
         rows.append({"id": cid, "group": "Categories", "name": cname, "geom": "bar",
                      "options": {}, "palette": GROUP2PALETTE["Categories"]})
 
     for col, ds, ratio in dataset_score_cols:
-        rows.append({"id": col, "group": "datasets", "name": f"{ds} ({ratio})",
+        rows.append({"id": col, "group": "datasets",
+                     "name": f"{dataset_labels[ds]} ({ratio})",
                      "geom": "funkyrect", "options": {},
                      "palette": GROUP2PALETTE["datasets"]})
 
@@ -558,14 +657,17 @@ def funky_heatmap(
       ``matplotlib.colors.to_rgba`` so an invalid colour becomes transparent;
     * its automatic ``bar`` legend builder crashes -- by default we pass
       disabled legend stubs for every palette to skip legend rendering. Pass an
-      explicit ``legends`` list to override.
+      explicit ``legends`` list to override;
+    * it resolves palette names (e.g. ``"Reds"``) to RGBA lists *in place* in
+      the dict it's given -- we pass a copy so a second call in the same
+      session doesn't see already-resolved values and fail its own
+      "palettes must be strings" check.
     """
     import math
     import matplotlib.colors as mcolors
     import funkyheatmappy
 
-    if palettes is None:
-        palettes = PALETTES
+    palettes = dict(palettes if palettes is not None else PALETTES)
 
     if legends is None:
         # the pinned funkyheatmappy needs >= 1 enabled legend and its automatic
