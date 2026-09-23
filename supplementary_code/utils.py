@@ -50,6 +50,7 @@ def _parse_size(x) -> float:
 def prepare_resources(
     trace: Union[pd.DataFrame, List[pd.DataFrame]],
     datasets: Union[List[str], Dict[str, str]],
+    n_runs: int,
     tools: List[str] = None,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Normalised resource-usage table (+ annotation table) for a set of datasets.
@@ -65,6 +66,9 @@ def prepare_resources(
         Dataset ids / prefixes to keep (e.g. the same ``DATASETS`` used for
         the rest of the benchmark, keys used if a dict). Runs for any other
         dataset are dropped.
+    n_runs : int
+        How often each non-baseline tool was run per dataset (``RUNS`` in the
+        notebook). Used to amortise the one-off baseline runs.
     tools : list, optional
         Process tokens (lower-case) to keep. Defaults to the keys of
         :data:`TOOL_TRACE2SUMMARY`. A tool's usage is the *mean* over all its
@@ -72,10 +76,8 @@ def prepare_resources(
         :data:`BASELINE_TOOLS` (``random_assignment_spot`` /
         ``random_probabilities_spot`` / ``ground_truth_spot``) only run once
         per dataset, so their one-off
-        cost is instead divided by the other tools' repeat count -- inferred
-        from the trace itself as the
-        largest number of times any (tool, dataset) pair recurs. For
-        cytospace this is the ``CYTOSPACE`` assignment process, not
+        cost is instead divided by the other tools' repeat count ``n_runs``.
+        For cytospace this is the ``CYTOSPACE`` assignment process, not
         ``CYTOSPACE_PRE`` / ``_POST``.
 
     Returns
@@ -109,15 +111,10 @@ def prepare_resources(
     raw = grouped[["duration_sec", "cpu_pct", "peak_rss_bytes", "rchar_bytes", "wchar_bytes"]].mean()
     raw.columns = RESOURCE_COLUMNS
 
-    # amortise the one-off baseline runs over the other tools' repeat count,
-    # inferred as the largest number of runs any non-baseline tool has for a
-    # single dataset (e.g. how often tangram ran on a given dataset)
-    non_baseline = df[~df["tool"].isin(BASELINE_TOOLS)]
-    if len(non_baseline):
-        n_runs = non_baseline.groupby(["tool", "meta_id"]).size().max()
-        for t in BASELINE_TOOLS:
-            if t in raw.index:
-                raw.loc[t] /= n_runs
+    # amortise the one-off baseline runs over the other tools' repeat count
+    for t in BASELINE_TOOLS:
+        if t in raw.index:
+            raw.loc[t] /= n_runs
 
     # annotation strings, from the same (mean, amortised) values -------------
     def fmt_duration(sec):
