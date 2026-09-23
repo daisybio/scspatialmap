@@ -468,7 +468,7 @@ def build_benchmark(
     column-group names (``"<display name> (<ratio>)"``); a plain list uses
     the id itself as the display name.
     """
-    score_weights = score_weights or {"gt": 0.5, "rr": 0.3, "resources": 0.2}
+    score_weights = score_weights or {"gt": 0.5, "rr": 0.5, "resources": 0.0}
     dataset_labels = dict(datasets) if isinstance(datasets, dict) else {d: d for d in datasets}
 
     metric_mean = mean_over_ratios_datasets(frames)          # tools x metrics
