@@ -580,20 +580,9 @@ def build_benchmark(
     column_info = pd.DataFrame(rows)
     # give id_color / id_size an all-NaN *object* dtype up front: funkyheatmappy
     # otherwise creates them as float64 and then fails to assign strings into
-    # them on pandas >= 2.3 (LossySetitemError).
+    # them (LossySetitemError on pandas 2.x, TypeError on pandas 3).
     column_info["id_color"] = pd.Series(np.nan, index=column_info.index, dtype=object)
     column_info["id_size"] = pd.Series(np.nan, index=column_info.index, dtype=object)
-    # rows are already emitted left-to-right in GROUP_ORDER; keep that order but
-    # make `group` an ordered categorical so downstream sorts are stable.
-    column_info["group"] = pd.Categorical(
-        column_info["group"].fillna("__none__"),
-        categories=["__none__"] + GROUP_ORDER,
-        ordered=True,
-    )
-    column_info = column_info.sort_values("group", kind="stable")
-    column_info["group"] = column_info["group"].astype(object).replace(
-        "__none__", np.nan
-    )
     column_info = column_info.set_index("id", drop=False)
 
     # ---- column_groups ---------------------------------------------
