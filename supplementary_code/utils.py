@@ -635,6 +635,8 @@ def funky_heatmap(
         legends += [
             {"title": "Score", "palette": "palette2", "enabled": True,
              "geom": "funkyrect"},
+            {"title": "Categories", "palette": "palette1", "enabled": True,
+             "geom": "funkyrect"},
             {"title": "Resources", "palette": "palette4", "enabled": True,
              "geom": "rect"},
         ]
