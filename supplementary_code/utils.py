@@ -601,9 +601,12 @@ def build_benchmark(
 
 
 def funky_heatmap(
-    benchmark, column_info, column_groups, palettes=None, legends=None, **kwargs
+    benchmark, column_info, column_groups, palettes=None, legends=None,
+    font="Helvetica", **kwargs
 ):
     """Thin wrapper around :func:`funkyheatmappy.funky_heatmap`.
+
+    ``font`` is the font used for all text in the heatmap.
 
     Works around two incompatibilities of the pinned funkyheatmappy with recent
     matplotlib / pandas:
@@ -655,15 +658,18 @@ def funky_heatmap(
             return (0.0, 0.0, 0.0, 0.0)
 
     mcolors.to_rgba = _safe_to_rgba
+    # use the specified font
+    rc = {"font.family": [font, "Arial", "DejaVu Sans"]}
     try:
-        return funkyheatmappy.funky_heatmap(
-            benchmark,
-            column_info=column_info,
-            column_groups=column_groups,
-            palettes=palettes,
-            legends=legends,
-            **kwargs,
-        )
+        with plt.rc_context(rc):
+            return funkyheatmappy.funky_heatmap(
+                benchmark,
+                column_info=column_info,
+                column_groups=column_groups,
+                palettes=palettes,
+                legends=legends,
+                **kwargs,
+            )
     finally:
         mcolors.to_rgba = _orig
 
