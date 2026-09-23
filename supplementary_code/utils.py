@@ -285,7 +285,7 @@ def metric_matrix(metric: str) -> str:
 
 
 def matrix_group_mean(data: pd.DataFrame, metrics: List[str]) -> pd.Series:
-    """Mean of the M / GE / CT subgroup means for ``metrics``.
+    """Mean of the M / G / CT subgroup means for ``metrics``.
 
     Metrics are first bucketed by :func:`metric_matrix`, averaged within
     each bucket, and only then averaged across the (up to three) buckets --
@@ -395,10 +395,10 @@ GROUP2LEVEL2 = {
     "Categories": "",
     "datasets": "",
     "gt_c": "M",
-    "gt_g": "GE",
+    "gt_g": "G",
     "gt_ct": "CT",
     "rr_c": "M",
-    "rr_g": "GE",
+    "rr_g": "G",
     "rr_ct": "CT",
     "Resources": "",
 }
@@ -444,9 +444,9 @@ def build_benchmark(
     Column layout (left to right)::
 
         Tool | Score | <gt/rr/resources means> |
-        Per-dataset score [<dataset> (<ratio>) for every dataset x ratio] |
-        Correctness [M | GE | CT] |
-        Consistency [M | GE | CT] |
+        Per-dataset score [<dataset> (r_ratio=<ratio>) for every dataset x ratio] |
+        Correctness [M | G | CT] |
+        Consistency [M | G | CT] |
         Resources
 
     All plotted values are the mean over ratios *and* datasets, except:
@@ -456,7 +456,7 @@ def build_benchmark(
       * Resources                     -> a single dataset (see ``prepare_resources``)
 
     ``gt_score`` / ``rr_score`` (and their per-dataset-score counterparts)
-    are each the mean of the three matrix-subgroup means (M, GE, CT) --
+    are each the mean of the three matrix-subgroup means (M, G, CT) --
     see :func:`matrix_group_mean` -- not a flat mean over every metric, so a
     subgroup with more metrics doesn't dominate.
 
@@ -465,7 +465,7 @@ def build_benchmark(
 
     ``datasets`` is either a plain list of dataset ids, or an
     ``{id: display name}`` dict giving the label used in the *Dataset*
-    column-group names (``"<display name> (<ratio>)"``); a plain list uses
+    column-group names (``"<display name> (r_ratio=<ratio>)"``); a plain list uses
     the id itself as the display name.
     """
     score_weights = score_weights or {"gt": 0.5, "rr": 0.5, "resources": 0.0}
@@ -552,7 +552,7 @@ def build_benchmark(
 
     for col, ds, ratio in dataset_score_cols:
         rows.append({"id": col, "group": "datasets",
-                     "name": f"{dataset_labels[ds]} ({ratio})",
+                     "name": f"{dataset_labels[ds]} (r_ratio={ratio})",
                      "geom": "funkyrect", "options": {},
                      "palette": GROUP2PALETTE["datasets"]})
 
