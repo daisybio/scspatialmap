@@ -444,7 +444,7 @@ def build_benchmark(
     Column layout (left to right)::
 
         Tool | Score | <gt/rr/resources means> |
-        Per-dataset score [<dataset> (r_ratio=<ratio>) for every dataset x ratio] |
+        Per-dataset score [<dataset> (r_counts=<ratio>) for every dataset x ratio] |
         Correctness [M | G | CT] |
         Consistency [M | G | CT] |
         Resources
@@ -465,7 +465,7 @@ def build_benchmark(
 
     ``datasets`` is either a plain list of dataset ids, or an
     ``{id: display name}`` dict giving the label used in the *Dataset*
-    column-group names (``"<display name> (r_ratio=<ratio>)"``); a plain list uses
+    column-group names (``"<display name> (r_counts=<ratio>)"``); a plain list uses
     the id itself as the display name.
     """
     score_weights = score_weights or {"gt": 0.5, "rr": 0.5, "resources": 0.0}
@@ -552,7 +552,7 @@ def build_benchmark(
 
     for col, ds, ratio in dataset_score_cols:
         rows.append({"id": col, "group": "datasets",
-                     "name": f"{dataset_labels[ds]} (r_ratio={ratio})",
+                     "name": rf"{dataset_labels[ds]} ($r_{{\mathrm{{counts}}}}$={ratio})",
                      "geom": "funkyrect", "options": {},
                      "palette": GROUP2PALETTE["datasets"]})
 
