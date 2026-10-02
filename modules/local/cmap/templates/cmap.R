@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 
-cmap_threads <- 1L 
+cmap_threads <- 1L
 th <- as.character(cmap_threads)
 
 Sys.setenv(
@@ -408,7 +408,7 @@ df_out <- data.frame(barcode = all_cells, pred_x = placed\$pred_x, pred_y = plac
 write.csv(df_out, file = args\$positions_csv, row.names = FALSE)
 
 #X_out <- t(sc_counts[, df_out\$barcode, drop = FALSE])
-X_out   <- t(sc_counts[, all_cells, drop = FALSE]) 
+X_out   <- t(sc_counts[, all_cells, drop = FALSE])
 X_sparse <- sp\$csr_matrix(X_out)
 
 #obs_out <- sc_meta[df_out\$barcode, , drop = FALSE]

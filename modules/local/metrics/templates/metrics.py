@@ -923,10 +923,8 @@ for i, pred in enumerate(sorted_preds):
 # --- compute metrics ---
 
 SC_DROPPED = (
-    "corr_c", "mae_c", "rmse_c", "mae-c_s", "rmse-c_s",
+    "mae_c", "rmse_c", "mae-c_s", "rmse-c_s",
     "euc-spot_c", "euc-spot_s",
-    "agre_c", "cert_c", "cons_c",
-    "corr_ct", "cert_ct",
 )
 
 def build_tasks(cube: dict, suffix: str = "") -> dict:
