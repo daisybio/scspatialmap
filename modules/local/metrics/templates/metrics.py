@@ -168,6 +168,7 @@ class Metrics:
                 "nbr-c_c",
                 "nbr-ct_c",
                 "nbr-g_c",
+                "coverage_c",
             },
 
             "s": {
@@ -611,6 +612,18 @@ class Metrics:
         """
         return np.linalg.norm(pred_coords - gt_coords[np.newaxis], axis=-1)
 
+    def coverage(pred_coords: np.ndarray) -> np.ndarray:
+        """
+        Whether each cell was placed or dropped by the tool.
+
+        Args:
+            pred_coords (np.ndarray) : Predicted coordinates for R runs (R, C, 2)
+
+        Returns:
+            np.ndarray : 1.0 for a placed cell and 0.0 for a dropped cell, for each run and cell (R, C)
+        """
+        return (~np.isnan(pred_coords).any(axis=-1)).astype(float)
+
     def spatial_consistency(pred_coords: np.ndarray) -> np.ndarray:
         """
         Mean pairwise Euclidean distance across runs per cell.
@@ -989,6 +1002,13 @@ for i, pred in enumerate(sorted_preds):
 
 # --- compute metrics ---
 
+SC_DROPPED = (
+    "corr_c", "mae_c", "rmse_c", "mae-c_s", "rmse-c_s",
+    "euc-spot_c", "euc-spot_s",
+    "agre_c", "cert_c", "cons_c",
+    "corr_ct", "cert_ct",
+)
+
 def build_tasks(cube: dict, suffix: str = "") -> dict:
     """Build the metric tasks computable with probs and one_hot"""
     tasks = {
@@ -1067,6 +1087,9 @@ tasks = build_tasks(cubes["one_hot"])
 if args.mode == "spot":
     tasks.update(build_tasks(cubes["probs"], suffix="_w"))
 elif args.mode == "sc":
+    for name in SC_DROPPED:
+        tasks.pop(name)
+
     cell_types_array = sc_gt[c_idx].obs["cell_type"].values
     cell_x_gene_dense = cell_x_gene.toarray()
 
@@ -1077,6 +1100,7 @@ elif args.mode == "sc":
     tasks.update({
         "euc-sc_c": (Metrics.euclidean_distance, (gt_coords, pred_coords)),
         "euc-rr-sc_c": (Metrics.spatial_consistency, (pred_coords,)),
+        "coverage_c": (Metrics.coverage, (pred_coords,)),
     })
 
 

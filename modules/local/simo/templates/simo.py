@@ -172,6 +172,10 @@ sc.settings.random_state = args.seed
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
+# Auto-select top_num from cell and spot count
+if args.top_num == -1:
+    args.top_num = ad_sc.n_obs // ad_sp.n_obs
+
 group_counts = ad_sc.obs["cell_type"].value_counts()
 valid_groups = group_counts[group_counts > 1].index
 ad_sc = ad_sc[ad_sc.obs["cell_type"].isin(valid_groups)].copy()

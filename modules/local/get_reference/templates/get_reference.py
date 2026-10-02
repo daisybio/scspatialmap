@@ -56,10 +56,10 @@ class Arguments:
                 if input_str == "seeds":
                     return [int(x.strip()) for x in value_str.split(",")]
                 if input_str == "type":
-                    if value_str == "random" or value_str == "gt":
+                    if value_str in ("random-uniform", "random-shuffle", "random-probs", "random-assignment", "gt"):
                         return value_str.strip()
                     else:
-                        raise ValueError(f"Invalid value for type: {value_str}. Only 'random' and 'gt' is allowed.")
+                        raise ValueError(f"Invalid value for type: {value_str}. Only 'random-uniform', 'random-shuffle', 'random-probs', 'random-assignment' and 'gt' is allowed.")
 
                 else:
                     return value_str.strip()
@@ -129,14 +129,20 @@ else:
     for seed in args.seeds:
         if args.type == "gt":
             sc_gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt-sc', is_continuous=args.is_continuous), compression='gzip')
-        elif args.type == "random":
+        elif args.type == "random-uniform":
             rng = np.random.default_rng(seed)
             min_coords = gt_coords.min(axis=0)
             max_coords = gt_coords.max(axis=0)
             random_coords = rng.uniform(low=min_coords, high=max_coords, size=gt_coords.shape)
             random_sc = sc_gt.copy()
             random_sc.obsm['spatial'] = random_coords
-            random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool='random-sc', is_continuous=args.is_continuous), compression='gzip')
+            random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool='random-uniform', is_continuous=args.is_continuous), compression='gzip')
+        elif args.type == "random-shuffle":
+            rng = np.random.default_rng(seed) 
+            random_coords = rng.permutation(gt_coords) 
+            random_sc = sc_gt.copy() 
+            random_sc.obsm['spatial'] = random_coords 
+            random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool='random-shuffle', is_continuous=args.is_continuous), compression='gzip')
 
 # -------------------------------------- versions ----------------------------------
 

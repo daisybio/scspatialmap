@@ -8,7 +8,7 @@ process CMAP {
         'docker.io/askmadsen/scspatialmap-cmap:1.0.0' }"
 
     input:
-    tuple val(meta), path(single_cell), path(spatial), val(seed)
+    tuple val(meta), path(single_cell), path(spatial), val(seed), val(confidence_filter)
 
     output:
     tuple val(meta), path("*_positions.csv") , emit: csv

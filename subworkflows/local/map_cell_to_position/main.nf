@@ -2,7 +2,8 @@ include { STEM       } from '../../../modules/local/stem'
 include { SIMO       } from '../../../modules/local/simo'
 include { SPATRIO    } from '../../../modules/local/spatrio'
 include { CELLTREK   } from '../../../modules/local/celltrek'
-include { CMAP       } from '../../../modules/local/cmap'
+include { CMAP as CMAP_ALL  } from '../../../modules/local/cmap'
+include { CMAP as CMAP_CONF } from '../../../modules/local/cmap'
 
 
 workflow MAP_CELL_TO_POSITION {
@@ -77,18 +78,18 @@ workflow MAP_CELL_TO_POSITION {
     }
 
     if (tools.contains('cmap')) {
-        CMAP(ch_tools)
+        CMAP_ALL (ch_tools.map { it + [ false ] })
+        CMAP_CONF(ch_tools.map { it + [ true  ] })
+
         ch_positions_csv = ch_positions_csv.mix(
-            CMAP.out.csv
-            .groupTuple()
-            .map { meta, csv -> [ meta, "cmap", csv ] }
+            CMAP_ALL.out.csv.groupTuple().map  { meta, csv -> [ meta, "cmap",      csv ] },
+            CMAP_CONF.out.csv.groupTuple().map { meta, csv -> [ meta, "cmap-conf", csv ] }
         )
         ch_positions_adata = ch_positions_adata.mix(
-            CMAP.out.adata
-            .groupTuple()
-            .map { meta, adata -> [ meta, "cmap", adata ] }
+            CMAP_ALL.out.adata.groupTuple().map  { meta, adata -> [ meta, "cmap",      adata ] },
+            CMAP_CONF.out.adata.groupTuple().map { meta, adata -> [ meta, "cmap-conf", adata ] }
         )
-        ch_versions = ch_versions.mix(CMAP.out.versions)
+        ch_versions = ch_versions.mix(CMAP_ALL.out.versions, CMAP_CONF.out.versions)
     }
 
 

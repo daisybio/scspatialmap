@@ -13,7 +13,8 @@ include { METRICS as METRICS_SPOT       } from '../modules/local/metrics'
 include { METRICS as METRICS_SC       } from '../modules/local/metrics'
 include { METRICS as METRICS_BOTH             } from '../modules/local/metrics'
 include { BENCHMARK                           } from '../modules/local/benchmark'
-include { GET_REFERENCE as RANDOM_SC          } from '../modules/local/get_reference'
+include { GET_REFERENCE as RANDOM_UNIFORM_SC          } from '../modules/local/get_reference'
+include { GET_REFERENCE as RANDOM_SHUFFLE_SC          } from '../modules/local/get_reference'
 include { GET_REFERENCE as GROUND_TRUTH_SC    } from '../modules/local/get_reference'
 include { GET_REFERENCE as RANDOM_SPOT        } from '../modules/local/get_reference'
 include { GET_REFERENCE as GROUND_TRUTH_SPOT  } from '../modules/local/get_reference'
@@ -105,10 +106,12 @@ workflow SCSPATIALMAP {
             if (params.mode == 'bench') {
                 // add references gt and random
                 ch_get_reference = ch_input_metrics.map{ meta, sc_gt, _spot_gt -> [ meta, sc_gt ]}
-                RANDOM_SC(ch_get_reference, ["random", false, selected_seeds])
+                RANDOM_UNIFORM_SC(ch_get_reference, ["random-uniform", false, selected_seeds])
+                RANDOM_SHUFFLE_SC(ch_get_reference, ["random-shuffle", false, selected_seeds])
                 GROUND_TRUTH_SC(ch_get_reference, ["gt", false, selected_seeds])
                 ch_positions = ch_positions
-                    .mix(RANDOM_SC.out.h5ad.map      { meta, positions -> [ meta, "random-sc", positions ] })
+                    .mix(RANDOM_UNIFORM_SC.out.h5ad.map      { meta, positions -> [ meta, "random-uniform", positions ] })
+                    .mix(RANDOM_SHUFFLE_SC.out.h5ad.map      { meta, positions -> [ meta, "random-shuffle", positions ] })
                     .mix(GROUND_TRUTH_SC.out.h5ad.map { meta, positions -> [ meta, "gt-sc", positions ] })
 
                 // add one-hot encoded assignments
@@ -121,7 +124,8 @@ workflow SCSPATIALMAP {
 
                 // versions
                 ch_versions = ch_versions.mix(ASSIGN_SC.out.versions)
-                ch_versions = ch_versions.mix(RANDOM_SC.out.versions)
+                ch_versions = ch_versions.mix(RANDOM_UNIFORM_SC.out.versions)
+                ch_versions = ch_versions.mix(RANDOM_SHUFFLE_SC.out.versions)
                 ch_versions = ch_versions.mix(GROUND_TRUTH_SC.out.versions)
             }
             ch_versions = ch_versions.mix(MAP_CELL_TO_POSITION.out.versions)

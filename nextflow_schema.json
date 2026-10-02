@@ -277,8 +277,8 @@
                 "simo_top_num": {
                     "type": "integer",
                     "description": "Maximum cell assignment mappings to retain per spatial spot.",
-                    "help_text": "Defaults to 20 if not set.",
-                    "default": 20
+                    "help_text": "Defaults to -1, which automatically calculates top_num as the average number of cells per spot.",
+                    "default": -1
                 },
                 "simo_hvg": {
                     "type": "boolean",
@@ -339,8 +339,8 @@
                 "spatrio_top_num": {
                     "type": "integer",
                     "description": "Maximum number of cells that can be assigned to a single spatial spot.",
-                    "help_text": "Defaults to 20 if not set.",
-                    "default": 20
+                    "help_text": "Defaults to -1, which automatically calculates top_num as the average number of cells per spot.",
+                    "default": -1
                 },
                 "spatrio_marker_use": {
                     "type": "boolean",
@@ -497,6 +497,12 @@
                     "description": "Jitter radius applied when placing a cell whose assigned spot has no usable spatial neighbor structure.",
                     "help_text": "Defaults to 50 if not set. Recommended setting: half of the spot diameter for Visium assays, or half of the grid spacing for grid based assays.",
                     "default": 50
+                },
+                "cmap_confidence_threshold": {
+                    "type": "number",
+                    "description": "Minimum prediction probability required for a cell to pass the confidence filter.",
+                    "help_text": "Defaults to 0.8. Cells with a maximum class probability below this threshold are filtered out when confidence_filter is enabled.",
+                    "default": 0.8
                 }
             }
         },

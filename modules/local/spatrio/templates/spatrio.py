@@ -140,6 +140,10 @@ sc.settings.seed = args.seed
 ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
+# Auto-select top_num from cell and spot count
+if args.top_num == -1:
+    args.top_num = ad_sc.n_obs // ad_sp.n_obs
+
 ad_sp.obsm["spatial"] = pd.DataFrame(
     ad_sp.obsm["spatial"],
     index=ad_sp.obs_names,
