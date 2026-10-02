@@ -53,42 +53,6 @@ except ImportError:
     ))
 }
 
-################################################
-## SOURCE INSTALLS
-################################################
-
-options(repos = c(CRAN = "https://cloud.r-project.org"))
-
-
-if (!requireNamespace("smfishHmrf", quietly = TRUE)) {
-    remotes::install_bitbucket(
-        "qzhudfci/smfishhmrf-r",
-        upgrade = "never"
-    )
-}
-
-if (!requireNamespace("singlecellmethods", quietly = TRUE)) {
-    remotes::install_github(
-        "immunogenomics/singlecellmethods",
-        upgrade = "never"
-    )
-}
-
-if (!requireNamespace("Giotto", quietly = TRUE)) {
-    remotes::install_github(
-        "RubD/Giotto",
-        upgrade = "never"
-    )
-}
-
-if (!requireNamespace("CMAP", quietly = TRUE)) {
-    remotes::install_github(
-        "SuoLab-GZLab/CMAP",
-        upgrade = "never"
-    )
-}
-
-
 
 ################################################
 ## REQUIREMENTS AND LIBRARIES
