@@ -92,7 +92,7 @@ class Arguments:
         parser.add_argument(
             "--top_num",
             help=" Specifies the maximum number of cells that can be assigned to a single spot. " \
-            "Defaults to -1, which automatically calculates top_num as the maximum between 5 and the average number of cells per spot.",
+            "Defaults to -1, which automatically calculates top_num as the maximum between 10 and the average number of cells per spot.",
             type=int,
             default=-1
         )
@@ -175,7 +175,7 @@ ad_sp = ad.read_h5ad(args.sp_path)
 
 # Auto-select top_num from cell and spot count
 if args.top_num == -1:
-    args.top_num = max(5, ad_all.n_obs // ad_sp.n_obs)
+    args.top_num = max(10, ad_all.n_obs // ad_sp.n_obs)
 
 
 group_counts = ad_all.obs["cell_type"].value_counts()

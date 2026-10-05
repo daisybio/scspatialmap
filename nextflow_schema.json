@@ -277,7 +277,7 @@
                 "simo_top_num": {
                     "type": "integer",
                     "description": "Maximum cell assignment mappings to retain per spatial spot.",
-                    "help_text": "Defaults to -1, which automatically calculates top_num as the maximum between 5 and the average number of cells per spot.",
+                    "help_text": "Defaults to -1, which automatically calculates top_num as the maximum between 10 and the average number of cells per spot.",
                     "default": -1
                 },
                 "simo_hvg": {
@@ -339,7 +339,7 @@
                 "spatrio_top_num": {
                     "type": "integer",
                     "description": "Maximum number of cells that can be assigned to a single spatial spot.",
-                    "help_text": "Defaults to -1, which automatically calculates top_num as the maximum between 5 and the average number of cells per spot.",
+                    "help_text": "Defaults to -1, which automatically calculates top_num as the maximum between 10 and the average number of cells per spot.",
                     "default": -1
                 },
                 "spatrio_marker_use": {
@@ -366,55 +366,57 @@
             "title": "CellTrek options",
             "type": "object",
             "fa_icon": "fas fa-map-marker-alt",
-            "description": "Configuration options for the CellTrek spatial single-cell mapping tool.",
+            "description": "Configuration options for the CellTrek random forest based spatial single cell charting tool.",
             "properties": {
                 "celltrek_n_features": {
                     "type": "integer",
-                    "description": "Number of features for integration.",
-                    "help_text": "Defaults to 3000 if not set.",
-                    "default": 3000
+                    "description": "Number of features selected for the spatial and single cell co-embedding.",
+                    "help_text": "Defaults to 2000 if not set. Capped by the number of genes shared between the two datasets, so targeted panels use all shared genes.",
+                    "default": 2000
                 },
                 "celltrek_dist_thresh": {
                     "type": "number",
-                    "description": "Distance threshold.",
-                    "help_text": "Defaults to 0.4 if not set.",
-                    "default": 0.4
+                    "description": "Random forest distance cutoff, as a fraction of the number of trees, above which a cell to spot pair is discarded.",
+                    "help_text": "Defaults to 0.65 if not set. Typical range is 0.35 to 0.65. Lower values keep only the most confident pairs and drop more cells, higher values keep more cells.",
+                    "default": 0.65
                 },
                 "celltrek_spot_n": {
                     "type": "integer",
-                    "description": "Maximum number of cells that one spot can contain.",
-                    "help_text": "Defaults to 400 if not set.",
-                    "default": 400
+                    "description": "Maximum number of cells that can be charted to one spot.",
+                    "help_text": "Defaults to 10 if not set. Cells exceeding this limit in a spot are dropped.",
+                    "default": 10
                 },
                 "celltrek_top_spot": {
                     "type": "integer",
-                    "description": "Maximum number of spots that one cell can be charted.",
-                    "help_text": "Defaults to 5 if not set.",
+                    "description": "Maximum number of spots a single cell can be charted to.",
+                    "help_text": "Defaults to 5 if not set. Typical range is 4 to 5. A cell charted to several spots appears once per spot in the output and only one of them is kept.",
                     "default": 5
                 },
                 "celltrek_repel_r": {
                     "type": "number",
-                    "description": "Repelling radius.",
-                    "help_text": "Defaults to 25 if not set.",
-                    "default": 25
+                    "description": "Radius of the point repelling step that spreads out cells within a spot, in the units of the spatial coordinates.",
+                    "help_text": "Defaults to 20 if not set. Recommended setting: roughly 0.1 to 0.15 times the spot spacing of the input spatial data.",
+                    "default": 20
                 },
                 "celltrek_repel_iter": {
                     "type": "integer",
-                    "description": "Repelling iterations.",
-                    "help_text": "Defaults to 20 if not set.",
-                    "default": 20
+                    "description": "Number of iterations of the point repelling step.",
+                    "help_text": "Defaults to 10 if not set. Typical range is 10 to 20.",
+                    "default": 10
                 },
                 "celltrek_intp_pnt": {
                     "type": "integer",
-                    "description": "Number of interpolation points.",
-                    "help_text": "Defaults to 10000 if not set.",
+                    "description": "Number of interpolated points added around the spatial spots as finer candidate cell positions.",
+                    "help_text": "Defaults to 10000 if not set. Typical range is 2000 to 10000, lower values run faster.",
                     "default": 10000
                 },
                 "celltrek_nPCS": {
                     "type": "integer",
-                    "description": "Number of PCs.",
-                    "help_text": "Defaults to 10 if not set.",
-                    "default": 10
+                    "description": "Number of principal components of the co-embedding passed to the random forest.",
+                    "help_text": "Defaults to 30 if not set. Typical range is 20 to 50, with 50 being the maximum. Higher values are recommended for sparse data such as targeted gene panels. Must not exceed the number of integration features.",
+                    "default": 30,
+                    "minimum": 1,
+                    "maximum": 50
                 }
             }
         },
@@ -502,7 +504,15 @@
                     "type": "number",
                     "description": "Minimum prediction probability required for a cell to pass the confidence filter.",
                     "help_text": "Defaults to 0.8. Cells with a maximum class probability below this threshold are filtered out when confidence_filter is enabled.",
-                    "default": 0.8
+                    "default": 0.8,
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "cmap_conf": {
+                    "type": "boolean",
+                    "description": "Whether to additionally run CMAP with confidence filtering of the cells (reported as cmap-conf).",
+                    "help_text": "Defaults to true if not set. Set to false to only run the unfiltered CMAP variant, which skips the second mapping run and the cmap-conf column in the benchmark.",
+                    "default": true
                 }
             }
         },

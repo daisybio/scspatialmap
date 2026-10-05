@@ -190,7 +190,7 @@ def qc_row(run: int, coords: np.ndarray, cell_x_spot: np.ndarray) -> dict:
 
 def plot_qc(qc_rows: List[dict], outfile: str) -> None:
     """
-    Stacked bar plot of the QC counts, one bar per run.
+    Stacked bar plot of the QC percentages, one bar per run.
 
     Args:
         qc_rows (List[dict]) : QC rows as returned by qc_row, one per run.
@@ -200,18 +200,31 @@ def plot_qc(qc_rows: List[dict], outfile: str) -> None:
     mapped outside spots, not mapped.
     """
     qc = pd.DataFrame(qc_rows).set_index("run")
-    colors = {
-        "mapped_in_spots": "#4C9F70",
-        "mapped_outside_spots": "#E8A33D",
-        "not_mapped": "#9AA0A6",
+    parts = {
+        "mapped_in_spots (%)":      ("mapped in spots",      "#2A9D8F"),
+        "mapped_outside_spots (%)": ("mapped outside spots", "#E9C46A"),
+        "not_mapped (%)":           ("not mapped",           "#C8CDD3"),
     }
-    ax = qc[list(colors)].plot.bar(stacked=True, color=list(colors.values()), figsize=(6, 4), rot=0)
-    ax.set_xlabel("run (seed)")
-    ax.set_ylabel("number of cells")
-    ax.legend(["mapped in spots", "mapped outside spots", "not mapped"],
-              bbox_to_anchor=(1.02, 1), loc="upper left")
-    ax.figure.savefig(outfile, dpi=150, bbox_inches="tight")
-    plt.close(ax.figure)
+
+    fig, ax = plt.subplots(figsize=(1.6 * len(qc) + 3, 4.5))
+    qc[list(parts)].rename(columns={k: v[0] for k, v in parts.items()}).plot.bar(
+        stacked=True, ax=ax, color=[c for _, c in parts.values()],
+        width=0.6, edgecolor="white", linewidth=1.5, rot=0,
+    )
+
+    for container in ax.containers:  # percentage label inside each segment, skipped for tiny ones
+        ax.bar_label(container, labels=[f"{v:.1f}%" if v >= 3 else "" for v in container.datavalues],
+                     label_type="center", fontsize=9, color="#1F2933")
+
+    ax.set(ylim=(0, 100), xlabel="run (seed)", ylabel="cells (%)",
+           title=f"Cell mapping per run ({int(qc['total_cells_pred'].iloc[0]):,} cells)")
+    ax.set_axisbelow(True)
+    ax.yaxis.grid(True, color="#E5E7EB")
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.tick_params(left=False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, frameon=False)
+    fig.savefig(outfile, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 class Methods:
     def max(self, adata_map: AnnData) -> np.ndarray:

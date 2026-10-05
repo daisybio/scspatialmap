@@ -17,6 +17,9 @@ import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
 import re
+import natsort
+from natsort import natsorted
+
 
 # ------------------------------------- functions ----------------------------------
 
@@ -105,10 +108,9 @@ all_df = pd.concat(data.values(), axis=0)
 all_df['value'] = pd.to_numeric(all_df['value'], errors='coerce')
 
 if not all_df.empty:
-    #tmp = all_df.groupby(['metric', 'tool'], as_index=False)['value'].mean()
     tmp = (
-        all_df.groupby(['metric', 'tool', 'run'], as_index=False)['value'].mean()
-            .groupby(['metric', 'tool'], as_index=False)['value'].mean()
+    all_df.groupby(['metric', 'tool', 'run'], as_index=False, dropna=False)['value'].mean()
+          .groupby(['metric', 'tool'], as_index=False)['value'].mean()
     )
     tmp['norm_value'] = tmp.groupby('metric')['value'].transform(
         lambda x: (x - x.min()) / (x.max() - x.min())
@@ -119,9 +121,7 @@ if not all_df.empty:
     tmp.loc[mask, 'norm_value'] = 1 - tmp.loc[mask, 'norm_value']
 
     for value in ['value', 'norm_value']:
-        hm = tmp.pivot(index='metric', columns='tool', values=value).sort_index(
-            key=lambda idx: idx.str.replace(r'\\d+', lambda m: m.group().zfill(10), regex=True)
-        )
+        hm = tmp.pivot(index='metric', columns='tool', values=value).pipe(lambda d: d.reindex(natsorted(d.index)))
         hm.to_csv(args.creat_output_dir(type=value, out="summary", ext="csv"))
 
         # add and sort for mean
@@ -137,7 +137,8 @@ versions = {
         "python": platform.python_version(),
         "pandas": pd.__version__,
         "seaborn": sns.__version__,
-        "matplotlib": plt.matplotlib.__version__
+        "matplotlib": plt.matplotlib.__version__,
+        "natsort": natsort.__version__
     }
 }
 

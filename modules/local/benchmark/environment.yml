@@ -5,6 +5,7 @@ channels:
   - bioconda
 dependencies:
   - conda-forge::matplotlib=3.10.9
+  - conda-forge::natsort=8.4.0
   - conda-forge::pandas=3.0.2
   - conda-forge::python=3.13.13
   - conda-forge::pyyaml=6.0.3

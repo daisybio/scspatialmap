@@ -209,7 +209,11 @@ class Metrics:
             },
         }
 
-        one_hot_only_metrics = {"euc-sc_c", "euc-rr-sc_c"}
+        one_hot_only_metrics = {
+            "euc-sc_c", "euc-rr-sc_c",
+            "nbr-c_c", "nbr-ct_c", "nbr-g_c",
+            "coverage_c",
+        }
         for metric_list in self.layers.values():
             for metric in list(metric_list):
                 if metric not in one_hot_only_metrics:
@@ -471,15 +475,15 @@ class Metrics:
         C = len(coords)
         nbrs = np.full((C, k), -1, dtype=int)
 
-        valid = ~np.isnan(coords).any(axis=1)
-        if valid.sum() <= k:
+        mapped_cells_mask = ~np.isnan(coords).any(axis=1)
+        if mapped_cells_mask.sum() <= k:
             return nbrs
 
-        valid_coords = coords[valid]
-        valid_idx = np.flatnonzero(valid)
+        mapped_cells_coords = coords[mapped_cells_mask]
+        mapped_cells_idx = np.flatnonzero(mapped_cells_mask)
 
-        local_nbrs = BallTree(valid_coords).query(valid_coords, k=k + 1, return_distance=False)[:, 1:]
-        nbrs[valid] = valid_idx[local_nbrs]
+        local_nbrs = BallTree(mapped_cells_coords).query(mapped_cells_coords, k=k + 1, return_distance=False)[:, 1:]
+        nbrs[mapped_cells_mask] = mapped_cells_idx[local_nbrs]
         return nbrs
 
     def _build_celltype_composition(nbrs: np.ndarray, cell_types: np.ndarray) -> np.ndarray:
@@ -499,25 +503,18 @@ class Metrics:
         one_hot = (nbr_ids[:, :, None] == np.arange(T))
         return one_hot.sum(axis=1).astype(float)
 
-    def _build_zscored_neighborhood_expr(nbrs: np.ndarray, cell_x_gene: np.ndarray) -> np.ndarray:
+    def _build_zscored_neighborhood_expr(nbrs: np.ndarray, z: np.ndarray) -> np.ndarray:
         """
-        Mean neighborhood expression in per gene z-scored space.
-
-        Each gene is centered and scaled to unit variance across all cells before
-        averaging over the neighborhood.
+        Mean z-scored expression over the neighbors of each cell.
 
         Args:
-            nbrs        (np.ndarray) : Neighbor indices (C, K)
-            cell_x_gene (np.ndarray) : Gene expression matrix (C, G)
+            nbrs (np.ndarray) : Neighbor indices (C, K)
+            z    (np.ndarray) : Per gene z-scored expression matrix (C, G)
 
         Returns:
             np.ndarray : Mean z-scored neighborhood expression (C, G)
         """
-        mu = cell_x_gene.mean(axis=0)
-        sd = cell_x_gene.std(axis=0) + 1e-8
-        z = (cell_x_gene - mu) / sd
         return z[nbrs].mean(axis=1)
-
 
     def euclidean_distance(gt_coords: np.ndarray, pred_coords: np.ndarray) -> np.ndarray:
         """
@@ -924,7 +921,7 @@ for i, pred in enumerate(sorted_preds):
 
 SC_DROPPED = (
     "mae_c", "rmse_c", "mae-c_s", "rmse-c_s",
-    "euc-spot_c", "euc-spot_s",
+    "euc-spot_c", "euc-spot_s", "cros_c", "shan_c",
 )
 
 def build_tasks(cube: dict, suffix: str = "") -> dict:
@@ -1008,7 +1005,8 @@ elif args.mode == "sc":
         tasks.pop(name)
 
     cell_types_array = sc_gt[c_idx].obs["cell_type"].values
-    cell_x_gene_dense = cell_x_gene.toarray()
+    cell_x_gene_z = cell_x_gene.toarray()
+    cell_x_gene_z = (cell_x_gene_z - cell_x_gene_z.mean(axis=0)) / (cell_x_gene_z.std(axis=0) + 1e-8)
 
     cosine  = lambda gt, pred: Metrics.cosine_similarity(gt, pred, axis=1)
     barcode = lambda gt, pred: np.array([len(set(g) & set(p)) for g, p in zip(gt, pred)])
@@ -1030,7 +1028,7 @@ elif args.mode == "sc":
                 lambda nbrs: Metrics._build_celltype_composition(nbrs, cell_types_array),
                 cosine)),
             f"nbr-g-{k}_c":  (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
-                lambda nbrs: Metrics._build_zscored_neighborhood_expr(nbrs, cell_x_gene_dense),
+                lambda nbrs: Metrics._build_zscored_neighborhood_expr(nbrs, cell_x_gene_z),
                 cosine)),
         })
 

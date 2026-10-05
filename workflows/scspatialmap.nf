@@ -104,7 +104,7 @@ workflow SCSPATIALMAP {
         }
         if (params.tool == 'sc' | params.tool == 'both') {
             // mapping
-            MAP_CELL_TO_POSITION(ch_tools,params.sc_tools.split(','))
+            MAP_CELL_TO_POSITION(ch_tools,params.sc_tools.split(','),params.cmap_conf)
             ch_positions = MAP_CELL_TO_POSITION.out.positions
 
             if (params.mode == 'bench') {
