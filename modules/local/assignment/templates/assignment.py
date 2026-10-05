@@ -17,9 +17,11 @@ import numpy as np
 import pandas as pd
 import scipy
 import re
+import matplotlib
 
 from scipy.spatial import cKDTree
 import scipy.sparse as sp
+import matplotlib.pyplot as plt
 from typing import List, Literal
 
 # Required to avoid AnnData warning when writing h5ad with nullable string columns
@@ -124,23 +126,92 @@ def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coord
     c, s = len(pred_coords), len(spot_names)
     cell_x_spot = np.zeros((c, s), dtype=np.float32)
 
-    valid_rows = ~np.isnan(pred_coords).any(axis=1)
-    if not valid_rows.any():
+    mapped_cells_mask = ~np.isnan(pred_coords).any(axis=1)
+    if not mapped_cells_mask.any():
         return cell_x_spot
 
-    coords = pred_coords[valid_rows]
+    coords = pred_coords[mapped_cells_mask]
     _, assignments = cKDTree(centers).query(coords, k=1)
 
     if distance_metric == 'chebyshev':
         diff = np.abs(coords - centers[assignments])
-        valid = diff.max(axis=1) <= max_dist
+        in_spot_mask = diff.max(axis=1) <= max_dist
     else:  # euclidean
         distances, _ = cKDTree(centers).query(coords, k=1)
-        valid = distances <= max_dist
+        in_spot_mask = distances <= max_dist
 
-    row_idx = np.flatnonzero(valid_rows)[valid]
-    cell_x_spot[row_idx, assignments[valid]] = 1.0
+    row_idx = np.flatnonzero(mapped_cells_mask)[in_spot_mask]
+    cell_x_spot[row_idx, assignments[in_spot_mask]] = 1.0
     return cell_x_spot
+
+def qc_row(run: int, coords: np.ndarray, cell_x_spot: np.ndarray) -> dict:
+    """
+    Summarises how many predicted cells were mapped, and where they landed, for one run.
+
+    Args:
+        run         (int)        : Run identifier (the seed number of the prediction file).
+        coords      (np.ndarray) : Predicted cell coordinates (c, 2). Cells dropped by the
+                                   mapping tool have NaN coordinates.
+        cell_x_spot (np.ndarray) : Binary cell by spot assignment matrix (c, s). Cells that
+                                   were dropped or fall outside every spot have an all zero row.
+
+    Returns:
+        dict: One QC row with the keys:
+            run                      : run identifier
+            total_cells_gt           : cells in the ground truth (equal to total_cells_pred,
+                                       since dropped cells stay in the file with NaN coordinates)
+            total_cells_pred         : cells in the prediction file
+            total_cells_mapped       : cells with a predicted coordinate
+            mapped_in_spots          : mapped cells that fall inside a pseudospot
+            mapped_outside_spots     : mapped cells that fall outside every pseudospot
+            not_mapped               : cells without a predicted coordinate
+            <count> (%) versions of the four counts above, as a percentage of all cells
+    """
+    total      = len(coords)
+    mapped     = int((~np.isnan(coords).any(axis=1)).sum())
+    in_spots   = int((cell_x_spot.sum(axis=1) > 0).sum())
+    outside    = mapped - in_spots
+    not_mapped = total - mapped
+    pct = lambda n: round(100 * n / total, 1)
+
+    return {
+        "run": run,
+        "total_cells_gt": total,
+        "total_cells_pred": total,
+        "total_cells_mapped": mapped,
+        "mapped_in_spots": in_spots,
+        "mapped_outside_spots": outside,
+        "not_mapped": not_mapped,
+        "total_cells_mapped (%)": pct(mapped),
+        "mapped_in_spots (%)": pct(in_spots),
+        "mapped_outside_spots (%)": pct(outside),
+        "not_mapped (%)": pct(not_mapped),
+    }
+
+def plot_qc(qc_rows: List[dict], outfile: str) -> None:
+    """
+    Stacked bar plot of the QC counts, one bar per run.
+
+    Args:
+        qc_rows (List[dict]) : QC rows as returned by qc_row, one per run.
+        outfile (str)        : Path of the PNG to write.
+
+    Each bar shows all cells of a run, stacked from bottom to top as: mapped in spots,
+    mapped outside spots, not mapped.
+    """
+    qc = pd.DataFrame(qc_rows).set_index("run")
+    colors = {
+        "mapped_in_spots": "#4C9F70",
+        "mapped_outside_spots": "#E8A33D",
+        "not_mapped": "#9AA0A6",
+    }
+    ax = qc[list(colors)].plot.bar(stacked=True, color=list(colors.values()), figsize=(6, 4), rot=0)
+    ax.set_xlabel("run (seed)")
+    ax.set_ylabel("number of cells")
+    ax.legend(["mapped in spots", "mapped outside spots", "not mapped"],
+              bbox_to_anchor=(1.02, 1), loc="upper left")
+    ax.figure.savefig(outfile, dpi=150, bbox_inches="tight")
+    plt.close(ax.figure)
 
 class Methods:
     def max(self, adata_map: AnnData) -> np.ndarray:
@@ -171,6 +242,7 @@ class Methods:
 
 args = Arguments()
 methods = Methods()
+qc_rows = []
 
 if args.type == 'sc':
     pseudospots     = pd.read_csv(args.pseudospots, index_col='pseudospot')
@@ -193,6 +265,7 @@ for path in sorted_preds:
         assigned_adata.obsm['spatial'] = adata.obsm['spatial']
         layer_suffix = "grid" if distance_metric == "chebyshev" else "visium"
         assigned_adata.layers["one_hot"] = sp.csr_matrix(assigned_adata.X)
+        qc_rows.append(qc_row(seed, adata.obsm['spatial'], cell_x_spot))
     else:
         assigned_adata = adata
         assigned_adata.layers["probs"] = sp.csr_matrix(assigned_adata.X)
@@ -202,12 +275,17 @@ for path in sorted_preds:
     assigned_adata.X = sp.csr_matrix(assigned_adata.X.shape)
     assigned_adata.write_h5ad(args.creat_output_dir(seed,args.tool), compression="gzip")
 
+    if qc_rows:
+        pd.DataFrame(qc_rows).to_csv(f"{args.prefix}_{args.tool}_assignment_qc.csv", index=False)
+        plot_qc(qc_rows, f"{args.prefix}_{args.tool}_assignment_qc.png")
+
 # -------------------------------------- versions ----------------------------------
 
 versions = {
     "${task.process}": {
         "anndata": version("anndata"),
         "numpy": np.__version__,
+        "matplotlib": matplotlib.__version__,
         "pandas": pd.__version__,
         "python": platform.python_version(),
         "scipy": scipy.__version__,

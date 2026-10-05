@@ -277,7 +277,7 @@
                 "simo_top_num": {
                     "type": "integer",
                     "description": "Maximum cell assignment mappings to retain per spatial spot.",
-                    "help_text": "Defaults to -1, which automatically calculates top_num as the average number of cells per spot.",
+                    "help_text": "Defaults to -1, which automatically calculates top_num as the maximum between 5 and the average number of cells per spot.",
                     "default": -1
                 },
                 "simo_hvg": {
@@ -339,7 +339,7 @@
                 "spatrio_top_num": {
                     "type": "integer",
                     "description": "Maximum number of cells that can be assigned to a single spatial spot.",
-                    "help_text": "Defaults to -1, which automatically calculates top_num as the average number of cells per spot.",
+                    "help_text": "Defaults to -1, which automatically calculates top_num as the maximum between 5 and the average number of cells per spot.",
                     "default": -1
                 },
                 "spatrio_marker_use": {

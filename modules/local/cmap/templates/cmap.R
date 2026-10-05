@@ -398,20 +398,12 @@ rownames(placed) <- all_cells
 
 df_out <- data.frame(barcode = all_cells, pred_x = placed\$pred_x, pred_y = placed\$pred_y, row.names = NULL)
 
-#df_out <- data.frame(
-#    barcode = rownames(sc_meta_coord),
-#    pred_x = sc_meta_coord[["pred_loc_x"]],
-#    pred_y = sc_meta_coord[["pred_loc_y"]],
-#    row.names = NULL
-#)
 
 write.csv(df_out, file = args\$positions_csv, row.names = FALSE)
 
-#X_out <- t(sc_counts[, df_out\$barcode, drop = FALSE])
 X_out   <- t(sc_counts[, all_cells, drop = FALSE])
 X_sparse <- sp\$csr_matrix(X_out)
 
-#obs_out <- sc_meta[df_out\$barcode, , drop = FALSE]
 obs_out <- sc_meta_all[all_cells, , drop = FALSE]
 obs_out[["X"]] <- df_out\$pred_x
 obs_out[["Y"]] <- df_out\$pred_y
