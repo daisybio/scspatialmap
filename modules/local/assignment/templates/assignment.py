@@ -38,12 +38,13 @@ class Arguments:
     def parse_input_args(self) -> None:
         self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
 
-        self.predictions = "${predictions}"
-        self.tool        = "${tool}"
-        self.type        = "${type}"
+        self.predictions  = "${predictions}"
+        self.tool         = "${tool}"
+        self.type         = "${type}"
 
-        self.method      = "${method}"
-        self.pseudospots = "${pseudospots}"
+        self.method       = "${method}"
+        self.pseudospots  = "${pseudospots}"
+        self.ground_truth = "${ground_truth}"
 
         self.allowed_types = {"sc", "spot"}
         self.allowed_methods = {"max", "lap", "random", "visium", "grid"}
@@ -51,6 +52,7 @@ class Arguments:
         self.path_vars ={
             "predictions",
             "pseudospots",
+            "ground_truth",
 
         }
 
@@ -144,40 +146,40 @@ def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coord
     cell_x_spot[row_idx, assignments[in_spot_mask]] = 1.0
     return cell_x_spot
 
-def qc_row(run: int, coords: np.ndarray, cell_x_spot: np.ndarray) -> dict:
+def qc_row(run: int, gt_total: int, coords: np.ndarray, cell_x_spot: np.ndarray) -> dict:
     """
-    Summarises how many predicted cells were mapped, and where they landed, for one run.
-
+    Summarises how many cells were mapped, and where they landed, for one run.
+ 
     Args:
         run         (int)        : Run identifier (the seed number of the prediction file).
+        gt_total    (int)        : Number of cells in the ground truth. All percentages are
+                                   relative to this number.
         coords      (np.ndarray) : Predicted cell coordinates (c, 2). Cells dropped by the
                                    mapping tool have NaN coordinates.
         cell_x_spot (np.ndarray) : Binary cell by spot assignment matrix (c, s). Cells that
                                    were dropped or fall outside every spot have an all zero row.
-
     Returns:
         dict: One QC row with the keys:
             run                      : run identifier
-            total_cells_gt           : cells in the ground truth (equal to total_cells_pred,
-                                       since dropped cells stay in the file with NaN coordinates)
+            total_cells_gt           : cells in the ground truth
             total_cells_pred         : cells in the prediction file
             total_cells_mapped       : cells with a predicted coordinate
             mapped_in_spots          : mapped cells that fall inside a pseudospot
             mapped_outside_spots     : mapped cells that fall outside every pseudospot
-            not_mapped               : cells without a predicted coordinate
-            <count> (%) versions of the four counts above, as a percentage of all cells
+            not_mapped               : ground truth cells without a predicted coordinate (dropped
+                                       by the tool, or missing from the prediction file)
+            <count> (%) versions of the last four counts, as a percentage of the ground truth cells
     """
-    total      = len(coords)
     mapped     = int((~np.isnan(coords).any(axis=1)).sum())
     in_spots   = int((cell_x_spot.sum(axis=1) > 0).sum())
     outside    = mapped - in_spots
-    not_mapped = total - mapped
-    pct = lambda n: round(100 * n / total, 1)
-
+    not_mapped = gt_total - mapped
+    pct = lambda n: round(100 * n / gt_total, 1)
+ 
     return {
         "run": run,
-        "total_cells_gt": total,
-        "total_cells_pred": total,
+        "total_cells_gt": gt_total,
+        "total_cells_pred": len(coords),
         "total_cells_mapped": mapped,
         "mapped_in_spots": in_spots,
         "mapped_outside_spots": outside,
@@ -217,7 +219,7 @@ def plot_qc(qc_rows: List[dict], outfile: str) -> None:
                      label_type="center", fontsize=9, color="#1F2933")
 
     ax.set(ylim=(0, 100), xlabel="run (seed)", ylabel="cells (%)",
-           title=f"Cell mapping per run ({int(qc['total_cells_pred'].iloc[0]):,} cells)")
+           title=f"Cells mapped per run ({int(qc['total_cells_gt'].iloc[0]):,} cells)")
     ax.set_axisbelow(True)
     ax.yaxis.grid(True, color="#E5E7EB")
     ax.spines[["top", "right", "left"]].set_visible(False)
@@ -263,6 +265,7 @@ if args.type == 'sc':
     spot_names      = pseudospots.index.tolist()
     max_dist        = pseudospots['max_dist'].iloc[0]
     distance_metric = pseudospots['distance_metric'].iloc[0]
+    gt_total        = ad.read_h5ad(args.ground_truth).n_obs
 
 sorted_preds = sorted(args.predictions, key=extract_seed_number)
 
@@ -278,7 +281,7 @@ for path in sorted_preds:
         assigned_adata.obsm['spatial'] = adata.obsm['spatial']
         layer_suffix = "grid" if distance_metric == "chebyshev" else "visium"
         assigned_adata.layers["one_hot"] = sp.csr_matrix(assigned_adata.X)
-        qc_rows.append(qc_row(seed, adata.obsm['spatial'], cell_x_spot))
+        qc_rows.append(qc_row(seed, gt_total, adata.obsm['spatial'], cell_x_spot))
     else:
         assigned_adata = adata
         assigned_adata.layers["probs"] = sp.csr_matrix(assigned_adata.X)
@@ -288,9 +291,9 @@ for path in sorted_preds:
     assigned_adata.X = sp.csr_matrix(assigned_adata.X.shape)
     assigned_adata.write_h5ad(args.creat_output_dir(seed,args.tool), compression="gzip")
 
-    if qc_rows:
-        pd.DataFrame(qc_rows).to_csv(f"{args.prefix}_{args.tool}_assignment_qc.csv", index=False)
-        plot_qc(qc_rows, f"{args.prefix}_{args.tool}_assignment_qc.png")
+if qc_rows:
+    pd.DataFrame(qc_rows).to_csv(f"{args.prefix}_{args.tool}_assignment_qc.csv", index=False)
+    plot_qc(qc_rows, f"{args.prefix}_{args.tool}_assignment_qc.png")
 
 # -------------------------------------- versions ----------------------------------
 

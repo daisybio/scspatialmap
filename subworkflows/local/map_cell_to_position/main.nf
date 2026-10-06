@@ -9,7 +9,6 @@ workflow MAP_CELL_TO_POSITION {
     take:
     ch_tools // channel: inputs for the mapping tools
     tools    // list of tools to run spot resolution mapping
-    cmap_conf // boolean: also run CMAP with confidence filtering (reported as cmap-conf)
 
     main:
 
@@ -78,7 +77,7 @@ workflow MAP_CELL_TO_POSITION {
     }
 
     if (tools.contains('cmap')) {
-        CMAP(ch_tools.map { it + [ cmap_conf ] })
+        CMAP(ch_tools.map { it + [ params.cmap_conf ] })
 
         ch_positions_csv = ch_positions_csv.mix(
             CMAP.out.csv.groupTuple().map      { meta, csv -> [ meta, "cmap",      csv ] },
