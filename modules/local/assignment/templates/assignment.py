@@ -220,7 +220,7 @@ def plot_qc(qc_rows: List[dict], outfile: str) -> None:
                      label_type="center", fontsize=9, color="#1F2933")
 
     ax.set(ylim=(0, 100), xlabel="run (seed)", ylabel="cells (%)",
-           title=f"Cells mapped per run ({int(qc['total_cells_gt'].iloc[0]):,} cells)")
+           title=f"Cells mapped per run ({int(qc['total_cells_pred'].iloc[0]):,} cells)")
     ax.set_axisbelow(True)
     ax.yaxis.grid(True, color="#E5E7EB")
     ax.spines[["top", "right", "left"]].set_visible(False)
