@@ -149,7 +149,7 @@ def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coord
 def qc_row(run: int, gt_total: int, coords: np.ndarray, cell_x_spot: np.ndarray) -> dict:
     """
     Summarises how many cells were mapped, and where they landed, for one run.
- 
+
     Args:
         run         (int)        : Run identifier (the seed number of the prediction file).
         gt_total    (int)        : Number of cells in the ground truth. All percentages are
@@ -175,7 +175,7 @@ def qc_row(run: int, gt_total: int, coords: np.ndarray, cell_x_spot: np.ndarray)
     outside    = mapped - in_spots
     not_mapped = gt_total - mapped
     pct = lambda n: round(100 * n / gt_total, 1)
- 
+
     return {
         "run": run,
         "total_cells_gt": gt_total,
