@@ -173,13 +173,14 @@ def qc_row(run: int, gt_total: int, coords: np.ndarray, cell_x_spot: np.ndarray)
     mapped     = int((~np.isnan(coords).any(axis=1)).sum())
     in_spots   = int((cell_x_spot.sum(axis=1) > 0).sum())
     outside    = mapped - in_spots
-    not_mapped = gt_total - mapped
+    pred_total = len(coords)
+    not_mapped = pred_total - mapped
     pct = lambda n: round(100 * n / gt_total, 1)
 
     return {
         "run": run,
         "total_cells_gt": gt_total,
-        "total_cells_pred": len(coords),
+        "total_cells_pred": pred_total,
         "total_cells_mapped": mapped,
         "mapped_in_spots": in_spots,
         "mapped_outside_spots": outside,
