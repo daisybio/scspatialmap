@@ -17,8 +17,6 @@ import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
 import re
-import natsort
-from natsort import natsorted
 
 
 # ------------------------------------- functions ----------------------------------
@@ -121,7 +119,7 @@ if not all_df.empty:
     tmp.loc[mask, 'norm_value'] = 1 - tmp.loc[mask, 'norm_value']
 
     for value in ['value', 'norm_value']:
-        hm = tmp.pivot(index='metric', columns='tool', values=value).pipe(lambda d: d.reindex(natsorted(d.index)))
+        hm = tmp.pivot(index='metric', columns='tool', values=value).sort_index()
         hm.to_csv(args.creat_output_dir(type=value, out="summary", ext="csv"))
 
         # add and sort for mean
@@ -138,7 +136,6 @@ versions = {
         "pandas": pd.__version__,
         "seaborn": sns.__version__,
         "matplotlib": plt.matplotlib.__version__,
-        "natsort": natsort.__version__
     }
 }
 
