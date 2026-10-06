@@ -17,9 +17,11 @@ import numpy as np
 import pandas as pd
 import scipy
 import re
+import matplotlib
 
 from scipy.spatial import cKDTree
 import scipy.sparse as sp
+import matplotlib.pyplot as plt
 from typing import List, Literal
 
 # Required to avoid AnnData warning when writing h5ad with nullable string columns
@@ -36,12 +38,13 @@ class Arguments:
     def parse_input_args(self) -> None:
         self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
 
-        self.predictions = "${predictions}"
-        self.tool        = "${tool}"
-        self.type        = "${type}"
+        self.predictions  = "${predictions}"
+        self.tool         = "${tool}"
+        self.type         = "${type}"
 
-        self.method      = "${method}"
-        self.pseudospots = "${pseudospots}"
+        self.method       = "${method}"
+        self.pseudospots  = "${pseudospots}"
+        self.ground_truth = "${ground_truth}"
 
         self.allowed_types = {"sc", "spot"}
         self.allowed_methods = {"max", "lap", "random", "visium", "grid"}
@@ -49,6 +52,7 @@ class Arguments:
         self.path_vars ={
             "predictions",
             "pseudospots",
+            "ground_truth",
 
         }
 
@@ -124,23 +128,106 @@ def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coord
     c, s = len(pred_coords), len(spot_names)
     cell_x_spot = np.zeros((c, s), dtype=np.float32)
 
-    valid_rows = ~np.isnan(pred_coords).any(axis=1)
-    if not valid_rows.any():
+    mapped_cells_mask = ~np.isnan(pred_coords).any(axis=1)
+    if not mapped_cells_mask.any():
         return cell_x_spot
 
-    coords = pred_coords[valid_rows]
+    coords = pred_coords[mapped_cells_mask]
     _, assignments = cKDTree(centers).query(coords, k=1)
 
     if distance_metric == 'chebyshev':
         diff = np.abs(coords - centers[assignments])
-        valid = diff.max(axis=1) <= max_dist
+        in_spot_mask = diff.max(axis=1) <= max_dist
     else:  # euclidean
         distances, _ = cKDTree(centers).query(coords, k=1)
-        valid = distances <= max_dist
+        in_spot_mask = distances <= max_dist
 
-    row_idx = np.flatnonzero(valid_rows)[valid]
-    cell_x_spot[row_idx, assignments[valid]] = 1.0
+    row_idx = np.flatnonzero(mapped_cells_mask)[in_spot_mask]
+    cell_x_spot[row_idx, assignments[in_spot_mask]] = 1.0
     return cell_x_spot
+
+def qc_row(run: int, gt_total: int, coords: np.ndarray, cell_x_spot: np.ndarray) -> dict:
+    """
+    Summarises how many cells were mapped, and where they landed, for one run.
+
+    Args:
+        run         (int)        : Run identifier (the seed number of the prediction file).
+        gt_total    (int)        : Number of cells in the ground truth. All percentages are
+                                   relative to this number.
+        coords      (np.ndarray) : Predicted cell coordinates (c, 2). Cells dropped by the
+                                   mapping tool have NaN coordinates.
+        cell_x_spot (np.ndarray) : Binary cell by spot assignment matrix (c, s). Cells that
+                                   were dropped or fall outside every spot have an all zero row.
+    Returns:
+        dict: One QC row with the keys:
+            run                      : run identifier
+            total_cells_gt           : cells in the ground truth
+            total_cells_pred         : cells in the prediction file
+            total_cells_mapped       : cells with a predicted coordinate
+            mapped_in_spots          : mapped cells that fall inside a pseudospot
+            mapped_outside_spots     : mapped cells that fall outside every pseudospot
+            not_mapped               : ground truth cells without a predicted coordinate (dropped
+                                       by the tool, or missing from the prediction file)
+            <count> (%) versions of the last four counts, as a percentage of the ground truth cells
+    """
+    mapped     = int((~np.isnan(coords).any(axis=1)).sum())
+    in_spots   = int((cell_x_spot.sum(axis=1) > 0).sum())
+    outside    = mapped - in_spots
+    pred_total = len(coords)
+    not_mapped = pred_total - mapped
+    pct = lambda n: round(100 * n / gt_total, 1)
+
+    return {
+        "run": run,
+        "total_cells_gt": gt_total,
+        "total_cells_pred": pred_total,
+        "total_cells_mapped": mapped,
+        "mapped_in_spots": in_spots,
+        "mapped_outside_spots": outside,
+        "not_mapped": not_mapped,
+        "total_cells_mapped (%)": pct(mapped),
+        "mapped_in_spots (%)": pct(in_spots),
+        "mapped_outside_spots (%)": pct(outside),
+        "not_mapped (%)": pct(not_mapped),
+    }
+
+def plot_qc(qc_rows: List[dict], outfile: str) -> None:
+    """
+    Stacked bar plot of the QC percentages, one bar per run.
+
+    Args:
+        qc_rows (List[dict]) : QC rows as returned by qc_row, one per run.
+        outfile (str)        : Path of the PNG to write.
+
+    Each bar shows all cells of a run, stacked from bottom to top as: mapped in spots,
+    mapped outside spots, not mapped.
+    """
+    qc = pd.DataFrame(qc_rows).set_index("run")
+    parts = {
+        "mapped_in_spots (%)":      ("mapped in spots",      "#2A9D8F"),
+        "mapped_outside_spots (%)": ("mapped outside spots", "#E9C46A"),
+        "not_mapped (%)":           ("not mapped",           "#C8CDD3"),
+    }
+
+    fig, ax = plt.subplots(figsize=(1.6 * len(qc) + 3, 4.5))
+    qc[list(parts)].rename(columns={k: v[0] for k, v in parts.items()}).plot.bar(
+        stacked=True, ax=ax, color=[c for _, c in parts.values()],
+        width=0.6, edgecolor="white", linewidth=1.5, rot=0,
+    )
+
+    for container in ax.containers:  # percentage label inside each segment, skipped for tiny ones
+        ax.bar_label(container, labels=[f"{v:.1f}%" if v >= 3 else "" for v in container.datavalues],
+                     label_type="center", fontsize=9, color="#1F2933")
+
+    ax.set(ylim=(0, 100), xlabel="run (seed)", ylabel="cells (%)",
+           title=f"Cells mapped per run ({int(qc['total_cells_pred'].iloc[0]):,} cells)")
+    ax.set_axisbelow(True)
+    ax.yaxis.grid(True, color="#E5E7EB")
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.tick_params(left=False)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, frameon=False)
+    fig.savefig(outfile, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 class Methods:
     def max(self, adata_map: AnnData) -> np.ndarray:
@@ -171,6 +258,7 @@ class Methods:
 
 args = Arguments()
 methods = Methods()
+qc_rows = []
 
 if args.type == 'sc':
     pseudospots     = pd.read_csv(args.pseudospots, index_col='pseudospot')
@@ -178,6 +266,7 @@ if args.type == 'sc':
     spot_names      = pseudospots.index.tolist()
     max_dist        = pseudospots['max_dist'].iloc[0]
     distance_metric = pseudospots['distance_metric'].iloc[0]
+    gt_total        = ad.read_h5ad(args.ground_truth).n_obs
 
 sorted_preds = sorted(args.predictions, key=extract_seed_number)
 
@@ -193,6 +282,7 @@ for path in sorted_preds:
         assigned_adata.obsm['spatial'] = adata.obsm['spatial']
         layer_suffix = "grid" if distance_metric == "chebyshev" else "visium"
         assigned_adata.layers["one_hot"] = sp.csr_matrix(assigned_adata.X)
+        qc_rows.append(qc_row(seed, gt_total, adata.obsm['spatial'], cell_x_spot))
     else:
         assigned_adata = adata
         assigned_adata.layers["probs"] = sp.csr_matrix(assigned_adata.X)
@@ -202,12 +292,17 @@ for path in sorted_preds:
     assigned_adata.X = sp.csr_matrix(assigned_adata.X.shape)
     assigned_adata.write_h5ad(args.creat_output_dir(seed,args.tool), compression="gzip")
 
+if qc_rows:
+    pd.DataFrame(qc_rows).to_csv(f"{args.prefix}_{args.tool}_assignment_qc.csv", index=False)
+    plot_qc(qc_rows, f"{args.prefix}_{args.tool}_assignment_qc.png")
+
 # -------------------------------------- versions ----------------------------------
 
 versions = {
     "${task.process}": {
         "anndata": version("anndata"),
         "numpy": np.__version__,
+        "matplotlib": matplotlib.__version__,
         "pandas": pd.__version__,
         "python": platform.python_version(),
         "scipy": scipy.__version__,

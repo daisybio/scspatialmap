@@ -4,8 +4,8 @@ process BENCHMARK {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/1c/1cea93762c9f1a212cbd325426b86510d8b3f4827cc1c30acd72f9e488b47f53/data':
-        'community.wave.seqera.io/library/matplotlib_pandas_python_pyyaml_seaborn:ac3ddb4f67f85898' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/36/3682366ea01230a7f1cf42adde7671cc42eb476727312875fd15fb6f3f469081/data':
+        'community.wave.seqera.io/library/matplotlib_pandas_python_pyyaml_seaborn:47dd981c749bd1ec' }"
 
     input:
     tuple val(meta), path(cell), path(spot), path(gene), path(cell_type)

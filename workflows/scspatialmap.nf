@@ -103,7 +103,7 @@ workflow SCSPATIALMAP {
                 .map { meta, tool, pred -> [meta, pred, tool, []] }
                 .combine(Channel.fromList(params.assignment_methods.split(',') as List))
                 .map { meta, predictions, tool, pseudospots, method ->
-                   [meta, predictions, "${tool}-${method}", pseudospots, method]
+                   [meta, predictions, "${tool}-${method}", pseudospots, [], method]
                 }
             ASSIGN_SPOT(ch_assign_spot,'spot')
             ch_spot = ASSIGN_SPOT.out.predictions
@@ -134,9 +134,8 @@ workflow SCSPATIALMAP {
 
                 // add one-hot encoded assignments
                 ch_assign_sc = ch_positions
-                    .combine(ch_pseudospots)
-                    .filter { meta1, _tool, _pred, meta2, _pseudospots -> meta1 == meta2 }
-                    .map { meta1, tool, pred, _meta2, pseudospots -> [ meta1, pred,  "${tool}-${params.method}", pseudospots, params.method] }
+                    .combine(ch_pseudospots.join(ch_get_reference), by: 0)
+                    .map { meta, tool, pred, pseudospots, sc_gt -> [ meta, pred, "${tool}-${params.method}", pseudospots, sc_gt, params.method ] }
                 ASSIGN_SC(ch_assign_sc,'sc')
                 ch_sc = ASSIGN_SC.out.predictions
 

@@ -69,14 +69,14 @@ args <- list(
     seed    = as.integer("$seed"),
 
     # ── task.ext.args ─────────────────
-    n_features    = get_cli_flag(ext_args_string, "n_features",    223L,    "integer"),
-    dist_thresh   = get_cli_flag(ext_args_string, "dist_thresh",   1.0,     "numeric"),
-    spot_n        = get_cli_flag(ext_args_string, "spot_n",        200L,    "integer"),
+    n_features    = get_cli_flag(ext_args_string, "n_features",    2000L,    "integer"),
+    dist_thresh   = get_cli_flag(ext_args_string, "dist_thresh",   0.65,     "numeric"),
+    spot_n        = get_cli_flag(ext_args_string, "spot_n",        10L,    "integer"),
     top_spot      = get_cli_flag(ext_args_string, "top_spot",      5L,      "integer"),
-    repel_r       = get_cli_flag(ext_args_string, "repel_r",       25,      "numeric"),
-    repel_iter    = get_cli_flag(ext_args_string, "repel_iter",    20L,     "integer"),
+    repel_r       = get_cli_flag(ext_args_string, "repel_r",       20,      "numeric"),
+    repel_iter    = get_cli_flag(ext_args_string, "repel_iter",    10L,     "integer"),
     intp_pnt      = get_cli_flag(ext_args_string, "intp_pnt",      10000L,  "integer"),
-    nPCS          = get_cli_flag(ext_args_string, "nPCS",          10L,     "integer")
+    nPCS          = get_cli_flag(ext_args_string, "nPCS",          30L,     "integer")
 )
 
 # Output paths

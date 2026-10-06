@@ -48,6 +48,12 @@
                 "sc",
                 "sc/assignment",
                 "sc/assignment/test1",
+                "sc/assignment/test1/test1_gt-sc-visium_assignment_qc.csv",
+                "sc/assignment/test1/test1_gt-sc-visium_assignment_qc.png",
+                "sc/assignment/test1/test1_random-shuffle-visium_assignment_qc.csv",
+                "sc/assignment/test1/test1_random-shuffle-visium_assignment_qc.png",
+                "sc/assignment/test1/test1_random-uniform-visium_assignment_qc.csv",
+                "sc/assignment/test1/test1_random-uniform-visium_assignment_qc.png",
                 "sc/assignment/test1/test1_seed1_gt-sc-visium_assignment.h5ad",
                 "sc/assignment/test1/test1_seed1_random-shuffle-drop-visium_assignment.h5ad",
                 "sc/assignment/test1/test1_seed1_random-shuffle-visium_assignment.h5ad",
@@ -74,7 +80,7 @@
                 "sc/random/test1/test1_seed2_random-uniform_positions.h5ad"
             ],
             [
-                "test1_gt-sc-visium_c_metrics.csv:md5,8968524e3ae68d9fcd6b91e87a1552f6",
+                "test1_gt-sc-visium_c_metrics.csv:md5,b52f07b800ee83ebae6eb5a0258acd75",
                 "test1_gt-sc-visium_ct_metrics.csv:md5,c66d5f4c7a33d761a20a813265599f39",
                 "test1_gt-sc-visium_g_metrics.csv:md5,dcdc9ddef2a96267387d6187e04f2b2e",
                 "test1_gt-sc-visium_s_metrics.csv:md5,d367066f10b84752f0b73a621b3cef16",
@@ -223,6 +229,12 @@
                 "sc",
                 "sc/assignment",
                 "sc/assignment/test1",
+                "sc/assignment/test1/test1_gt-sc-grid_assignment_qc.csv",
+                "sc/assignment/test1/test1_gt-sc-grid_assignment_qc.png",
+                "sc/assignment/test1/test1_random-shuffle-grid_assignment_qc.csv",
+                "sc/assignment/test1/test1_random-shuffle-grid_assignment_qc.png",
+                "sc/assignment/test1/test1_random-uniform-grid_assignment_qc.csv",
+                "sc/assignment/test1/test1_random-uniform-grid_assignment_qc.png",
                 "sc/assignment/test1/test1_seed1_gt-sc-grid_assignment.h5ad",
                 "sc/assignment/test1/test1_seed1_random-shuffle-drop-grid_assignment.h5ad",
                 "sc/assignment/test1/test1_seed1_random-shuffle-grid_assignment.h5ad",
@@ -249,7 +261,7 @@
                 "sc/random/test1/test1_seed2_random-uniform_positions.h5ad"
             ],
             [
-                "test1_gt-sc-grid_c_metrics.csv:md5,af86f40a3f398aa60d66d024a223fb42",
+                "test1_gt-sc-grid_c_metrics.csv:md5,f49bc84734319c61eea62e91b07ce7bd",
                 "test1_gt-sc-grid_ct_metrics.csv:md5,1d06fc97db588da88aab1bda12c15e6e",
                 "test1_gt-sc-grid_g_metrics.csv:md5,e0d40ee014a8e8e17d7861455abb66bf",
                 "test1_gt-sc-grid_s_metrics.csv:md5,e4c3cfcffefa8af26c4773b5ef24fcf5",
