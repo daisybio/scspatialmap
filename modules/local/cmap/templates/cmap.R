@@ -1,5 +1,19 @@
 #!/usr/bin/env Rscript
 
+cmap_threads <- 1L
+th <- as.character(cmap_threads)
+
+Sys.setenv(
+    OMP_NUM_THREADS        = th,
+    OMP_THREAD_LIMIT       = th,
+    MKL_NUM_THREADS        = th,
+    OPENBLAS_NUM_THREADS   = th,
+    BLIS_NUM_THREADS       = th,
+    NUMEXPR_NUM_THREADS    = "1",
+    OMP_WAIT_POLICY        = "PASSIVE"
+)
+
+
 ################################################
 ## HELPER FUNCTIONS
 ################################################
@@ -64,10 +78,13 @@ ext_args_string <- "$task.ext.args"
 
 args <- list(
      # ── Nextflow channel inputs ──────────────────────────────────────────────
-    prefix  = if ("$task.ext.prefix" != "null") "$task.ext.prefix" else "$meta.id",
-    sc_path = "$single_cell",
-    sp_path = "$spatial",
-    seed    = as.integer("$seed"),
+    prefix            = if ("$task.ext.prefix" != "null") "$task.ext.prefix" else "$meta.id",
+    sc_path           = "$single_cell",
+    sp_path           = "$spatial",
+    seed              = as.integer("$seed"),
+    confidence_filter = tolower("$confidence_filter") == "true",
+
+    confidence_threshold = get_cli_flag(ext_args_string, "confidence_threshold", 0.8, "numeric"),
 
     # ── spatial network (createSpatialNetwork) ──────────────────────────────
     spatial_network_k  = get_cli_flag(ext_args_string, "spatial_network_k", 4L,  "integer"),
@@ -95,8 +112,9 @@ args <- list(
 )
 
 # Output paths
-args\$positions_csv <- paste0(args\$prefix, "_seed", args\$seed, "_cmap_positions.csv")
-args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_cmap_positions.h5ad")
+variant <- if (args\$confidence_filter) "cmap-conf" else "cmap"
+args\$positions_csv   <- paste0(args\$prefix, "_seed", args\$seed, "_", variant, "_positions.csv")
+args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_", variant, "_positions.h5ad")
 
 ################################################
 ## VALIDATE INPUTS
@@ -112,11 +130,6 @@ if (!file.exists(args\$sp_path)) stop(paste0(args\$sp_path, " is not a valid fil
 Sys.setenv(
     PYTHONHASHSEED = args\$seed,
     `_JAVA_OPTIONS` = "-Xms4g -Xmx8g",
-    OMP_NUM_THREADS = "1",
-    OPENBLAS_NUM_THREADS = "1",
-    MKL_NUM_THREADS = "1",
-    BLIS_NUM_THREADS = "1",
-    NUMEXPR_NUM_THREADS = "1",
     NUMBA_CACHE_DIR = "./tmp/numba"
 )
 
@@ -146,6 +159,9 @@ colnames(sc_counts) <- as.character(ad_sc\$obs_names\$to_list())
 
 sc_meta <- as.data.frame(ad_sc\$obs)
 rownames(sc_meta) <- as.character(ad_sc\$obs_names\$to_list())
+
+all_cells   <- rownames(sc_meta)
+sc_meta_all <- sc_meta
 
 sp_counts <- t(as.matrix(ad_sp\$X))
 rownames(sp_counts) <- as.character(ad_sp\$var_names\$to_list())
@@ -321,26 +337,7 @@ pred_sc_svm <- PredictDomain(
 )
 
 ################################################
-## CELL TO SPOT MAPPING
-################################################
-
-
-cell_spot_map <- map_cell_to_spot(
-            sc_norm = sc_norm,
-            sc_meta = sc_meta,
-            st_norm = st_norm,
-            spatial_location = spatial_location,
-            pred_sc_svm = pred_sc_svm,
-            pred_st_svm = pred_st_svm,
-            python_path = python_path,
-            batch = TRUE,
-            num_epochs = args\$num_epochs,
-            para_distance = args\$para_distance,
-            para_density = args\$para_density
-        )
-
-################################################
-## CALCULATE CELL LOCATIONS
+## CELL TO SPOT MAPPING AND SAVING (ONE RUN PER VARIANT)
 ################################################
 
 spot_neigh_list <- spatial_relation_all(
@@ -348,55 +345,83 @@ spot_neigh_list <- spatial_relation_all(
     spatial_data_type = args\$spatial_type
 )
 
-sc_meta_coord <- calculate_cell_location(
-    cell_spot_map = cell_spot_map,
-    st_meta = spatial_location,
-    sc_meta = sc_meta,
-    sc_norm = sc_norm,
-    st_norm = st_norm,
-    parallel = FALSE,
-    batch = TRUE,
-    spot_neigh_list = spot_neigh_list,
-    radius = args\$radius
-)
+save_positions <- function(variant, sc_meta_coord) {
+    csv_file   <- paste0(args\$prefix, "_seed", args\$seed, "_", variant, "_positions.csv")
+    adata_file <- paste0(args\$prefix, "_seed", args\$seed, "_", variant, "_positions.h5ad")
 
-################################################
-## SAVE RESULTS
-################################################
+    placed <- data.frame(
+        pred_x = sc_meta_coord[["pred_loc_x"]],
+        pred_y = sc_meta_coord[["pred_loc_y"]],
+        row.names = rownames(sc_meta_coord)
+    )[all_cells, , drop = FALSE]
 
-df_out <- data.frame(
-    barcode = rownames(sc_meta_coord),
-    pred_x = sc_meta_coord[["pred_loc_x"]],
-    pred_y = sc_meta_coord[["pred_loc_y"]],
-    row.names = NULL
-)
+    df_out <- data.frame(barcode = all_cells, pred_x = placed\$pred_x, pred_y = placed\$pred_y)
+    write.csv(df_out, file = csv_file, row.names = FALSE)
 
-write.csv(df_out, file = args\$positions_csv, row.names = FALSE)
+    X_sparse <- sp\$csr_matrix(t(sc_counts[, all_cells, drop = FALSE]))
 
-X_out <- t(sc_counts[, df_out\$barcode, drop = FALSE])
-X_sparse <- sp\$csr_matrix(X_out)
+    obs_out <- sc_meta_all[all_cells, , drop = FALSE]
+    obs_out[["X"]] <- df_out\$pred_x
+    obs_out[["Y"]] <- df_out\$pred_y
 
-obs_out <- sc_meta[df_out\$barcode, , drop = FALSE]
-obs_out[["X"]] <- df_out\$pred_x
-obs_out[["Y"]] <- df_out\$pred_y
+    var_out <- data.frame(row.names = rownames(sc_counts))
 
-var_out <- data.frame(row.names = rownames(sc_counts))
+    ad_out <- ad\$AnnData(X = X_sparse, obs = obs_out, var = var_out)
 
-ad_out <- ad\$AnnData(
-    X = X_sparse,
-    obs = obs_out,
-    var = var_out
-)
+    spatial_matrix <- as.matrix(df_out[, c("pred_x", "pred_y")])
+    dimnames(spatial_matrix) <- NULL
+    ad_out\$obsm\$update(spatial = np\$array(spatial_matrix, dtype = np\$float64))
 
-spatial_matrix <- as.matrix(df_out[, c("pred_x", "pred_y")])
-dimnames(spatial_matrix) <- NULL
+    ad_out\$write_h5ad(adata_file, compression = "gzip")
+}
 
-ad_out\$obsm\$update(
-    spatial = np\$array(spatial_matrix, dtype = np\$float64)
-)
+run_variant <- function(variant, keep) {
+    sc_meta_v     <- sc_meta[keep, , drop = FALSE]
+    pred_sc_svm_v <- pred_sc_svm[keep]
+    sc_norm_v     <- sc_norm[, rownames(sc_meta_v), drop = FALSE]
 
-ad_out\$write_h5ad(args\$positions_adata, compression = "gzip")
+    set.seed(args\$seed)
+    py_seed_fn(args\$seed)
 
+    cell_spot_map <- map_cell_to_spot(
+        sc_norm = sc_norm_v,
+        sc_meta = sc_meta_v,
+        st_norm = st_norm,
+        spatial_location = spatial_location,
+        pred_sc_svm = pred_sc_svm_v,
+        pred_st_svm = pred_st_svm,
+        python_path = python_path,
+        batch = TRUE,
+        num_epochs = args\$num_epochs,
+        para_distance = args\$para_distance,
+        para_density = args\$para_density
+    )
+
+    sc_meta_coord <- calculate_cell_location(
+        cell_spot_map = cell_spot_map,
+        st_meta = spatial_location,
+        sc_meta = sc_meta_v,
+        sc_norm = sc_norm_v,
+        st_norm = st_norm,
+        parallel = FALSE,
+        batch = TRUE,
+        spot_neigh_list = spot_neigh_list,
+        radius = args\$radius
+    )
+
+    save_positions(variant, sc_meta_coord)
+}
+
+run_variant("cmap", keep = rep(TRUE, nrow(sc_meta)))
+
+if (args\$confidence_filter) {
+    keep <- apply(attr(pred_sc_svm, "probabilities"), 1, max) > args\$confidence_threshold
+    if (any(keep)) {
+        run_variant("cmap-conf", keep)
+    } else {
+        warning("No cell passes the confidence threshold (", args\$confidence_threshold, "), cmap-conf skipped.")
+    }
+}
 
 ################################################
 ## SAVE VERSIONS

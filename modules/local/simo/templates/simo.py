@@ -91,9 +91,10 @@ class Arguments:
         )
         parser.add_argument(
             "--top_num",
-            help=" Specifies the maximum number of cells that can be assigned to a single spot.",
+            help=" Specifies the maximum number of cells that can be assigned to a single spot. " \
+            "Defaults to -1, which automatically calculates top_num as the maximum between 10 and the average number of cells per spot.",
             type=int,
-            default=20
+            default=-1
         )
         parser.add_argument(
             "--hvg",
@@ -169,12 +170,17 @@ np.random.seed(args.seed)
 random.seed(args.seed)
 sc.settings.random_state = args.seed
 
-ad_sc = ad.read_h5ad(args.sc_path)
+ad_all = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
-group_counts = ad_sc.obs["cell_type"].value_counts()
+# Auto-select top_num from cell and spot count
+if args.top_num == -1:
+    args.top_num = max(10, ad_all.n_obs // ad_sp.n_obs)
+
+
+group_counts = ad_all.obs["cell_type"].value_counts()
 valid_groups = group_counts[group_counts > 1].index
-ad_sc = ad_sc[ad_sc.obs["cell_type"].isin(valid_groups)].copy()
+ad_sc = ad_all[ad_all.obs["cell_type"].isin(valid_groups)].copy()
 
 ad_sc = simo.process_anndata(
     ad_sc,
@@ -247,13 +253,13 @@ df_result = simo.assign_coord_1(
 
 df_out = df_result[['cell', 'Cell_xcoord', 'Cell_ycoord']].copy()
 df_out = df_out.rename(columns={'cell': 'barcode', 'Cell_xcoord': 'pred_x', 'Cell_ycoord': 'pred_y'})
-df_out.index = df_out['barcode']
-df_out.index.name = 'barcode'
+df_out.set_index('barcode', inplace = True)
+
+df_out = df_out.reindex(ad_all.obs_names.rename('barcode'))
 df_out.to_csv(args.positions_csv)
 
-ad_out = ad_sc[df_out['barcode']].copy()
-ad_out.obsm['spatial'] = df_out[['pred_x', 'pred_y']].to_numpy().astype(float)
-ad_out.write_h5ad(args.positions_adata, compression='gzip')
+ad_all.obsm['spatial'] = df_out[['pred_x', 'pred_y']].to_numpy().astype(float)
+ad_all.write_h5ad(args.positions_adata, compression='gzip')
 
 # -------------------------------------- versions ----------------------------------
 

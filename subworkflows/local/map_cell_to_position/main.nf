@@ -77,16 +77,15 @@ workflow MAP_CELL_TO_POSITION {
     }
 
     if (tools.contains('cmap')) {
-        CMAP(ch_tools)
+        CMAP(ch_tools.map { it + [ params.cmap_conf ] })
+
         ch_positions_csv = ch_positions_csv.mix(
-            CMAP.out.csv
-            .groupTuple()
-            .map { meta, csv -> [ meta, "cmap", csv ] }
+            CMAP.out.csv.groupTuple().map      { meta, csv -> [ meta, "cmap",      csv ] },
+            CMAP.out.csv_conf.groupTuple().map { meta, csv -> [ meta, "cmap-conf", csv ] }
         )
         ch_positions_adata = ch_positions_adata.mix(
-            CMAP.out.adata
-            .groupTuple()
-            .map { meta, adata -> [ meta, "cmap", adata ] }
+            CMAP.out.adata.groupTuple().map      { meta, adata -> [ meta, "cmap",      adata ] },
+            CMAP.out.adata_conf.groupTuple().map { meta, adata -> [ meta, "cmap-conf", adata ] }
         )
         ch_versions = ch_versions.mix(CMAP.out.versions)
     }

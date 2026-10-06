@@ -69,14 +69,14 @@ args <- list(
     seed    = as.integer("$seed"),
 
     # ── task.ext.args ─────────────────
-    n_features    = get_cli_flag(ext_args_string, "n_features",    223L,    "integer"),
-    dist_thresh   = get_cli_flag(ext_args_string, "dist_thresh",   1.0,     "numeric"),
-    spot_n        = get_cli_flag(ext_args_string, "spot_n",        200L,    "integer"),
+    n_features    = get_cli_flag(ext_args_string, "n_features",    2000L,    "integer"),
+    dist_thresh   = get_cli_flag(ext_args_string, "dist_thresh",   0.65,     "numeric"),
+    spot_n        = get_cli_flag(ext_args_string, "spot_n",        10L,    "integer"),
     top_spot      = get_cli_flag(ext_args_string, "top_spot",      5L,      "integer"),
-    repel_r       = get_cli_flag(ext_args_string, "repel_r",       25,      "numeric"),
-    repel_iter    = get_cli_flag(ext_args_string, "repel_iter",    20L,     "integer"),
+    repel_r       = get_cli_flag(ext_args_string, "repel_r",       20,      "numeric"),
+    repel_iter    = get_cli_flag(ext_args_string, "repel_iter",    10L,     "integer"),
     intp_pnt      = get_cli_flag(ext_args_string, "intp_pnt",      10000L,  "integer"),
-    nPCS          = get_cli_flag(ext_args_string, "nPCS",          10L,     "integer")
+    nPCS          = get_cli_flag(ext_args_string, "nPCS",          30L,     "integer")
 )
 
 # Output paths
@@ -219,10 +219,16 @@ coords <- sc_out_unique@images[[1]]@coordinates
 ## SAVE RESULTS                               ##
 ################################################
 
+placed <- data.frame(
+    pred_x = coords\$imagecol,
+    pred_y = coords\$imagerow,
+    row.names = rownames(coords)
+)
+
 df_out <- data.frame(
-    barcode   = rownames(coords),
-    pred_x    = coords\$imagecol,
-    pred_y    = coords\$imagerow,
+    barcode = sc_cells,
+    pred_x  = placed[sc_cells, "pred_x"],
+    pred_y  = placed[sc_cells, "pred_y"],
     row.names = NULL
 )
 
@@ -232,27 +238,12 @@ write.csv(df_out, file = args\$positions_csv, row.names = FALSE)
 np <- reticulate::import("numpy")
 sp <- reticulate::import("scipy.sparse")
 
-out_counts <- GetAssayData(sc_out_unique, slot = "data")
-X_out     <- t(out_counts)
-X_sparse  <- sp\$csr_matrix(X_out)
-
-obs_out <- sc_out_unique@meta.data
-obs_out[["X"]] <- df_out\$pred_x
-obs_out[["Y"]] <- df_out\$pred_y
-
-var_out <- data.frame(row.names = rownames(out_counts))
-
-ad_out <- ad\$AnnData(
-    X   = X_sparse,
-    obs = obs_out,
-    var = var_out
-)
 
 spatial_matrix <- as.matrix(df_out[, c("pred_x", "pred_y")])
 dimnames(spatial_matrix) <- NULL
 np_spatial <- np\$array(spatial_matrix, dtype = np\$float64)
-ad_out\$obsm\$update(spatial = np_spatial)
-ad_out\$write_h5ad(args\$positions_adata, compression = "gzip")
+ad_sc\$obsm\$update(spatial = np_spatial)
+ad_sc\$write_h5ad(args\$positions_adata, compression = "gzip")
 
 
 ################################################

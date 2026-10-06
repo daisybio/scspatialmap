@@ -16,6 +16,8 @@ from pandas import DataFrame
 import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
+import re
+
 
 # ------------------------------------- functions ----------------------------------
 
@@ -104,7 +106,10 @@ all_df = pd.concat(data.values(), axis=0)
 all_df['value'] = pd.to_numeric(all_df['value'], errors='coerce')
 
 if not all_df.empty:
-    tmp = all_df.groupby(['metric', 'tool'], as_index=False)['value'].mean()
+    tmp = (
+    all_df.groupby(['metric', 'tool', 'run'], as_index=False, dropna=False)['value'].mean()
+          .groupby(['metric', 'tool'], as_index=False)['value'].mean()
+    )
     tmp['norm_value'] = tmp.groupby('metric')['value'].transform(
         lambda x: (x - x.min()) / (x.max() - x.min())
     )
@@ -130,7 +135,7 @@ versions = {
         "python": platform.python_version(),
         "pandas": pd.__version__,
         "seaborn": sns.__version__,
-        "matplotlib": plt.matplotlib.__version__
+        "matplotlib": plt.matplotlib.__version__,
     }
 }
 

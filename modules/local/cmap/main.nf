@@ -8,11 +8,13 @@ process CMAP {
         'docker.io/askmadsen/scspatialmap-cmap:1.0.0' }"
 
     input:
-    tuple val(meta), path(single_cell), path(spatial), val(seed)
+    tuple val(meta), path(single_cell), path(spatial), val(seed), val(confidence_filter)
 
     output:
-    tuple val(meta), path("*_positions.csv") , emit: csv
-    tuple val(meta), path("*_positions.h5ad"), emit: adata
+    tuple val(meta), path("*_cmap_positions.csv"),       emit: csv
+    tuple val(meta), path("*_cmap_positions.h5ad"),      emit: adata
+    tuple val(meta), path("*_cmap-conf_positions.csv"),  optional: true, emit: csv_conf
+    tuple val(meta), path("*_cmap-conf_positions.h5ad"), optional: true, emit: adata_conf
     path "versions.yml"                      , emit: versions
 
     when:
@@ -26,8 +28,10 @@ process CMAP {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch ${prefix}_positions.csv
-    touch ${prefix}_positions.h5ad
+    touch ${prefix}_cmap_positions.csv
+    touch ${prefix}_cmap_positions.h5ad
+    touch ${prefix}_cmap-conf_positions.csv
+    touch ${prefix}_cmap-conf_positions.h5ad
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

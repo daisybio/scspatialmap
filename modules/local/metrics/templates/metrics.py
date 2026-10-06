@@ -165,6 +165,10 @@ class Metrics:
                 # sc mode
                 "euc-sc_c",
                 "euc-rr-sc_c",
+                "nbr-c_c",
+                "nbr-ct_c",
+                "nbr-g_c",
+                "coverage_c",
             },
 
             "s": {
@@ -205,7 +209,11 @@ class Metrics:
             },
         }
 
-        one_hot_only_metrics = {"euc-sc_c", "euc-rr-sc_c"}
+        one_hot_only_metrics = {
+            "euc-sc_c", "euc-rr-sc_c",
+            "nbr-c_c", "nbr-ct_c", "nbr-g_c",
+            "coverage_c",
+        }
         for metric_list in self.layers.values():
             for metric in list(metric_list):
                 if metric not in one_hot_only_metrics:
@@ -257,9 +265,8 @@ class Metrics:
         ])
 
     def assign_to_layer(self,metric_name,res):
-        lookup = re.sub(r'-[0-9.]+%', '', metric_name)
+        lookup = re.sub(r'-[0-9.]+%|-\\d+(?=_)', '', metric_name)
         layer = self.metric_to_layer.get(lookup)
-
         if layer is None:
             raise ValueError(f"Unknown metric: {metric_name!r}")
 
@@ -451,16 +458,33 @@ class Metrics:
         Compute the K nearest neighbor indices for each cell using a BallTree.
 
         Finds the spatial neighbors for each point, explicitly excluding the
-        query point itself from the returned index list.
+        query point itself from the returned index list. Cells with a NaN
+        coordinate (dropped by the mapping tool) are excluded as neighbor
+        candidates for every other cell, and get an all -1 placeholder row of
+        their own.
 
         Args:
-            coords (np.ndarray) : Spatial coordinates (C, 2)
+            coords (np.ndarray) : Spatial coordinates (C, 2). Rows containing
+                                  NaN are treated as absent cells.
             k (int)             : Neighborhood size
 
         Returns:
-            np.ndarray: Indices of the K nearest neighbors for each cell (C, K)
+            np.ndarray: Indices of the K nearest neighbors for each cell (C, K).
+                        Rows for NaN coordinate cells are filled with -1.
         """
-        return BallTree(coords).query(coords, k=k + 1, return_distance=False)[:, 1:]
+        C = len(coords)
+        nbrs = np.full((C, k), -1, dtype=int)
+
+        mapped_cells_mask = ~np.isnan(coords).any(axis=1)
+        if mapped_cells_mask.sum() <= k:
+            return nbrs
+
+        mapped_cells_coords = coords[mapped_cells_mask]
+        mapped_cells_idx = np.flatnonzero(mapped_cells_mask)
+
+        local_nbrs = BallTree(mapped_cells_coords).query(mapped_cells_coords, k=k + 1, return_distance=False)[:, 1:]
+        nbrs[mapped_cells_mask] = mapped_cells_idx[local_nbrs]
+        return nbrs
 
     def _build_celltype_composition(nbrs: np.ndarray, cell_types: np.ndarray) -> np.ndarray:
         """
@@ -479,18 +503,18 @@ class Metrics:
         one_hot = (nbr_ids[:, :, None] == np.arange(T))
         return one_hot.sum(axis=1).astype(float)
 
-    def _build_mean_neighborhood_expr(nbrs: np.ndarray, cell_x_gene: np.ndarray) -> np.ndarray:
+    def _build_zscored_neighborhood_expr(nbrs: np.ndarray, z: np.ndarray) -> np.ndarray:
         """
-        Compute mean neighborhood gene expression centered against a global tissue baseline.
+        Mean z-scored expression over the neighbors of each cell.
 
         Args:
-            nbrs         (np.ndarray) : Neighbor indices (C, K)
-            cell_x_gene  (np.ndarray) : Gene expression matrix (C, G)
+            nbrs (np.ndarray) : Neighbor indices (C, K)
+            z    (np.ndarray) : Per gene z-scored expression matrix (C, G)
 
         Returns:
-            np.ndarray : Baseline-centered mean neighborhood expression (C, G)
+            np.ndarray : Mean z-scored neighborhood expression (C, G)
         """
-        return cell_x_gene[nbrs].mean(axis=1) - cell_x_gene.mean(axis=0)[np.newaxis, :]
+        return z[nbrs].mean(axis=1)
 
     def euclidean_distance(gt_coords: np.ndarray, pred_coords: np.ndarray) -> np.ndarray:
         """
@@ -504,6 +528,18 @@ class Metrics:
             np.ndarray : Euclidean distance for each run and cell (R, C)
         """
         return np.linalg.norm(pred_coords - gt_coords[np.newaxis], axis=-1)
+
+    def coverage(pred_coords: np.ndarray) -> np.ndarray:
+        """
+        Whether each cell was placed or dropped by the tool.
+
+        Args:
+            pred_coords (np.ndarray) : Predicted coordinates for R runs (R, C, 2)
+
+        Returns:
+            np.ndarray : 1.0 for a placed cell and 0.0 for a dropped cell, for each run and cell (R, C)
+        """
+        return (~np.isnan(pred_coords).any(axis=-1)).astype(float)
 
     def spatial_consistency(pred_coords: np.ndarray) -> np.ndarray:
         """
@@ -543,6 +579,9 @@ class Metrics:
         Computes K-nearest-neighbor indices once for ground truth and once per predicted
         run, builds a representation from each via build_fn, then scores the pair via compare_fn.
 
+        Cells with no valid neighborhood that run (all -1 from Metrics._knn) are set to
+        NaN in the output.
+
         Args:
             gt_coords   (np.ndarray)                                     : Ground truth coordinates (C, 2)
             pred_coords (np.ndarray)                                     : Predicted coordinates (R, C, 2)
@@ -551,14 +590,16 @@ class Metrics:
             compare_fn  (Callable[[np.ndarray, np.ndarray], np.ndarray]) : Scores a gt/pred representation pair, returning per-cell scores (C,)
 
         Returns:
-            np.ndarray : Per-run, per-cell score (R, C)
+            np.ndarray : Per-run, per-cell score (R, C). NaN for cells with no valid neighborhood that run.
         """
         R, C, _ = pred_coords.shape
         gt_repr  = build_fn(Metrics._knn(gt_coords, k))
         results  = np.empty((R, C))
 
         for r, coords in enumerate(pred_coords):
-            results[r] = compare_fn(gt_repr, build_fn(Metrics._knn(coords, k)))
+            nbrs = Metrics._knn(coords, k)
+            results[r] = compare_fn(gt_repr, build_fn(nbrs))
+            results[r, (nbrs == -1).all(axis=1)] = np.nan
 
         return results
 
@@ -878,6 +919,11 @@ for i, pred in enumerate(sorted_preds):
 
 # --- compute metrics ---
 
+SC_DROPPED = (
+    "mae_c", "rmse_c", "mae-c_s", "rmse-c_s",
+    "euc-spot_c", "euc-spot_s", "cros_c", "shan_c",
+)
+
 def build_tasks(cube: dict, suffix: str = "") -> dict:
     """Build the metric tasks computable with probs and one_hot"""
     tasks = {
@@ -955,8 +1001,12 @@ tasks = build_tasks(cubes["one_hot"])
 if args.mode == "spot":
     tasks.update(build_tasks(cubes["probs"], suffix="_w"))
 elif args.mode == "sc":
+    for name in SC_DROPPED:
+        tasks.pop(name)
+
     cell_types_array = sc_gt[c_idx].obs["cell_type"].values
-    cell_x_gene_dense = cell_x_gene.toarray()
+    cell_x_gene_z = cell_x_gene.toarray()
+    cell_x_gene_z = (cell_x_gene_z - cell_x_gene_z.mean(axis=0)) / (cell_x_gene_z.std(axis=0) + 1e-8)
 
     cosine  = lambda gt, pred: Metrics.cosine_similarity(gt, pred, axis=1)
     barcode = lambda gt, pred: np.array([len(set(g) & set(p)) for g, p in zip(gt, pred)])
@@ -965,6 +1015,7 @@ elif args.mode == "sc":
     tasks.update({
         "euc-sc_c": (Metrics.euclidean_distance, (gt_coords, pred_coords)),
         "euc-rr-sc_c": (Metrics.spatial_consistency, (pred_coords,)),
+        "coverage_c": (Metrics.coverage, (pred_coords,)),
     })
 
 
@@ -977,12 +1028,12 @@ elif args.mode == "sc":
                 lambda nbrs: Metrics._build_celltype_composition(nbrs, cell_types_array),
                 cosine)),
             f"nbr-g-{k}_c":  (Metrics.neighborhood_overlap, (gt_coords, pred_coords, k,
-                lambda nbrs: Metrics._build_mean_neighborhood_expr(nbrs, cell_x_gene_dense),
+                lambda nbrs: Metrics._build_zscored_neighborhood_expr(nbrs, cell_x_gene_z),
                 cosine)),
         })
 
 for name, (func, inputs) in tasks.items():
-    base_name = re.sub(r'-[0-9.]+%', '', name)
+    base_name = re.sub(r'-[0-9.]+%|-\\d+(?=_)', '', name)
     if base_name in args.metrics or name in args.metrics:
         result = func(*inputs)
         m.assign_to_layer(name,result)
