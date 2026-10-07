@@ -14,7 +14,6 @@ from pathlib import Path
 import anndata as ad
 from scipy import sparse
 import pandas as pd
-import numpy as np
 
 class Arguments:
     """Parses the input arguments coming from nextflow"""
@@ -82,16 +81,7 @@ onehot = pd.crosstab(df["OriginalCID"], df["SpotID"])
 all_spots = sp.obs_names
 onehot = onehot.reindex(columns=all_spots, fill_value=0)
 onehot_normalized = onehot.div(onehot.sum(axis=1), axis=0)
-unassigned_cells = set(sc.obs_names) - set(onehot_normalized.index)
-n_spots = len(all_spots)
-uniform = np.full(n_spots, 1 / n_spots)
-unassigned_df = pd.DataFrame(
-    [uniform] * len(unassigned_cells),
-    index=list(unassigned_cells),
-    columns=all_spots
-)
-onehot_normalized = pd.concat([onehot_normalized, unassigned_df], axis=0)
-onehot_normalized = onehot_normalized.reindex(sc.obs_names)
+onehot_normalized = onehot_normalized.reindex(sc.obs_names, fill_value=0)
 
 spatial = pd.DataFrame(
     sp.obsm["spatial"],

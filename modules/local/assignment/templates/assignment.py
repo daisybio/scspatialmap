@@ -236,6 +236,7 @@ class Methods:
         probs = adata_map.X
         one_hot = np.zeros_like(probs)
         one_hot[np.arange(probs.shape[0]), np.argmax(probs, axis=1)] = 1
+        one_hot[probs.sum(axis=1) == 0] = 0
 
         return one_hot
 

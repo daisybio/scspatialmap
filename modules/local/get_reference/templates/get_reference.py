@@ -152,7 +152,7 @@ if args.is_continuous:
             if args.type.endswith("-drop"):
                 dropped = sample_dropped_cells(rng, len(barcodes))
                 cell_x_spot = cell_x_spot.astype(float)
-                cell_x_spot.loc[dropped, :] = 1 / len(pseudospots)
+                cell_x_spot.loc[dropped, :] = 0
             ad.AnnData(cell_x_spot).write_h5ad(args.creat_output_dir(seed=seed, tool=args.type, is_continuous=args.is_continuous))
 
 else:
