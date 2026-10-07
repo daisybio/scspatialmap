@@ -998,8 +998,13 @@ else:
             obs=adata.obs[["cell_type"]].copy(),
             var=pd.DataFrame(index=adata.var_names)
         )
+        sc_gt = adata.copy()
+        sc_gt.obs["pseudospot"] = adata_gt.obs["pseudospot"].reindex(adata.obs_names)
+        sc_gt.uns = adata_gt.uns
+    else:
+        sc_gt = adata_gt
 
-    adata_gt.write_h5ad(args.sc_gt, compression="gzip")
+    sc_gt.write_h5ad(args.sc_gt, compression="gzip")
     adata_ps_gt.write_h5ad(args.spot_gt, compression="gzip")
     adata_sc.write_h5ad(args.sc, compression="gzip")
     adata_sp.write_h5ad(args.sp, compression="gzip")
