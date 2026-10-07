@@ -784,7 +784,7 @@ def sanity_checks_gt(spot_gt, c_gt, ct_gt, layer_to_idx):
             aggfunc='max',
         )
         .astype(int)
-        .loc[s_idx, c_idx]
+        .reindex(index=s_idx, columns=c_idx, fill_value=0)
         .values
         .T
     )
@@ -923,7 +923,6 @@ for i, pred in enumerate(sorted_preds):
 # --- compute metrics ---
 
 SC_DROPPED = (
-    "mae_c", "rmse_c", "mae-c_s", "rmse-c_s",
     "euc-spot_c", "euc-spot_s", "cros_c", "shan_c",
 )
 
