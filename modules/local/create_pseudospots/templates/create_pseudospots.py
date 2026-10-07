@@ -947,7 +947,7 @@ else:
 
     if args.aggregation == "rarify":
 
-        for adata_out in (adata_sc, adata_sp):
+        for adata_out in (adata, adata_sc, adata_sp):
             if not sparse.issparse(adata_out.X):
                 adata_out.X = sparse.csr_matrix(adata_out.X)
 
