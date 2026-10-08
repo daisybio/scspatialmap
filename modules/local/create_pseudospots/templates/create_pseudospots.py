@@ -80,6 +80,7 @@ class Arguments:
         self.aggregation = "${aggregation}"
         self.seq_depth_ratio = "${seq_depth_ratio}"
         self.random_pseudospots = "${random_pseudospots}"
+        self.tool = "${tool}"
 
         self.path_vars ={
             "single_cell",
@@ -105,6 +106,7 @@ class Arguments:
         }
 
         self.allowed_methods = {"chunk", "grid", "visium"}
+        self.allowed_tools = {"sc", "spot", "both"}
         def _tranlate_to_python(input_str, value_str):
             if value_str == "":
                 return None
@@ -124,6 +126,10 @@ class Arguments:
                     if value_str not in self.allowed_methods:
                         raise ValueError(f"Invalid method: {value_str}")
                     return value_str
+                elif input_str == "tool":
+                    if value_str not in self.allowed_tools:
+                        raise ValueError(f"Invalid tool: {value_str}")
+                    return value_str
                 elif input_str == "aggregation":
                     agg_methods = {"rarify","sum"}
                     if value_str in agg_methods:
@@ -133,7 +139,7 @@ class Arguments:
                 else:
                     raise ValueError(f"Unknown input: {input_str}")
 
-        for var in self.path_vars.union(self.int_vars).union(self.float_vars).union(self.bool_vars).union({"method", "aggregation"}):
+        for var in self.path_vars.union(self.int_vars).union(self.float_vars).union(self.bool_vars).union({"method", "aggregation", "tool"}):
             raw_value = getattr(self, var).strip()
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
@@ -144,6 +150,7 @@ class Arguments:
             "spot_gt": "spot_gt.h5ad",
             "sc": "sc.h5ad",
             "sp": "sp.h5ad",
+            "qc": "qc.csv",
         }
 
         for var, file_name in outputs.items():
@@ -531,17 +538,65 @@ def create_anndata_objects(adata: AnnData, pseudospot_positions: DataFrame, min_
     adata_ps_gt.uns['barcode_positions'].index.name = 'barcode'
 
     # create single cell and spatial data
-    adata_sc = adata_gt.copy()
-    adata_sc.obs = adata_sc.obs[["cell_type"]].copy()
-    del adata_sc.uns
-    del adata_sc.obsm
-    del adata_sc.var
+    adata_sc = ad.AnnData(
+        X=adata_gt.X.copy(),
+        obs=adata_gt.obs[["cell_type"]].copy(),
+        var=pd.DataFrame(index=adata_gt.var_names)
+    )
 
-    adata_sp = adata_ps_gt.copy()
-    del adata_sp.uns
-    del adata_sp.obs
+    adata_sp = ad.AnnData(
+        X=adata_ps_gt.X.copy(),
+        obs=pd.DataFrame(index=adata_ps_gt.obs_names),
+        var=pd.DataFrame(index=adata_ps_gt.var_names),
+        obsm={'spatial': adata_ps_gt.obsm['spatial'].copy()}
+    )
 
     return adata_sc, adata_sp, adata_gt, adata_ps_gt
+
+QC_CATEGORIES = [
+    'not_in_spot',
+    'in_spot_above_max_barcodes',
+    'in_spot_below_min_barcodes',
+    'in_spatial_data',
+]
+
+def create_qc_table(adata: AnnData, pseudospot_positions: DataFrame, min_barcodes: int, max_barcodes: int) -> Tuple[DataFrame, pd.Series]:
+    """
+    Summarize where the cells of the single cell dataset end up during the pseudospot creation.
+    Every cell falls in exactly one category:
+    - not_in_spot: the cell is in no spot
+    - in_spot_above_max_barcodes: the cell is in a spot that has more than max_barcodes cells
+    - in_spot_below_min_barcodes: the cell is in a spot that has less than min_barcodes cells
+    - in_spatial_data: the cell is in a spot that is part of the spatial data
+
+    Args:
+        adata (AnnData): AnnData object containing all cells.
+        pseudospot_positions (DataFrame): DataFrame containing pseudospot metadata with the columns 'n_barcodes' and 'ground_truth'.
+        min_barcodes (int): Minimum number of cells/spots required for a pseudospot.
+        max_barcodes (int): Maximum number of cells/spots allowed for a pseudospot.
+
+    Returns:
+        Tuple[DataFrame, pd.Series]:
+            - DataFrame: Number and percentage of cells per category, including the total.
+            - pd.Series: Category of each cell.
+    """
+    categories = pd.Series('not_in_spot', index=adata.obs_names, dtype=object)
+
+    n_barcodes = pseudospot_positions['n_barcodes']
+    masks = {
+        'in_spot_above_max_barcodes': n_barcodes > max_barcodes,
+        'in_spot_below_min_barcodes': n_barcodes < min_barcodes,
+        'in_spatial_data': (n_barcodes >= min_barcodes) & (n_barcodes <= max_barcodes),
+    }
+    for category, mask in masks.items():
+        cells = pseudospot_positions.loc[mask, 'ground_truth'].explode()
+        categories[categories.index.intersection(cells)] = category
+
+    qc = categories.value_counts().reindex(QC_CATEGORIES, fill_value=0).rename_axis('category').reset_index(name='n_cells')
+    qc = pd.concat([qc, DataFrame({'category': ['total'], 'n_cells': [adata.n_obs]})], ignore_index=True)
+    qc['pct_cells'] = (qc['n_cells'] / adata.n_obs * 100).round(2)
+
+    return qc, categories
 
 def plot_pseudospots(adata: AnnData, x_chunk_size: int,  y_chunk_size: int, prefix: str) -> None:
     """
@@ -606,6 +661,39 @@ def plot_pseudospots(adata: AnnData, x_chunk_size: int,  y_chunk_size: int, pref
 
             plt.close()
 
+def add_pseudospot_patches(ax: plt.Axes, positions: DataFrame, method: Literal["grid", "visium"], grid_spacing: int = None, spot_diameter: float = None) -> Tuple[float, float]:
+    """
+    Add the pseudospot boundaries (squares for grid, circles for Visium) to a plot.
+
+    Args:
+        ax (plt.Axes): Axes to draw on.
+        positions (DataFrame): Pseudospot positions with the columns 'x' and 'y'.
+        method (str): The method used to generate pseudospot assignments.
+        grid_spacing (int, optional): Spacing of the grid spot centers. Required for method 'grid'.
+        spot_diameter (int, optional): Spacing of the visium spot centers. Required for method 'visium'.
+
+    Returns:
+        Tuple[float, float]: Half size of a pseudospot and padding for the axis limits.
+    """
+    xs = positions['x'].astype(float).values
+    ys = positions['y'].astype(float).values
+
+    if method == "grid":
+        half_size = grid_spacing / 2
+        patches = [Rectangle((x - half_size, y - half_size), grid_spacing, grid_spacing) for x, y in zip(xs, ys)]
+        pad = grid_spacing * 0.25
+
+    elif method == "visium":
+        half_size = spot_diameter / 2.0
+        patches = [Circle((x, y), half_size) for x, y in zip(xs, ys)]
+        pad = half_size * 0.25
+
+    ax.add_collection(PatchCollection(
+        patches, facecolors='none', edgecolors='black', linewidths=0.3, alpha=0.5
+    ))
+
+    return half_size, pad
+
 def plot_pseudospots_sc(adata: AnnData, method: Literal["grid", "visium"], prefix: str, grid_spacing: int = None, spot_diameter: float = None):
     """
     Plot spatial pseudospot assignments with an overlay of pseudospot boundaries.
@@ -640,29 +728,61 @@ def plot_pseudospots_sc(adata: AnnData, method: Literal["grid", "visium"], prefi
 
     if 'pseudospot_positions' in adata.uns:
         positions = adata.uns['pseudospot_positions']
-        xs = positions['x'].astype(float).values
-        ys = positions['y'].astype(float).values
-
-        if method == "grid":
-            patches = [Rectangle((x - grid_spacing / 2, y - grid_spacing / 2), grid_spacing, grid_spacing) for x, y in zip(xs, ys)]
-            pad = grid_spacing * 0.25
-            ax.set_xlim(xs.min() - grid_spacing / 2 - pad, xs.max() + grid_spacing / 2 + pad)
-            ax.set_ylim(ys.min() - grid_spacing / 2 - pad, ys.max() + grid_spacing / 2 + pad)
-
-        elif method == "visium":
-            radius = spot_diameter / 2.0
-            patches = [Circle((x, y), radius) for x, y in zip(xs, ys)]
-            pad = radius * 0.25
-            ax.set_xlim(xs.min() - radius - pad, xs.max() + radius + pad)
-            ax.set_ylim(ys.min() - radius - pad, ys.max() + radius + pad)
-
-        ax.add_collection(PatchCollection(
-            patches, facecolors='none', edgecolors='black', linewidths=0.3, alpha=0.5
-        ))
+        half_size, pad = add_pseudospot_patches(ax, positions, method, grid_spacing=grid_spacing, spot_diameter=spot_diameter)
+        ax.set_xlim(positions['x'].min() - half_size - pad, positions['x'].max() + half_size + pad)
+        ax.set_ylim(positions['y'].min() - half_size - pad, positions['y'].max() + half_size + pad)
 
     ax.set_aspect('equal')
     ax.set_title(f"{method} pseudospot distribution")
     plt.savefig(f"{prefix}_{method}.png", dpi=300, bbox_inches='tight')
+    plt.close()
+
+def plot_unmapped_cells(adata: AnnData, categories: pd.Series, positions: DataFrame, method: Literal["grid", "visium"], prefix: str, grid_spacing: int = None, spot_diameter: float = None):
+    """
+    Plot all cells colored by their QC category together with the pseudospots of the spatial data,
+    to show which cells are not part of the spatial data and why.
+
+    Args:
+        adata (AnnData): AnnData object containing all cells and their spatial coordinates in `adata.obsm['spatial']`.
+        categories (pd.Series): QC category of each cell (see `create_qc_table`).
+        positions (DataFrame): Positions of the pseudospots in the spatial data with the columns 'x' and 'y'.
+        method (str): The method used to generate pseudospot assignments.
+        prefix (str): Unique prefix for the data.
+        grid_spacing (int, optional): Spacing of the grid spot centers. Required for method 'grid'.
+        spot_diameter (int, optional): Spacing of the visium spot centers. Required for method 'visium'.
+
+    Returns:
+        None: The function produces and saves plots.
+    """
+    coords = adata.obsm['spatial']
+    x_range = coords[:, 0].max() - coords[:, 0].min()
+    y_range = coords[:, 1].max() - coords[:, 1].min()
+    dot_size = np.clip((x_range * y_range / adata.shape[0]) * 0.5, 0.1, 20.0)
+
+    colors = {
+        'not_in_spot': 'tab:orange',
+        'in_spot_above_max_barcodes': 'tab:purple',
+        'in_spot_below_min_barcodes': 'tab:blue',
+        'in_spatial_data': 'lightgrey',
+    }
+
+    fig, ax = plt.subplots(figsize=(10, 10))
+    for category in QC_CATEGORIES:
+        mask = (categories.loc[adata.obs_names] == category).values
+        ax.scatter(
+            coords[mask, 0], coords[mask, 1],
+            c=colors[category], s=dot_size, edgecolors='none',
+            label=f"{category} ({mask.sum()})"
+        )
+
+    add_pseudospot_patches(ax, positions, method, grid_spacing=grid_spacing, spot_diameter=spot_diameter)
+
+    ax.set_aspect('equal')
+    ax.set_xlabel("x")
+    ax.set_ylabel("y")
+    ax.set_title(f"Cells not in the spatial data ({method})")
+    ax.legend(loc='upper left', bbox_to_anchor=(1.01, 1), markerscale=max(1.0, 20.0 / dot_size))
+    plt.savefig(f"{prefix}_{method}_unmapped_cells.png", dpi=300, bbox_inches='tight')
     plt.close()
 
 def plot_n_cells_per_pseudospot(
@@ -823,19 +943,21 @@ else:
 
     adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
 
+    qc, qc_categories = create_qc_table(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
+
     if args.aggregation == "rarify":
 
-        for adata in (adata_sc, adata_sp):
-            if not sparse.issparse(adata.X):
-                adata.X = sparse.csr_matrix(adata.X)
+        for adata_out in (adata, adata_sc, adata_sp):
+            if not sparse.issparse(adata_out.X):
+                adata_out.X = sparse.csr_matrix(adata_out.X)
 
-            X = adata.X.toarray()
+            X = adata_out.X.toarray()
             if not np.all(X == X.astype(np.int64)):
                 raise RuntimeError(
                     "Rarify only works with raw count data. Input AnnData objects must contain integer counts."
                 )
             elif not np.issubdtype(X.dtype, np.integer):
-                adata.X = sparse.csr_matrix(X.astype(np.int64))
+                adata_out.X = sparse.csr_matrix(X.astype(np.int64))
 
         sp = adata_sp.copy()
 
@@ -870,10 +992,23 @@ else:
             shape=(sp.n_obs, sp.n_vars)
         ).tocsr()
 
-    adata_gt.write_h5ad(args.sc_gt, compression="gzip")
+    if args.tool == "sc":
+        adata_sc = ad.AnnData(
+            X=adata.X.astype(adata_sc.X.dtype),
+            obs=adata.obs[["cell_type"]].copy(),
+            var=pd.DataFrame(index=adata.var_names)
+        )
+        sc_gt = adata.copy()
+        sc_gt.obs["pseudospot"] = adata_gt.obs["pseudospot"].reindex(adata.obs_names)
+        sc_gt.uns = adata_gt.uns
+    else:
+        sc_gt = adata_gt
+
+    sc_gt.write_h5ad(args.sc_gt, compression="gzip")
     adata_ps_gt.write_h5ad(args.spot_gt, compression="gzip")
     adata_sc.write_h5ad(args.sc, compression="gzip")
     adata_sp.write_h5ad(args.sp, compression="gzip")
+    qc.to_csv(args.qc, index=False)
 
     # plotting
     if args.method == "chunk":
@@ -894,6 +1029,7 @@ else:
         pseudospot_csv.to_csv(f"{args.prefix}_pseudospots.csv")
 
         plot_pseudospots_sc(adata_gt, method=args.method, prefix=args.prefix, **plot_kwargs)
+        plot_unmapped_cells(adata, qc_categories, positions=pseudospot_csv, method=args.method, prefix=args.prefix, **plot_kwargs)
 
     plot_n_cells_per_pseudospot(pseudospot_positions,min_barcodes=args.min_barcodes,max_barcodes=args.max_barcodes,prefix=args.prefix)
 

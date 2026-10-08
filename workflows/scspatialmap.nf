@@ -15,9 +15,13 @@ include { METRICS as METRICS_BOTH             } from '../modules/local/metrics'
 include { BENCHMARK                           } from '../modules/local/benchmark'
 include { GET_REFERENCE as RANDOM_UNIFORM_SC          } from '../modules/local/get_reference'
 include { GET_REFERENCE as RANDOM_SHUFFLE_SC          } from '../modules/local/get_reference'
+include { GET_REFERENCE as RANDOM_UNIFORM_DROP_SC     } from '../modules/local/get_reference'
+include { GET_REFERENCE as RANDOM_SHUFFLE_DROP_SC     } from '../modules/local/get_reference'
 include { GET_REFERENCE as GROUND_TRUTH_SC    } from '../modules/local/get_reference'
 include { GET_REFERENCE as RANDOM_ASSIGNMENT_SPOT     } from '../modules/local/get_reference'
 include { GET_REFERENCE as RANDOM_PROBABILITIES_SPOT  } from '../modules/local/get_reference'
+include { GET_REFERENCE as RANDOM_ASSIGNMENT_DROP_SPOT     } from '../modules/local/get_reference'
+include { GET_REFERENCE as RANDOM_PROBABILITIES_DROP_SPOT  } from '../modules/local/get_reference'
 include { GET_REFERENCE as GROUND_TRUTH_SPOT  } from '../modules/local/get_reference'
 include { ASSIGNMENT as ASSIGN_SPOT           } from '../modules/local/assignment'
 include { ASSIGNMENT as ASSIGN_SC             } from '../modules/local/assignment'
@@ -44,7 +48,7 @@ workflow SCSPATIALMAP {
     if(params.mode == 'pseudo' | params.mode == 'bench'){
         CREATE_PSEUDOSPOTS(
             ch_samplesheet,
-            [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes, params.spacing, params.spot_diameter, params.aggregation, params.seq_depth_ratio, params.random_pseudospots]
+            [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes, params.spacing, params.spot_diameter, params.aggregation, params.seq_depth_ratio, params.random_pseudospots, params.tool]
         )
 
         ch_input_metrics = CREATE_PSEUDOSPOTS.out.sc_gt.join(CREATE_PSEUDOSPOTS.out.spot_gt)
@@ -77,14 +81,20 @@ workflow SCSPATIALMAP {
                 ch_get_reference = ch_input_metrics.map{ meta, _sc_gt, spot_gt -> [ meta, spot_gt ]}
                 RANDOM_ASSIGNMENT_SPOT(ch_get_reference, ["random-assignment", true, selected_seeds])
                 RANDOM_PROBABILITIES_SPOT(ch_get_reference, ["random-probs", true, selected_seeds])
+                RANDOM_ASSIGNMENT_DROP_SPOT(ch_get_reference, ["random-assignment-drop", true, selected_seeds])
+                RANDOM_PROBABILITIES_DROP_SPOT(ch_get_reference, ["random-probs-drop", true, selected_seeds])
                 GROUND_TRUTH_SPOT(ch_get_reference,["gt",true, selected_seeds])
                 ch_cell_x_spot = ch_cell_x_spot
                     .mix(RANDOM_ASSIGNMENT_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "random-assignment", cell_x_spot ] })
                     .mix(RANDOM_PROBABILITIES_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "random-probs", cell_x_spot ] })
+                    .mix(RANDOM_ASSIGNMENT_DROP_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "random-assignment-drop", cell_x_spot ] })
+                    .mix(RANDOM_PROBABILITIES_DROP_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "random-probs-drop", cell_x_spot ] })
                     .mix(GROUND_TRUTH_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "gt-spot", cell_x_spot ] })
                 // versions
                 ch_versions = ch_versions.mix(RANDOM_ASSIGNMENT_SPOT.out.versions)
                 ch_versions = ch_versions.mix(RANDOM_PROBABILITIES_SPOT.out.versions)
+                ch_versions = ch_versions.mix(RANDOM_ASSIGNMENT_DROP_SPOT.out.versions)
+                ch_versions = ch_versions.mix(RANDOM_PROBABILITIES_DROP_SPOT.out.versions)
                 ch_versions = ch_versions.mix(GROUND_TRUTH_SPOT.out.versions)
             }
 
@@ -112,10 +122,14 @@ workflow SCSPATIALMAP {
                 ch_get_reference = ch_input_metrics.map{ meta, sc_gt, _spot_gt -> [ meta, sc_gt ]}
                 RANDOM_UNIFORM_SC(ch_get_reference, ["random-uniform", false, selected_seeds])
                 RANDOM_SHUFFLE_SC(ch_get_reference, ["random-shuffle", false, selected_seeds])
+                RANDOM_UNIFORM_DROP_SC(ch_get_reference, ["random-uniform-drop", false, selected_seeds])
+                RANDOM_SHUFFLE_DROP_SC(ch_get_reference, ["random-shuffle-drop", false, selected_seeds])
                 GROUND_TRUTH_SC(ch_get_reference, ["gt", false, selected_seeds])
                 ch_positions = ch_positions
                     .mix(RANDOM_UNIFORM_SC.out.h5ad.map      { meta, positions -> [ meta, "random-uniform", positions ] })
                     .mix(RANDOM_SHUFFLE_SC.out.h5ad.map      { meta, positions -> [ meta, "random-shuffle", positions ] })
+                    .mix(RANDOM_UNIFORM_DROP_SC.out.h5ad.map { meta, positions -> [ meta, "random-uniform-drop", positions ] })
+                    .mix(RANDOM_SHUFFLE_DROP_SC.out.h5ad.map { meta, positions -> [ meta, "random-shuffle-drop", positions ] })
                     .mix(GROUND_TRUTH_SC.out.h5ad.map { meta, positions -> [ meta, "gt-sc", positions ] })
 
                 // add one-hot encoded assignments
@@ -129,6 +143,8 @@ workflow SCSPATIALMAP {
                 ch_versions = ch_versions.mix(ASSIGN_SC.out.versions)
                 ch_versions = ch_versions.mix(RANDOM_UNIFORM_SC.out.versions)
                 ch_versions = ch_versions.mix(RANDOM_SHUFFLE_SC.out.versions)
+                ch_versions = ch_versions.mix(RANDOM_UNIFORM_DROP_SC.out.versions)
+                ch_versions = ch_versions.mix(RANDOM_SHUFFLE_DROP_SC.out.versions)
                 ch_versions = ch_versions.mix(GROUND_TRUTH_SC.out.versions)
             }
             ch_versions = ch_versions.mix(MAP_CELL_TO_POSITION.out.versions)

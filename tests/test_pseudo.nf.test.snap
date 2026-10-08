@@ -7,6 +7,7 @@
                 "benchmark/pseudospots/test1",
                 "benchmark/pseudospots/test1/test1_1_50_x_1_50_y.png",
                 "benchmark/pseudospots/test1/test1_n_cells_per_pseudospot.png",
+                "benchmark/pseudospots/test1/test1_qc.csv",
                 "benchmark/pseudospots/test1/test1_sc.h5ad",
                 "benchmark/pseudospots/test1/test1_sc_gt.h5ad",
                 "benchmark/pseudospots/test1/test1_sp.h5ad",
@@ -15,13 +16,14 @@
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml"
             ],
             [
-                "test1_sc.h5ad:md5,cd439890aa2e04dc89a8bc92dffcbe32",
+                "test1_qc.csv:md5,02e675923115a5953d97550d6b0ee1ff",
+                "test1_sc.h5ad:md5,97aafc9a2293dfde129df50b71ea6283",
                 "test1_sc_gt.h5ad:md5,16fd976b61e599c3dbc7970278650023",
                 "test1_sp.h5ad:md5,b33f3955ae57a638553fa9fcd785e9c6",
                 "test1_spot_gt.h5ad:md5,4f5b553fc50564844f96a78a288dca83"
             ]
         ],
-        "timestamp": "2026-09-14T10:26:28.908277914",
+        "timestamp": "2026-10-06T16:25:24.058455104",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.6"
@@ -59,8 +61,10 @@
                 "benchmark/pseudospots",
                 "benchmark/pseudospots/test1",
                 "benchmark/pseudospots/test1/test1_grid.png",
+                "benchmark/pseudospots/test1/test1_grid_unmapped_cells.png",
                 "benchmark/pseudospots/test1/test1_n_cells_per_pseudospot.png",
                 "benchmark/pseudospots/test1/test1_pseudospots.csv",
+                "benchmark/pseudospots/test1/test1_qc.csv",
                 "benchmark/pseudospots/test1/test1_sc.h5ad",
                 "benchmark/pseudospots/test1/test1_sc_gt.h5ad",
                 "benchmark/pseudospots/test1/test1_sp.h5ad",
@@ -70,13 +74,14 @@
             ],
             [
                 "test1_pseudospots.csv:md5,04472afe01bc4729588121594095cb03",
+                "test1_qc.csv:md5,36dac4281202a848b431f2502670dc85",
                 "test1_sc.h5ad:md5,1f1b001c0fcb33715a93a2611092ae77",
                 "test1_sc_gt.h5ad:md5,e392ab16957aa150b0a3f6f3204b8fa2",
                 "test1_sp.h5ad:md5,f459baa69edf7f5599b20c86f8312ab4",
                 "test1_spot_gt.h5ad:md5,95b286e7da2edfc07a16625d41d0485b"
             ]
         ],
-        "timestamp": "2026-09-14T10:27:11.170687198",
+        "timestamp": "2026-10-06T16:27:15.055151335",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.6"
@@ -90,23 +95,26 @@
                 "benchmark/pseudospots/test1",
                 "benchmark/pseudospots/test1/test1_n_cells_per_pseudospot.png",
                 "benchmark/pseudospots/test1/test1_pseudospots.csv",
+                "benchmark/pseudospots/test1/test1_qc.csv",
                 "benchmark/pseudospots/test1/test1_sc.h5ad",
                 "benchmark/pseudospots/test1/test1_sc_gt.h5ad",
                 "benchmark/pseudospots/test1/test1_sp.h5ad",
                 "benchmark/pseudospots/test1/test1_spot_gt.h5ad",
                 "benchmark/pseudospots/test1/test1_visium.png",
+                "benchmark/pseudospots/test1/test1_visium_unmapped_cells.png",
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml"
             ],
             [
                 "test1_pseudospots.csv:md5,bbf4c0f5d6ecea9da67362816c9aedc8",
+                "test1_qc.csv:md5,957d92f4c4298b2339704bead469f039",
                 "test1_sc.h5ad:md5,df80cb10de573e2ddf1bc4d97fc32266",
                 "test1_sc_gt.h5ad:md5,49d2b5bc1676d15ee0f1f5204980009e",
                 "test1_sp.h5ad:md5,d23c4745cf15550f3b8f57752146544b",
                 "test1_spot_gt.h5ad:md5,246fd8f07c648008ad369248540c2104"
             ]
         ],
-        "timestamp": "2026-08-22T10:09:19.395435733",
+        "timestamp": "2026-10-06T16:28:10.656016195",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.6"
@@ -120,6 +128,7 @@
                 "benchmark/pseudospots/test1",
                 "benchmark/pseudospots/test1/test1_1_50_x_1_50_y.png",
                 "benchmark/pseudospots/test1/test1_n_cells_per_pseudospot.png",
+                "benchmark/pseudospots/test1/test1_qc.csv",
                 "benchmark/pseudospots/test1/test1_sc.h5ad",
                 "benchmark/pseudospots/test1/test1_sc_gt.h5ad",
                 "benchmark/pseudospots/test1/test1_sp.h5ad",
@@ -128,13 +137,14 @@
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml"
             ],
             [
-                "test1_sc.h5ad:md5,417d7e69145b082073981695b4e78e0f",
+                "test1_qc.csv:md5,d1d6fd987ffd4947756bc30a3be62a7f",
+                "test1_sc.h5ad:md5,e76d3df506db072270e5024a07beb022",
                 "test1_sc_gt.h5ad:md5,c415d5366c76a43f6a8fb910791d34d9",
                 "test1_sp.h5ad:md5,9acdbed85e3602b0e74bf409e76a852b",
                 "test1_spot_gt.h5ad:md5,2392a27a67e11324e6ad889f0bad617b"
             ]
         ],
-        "timestamp": "2026-09-14T10:26:51.741285809",
+        "timestamp": "2026-10-06T16:26:19.589800442",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.6"

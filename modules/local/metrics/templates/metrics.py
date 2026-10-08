@@ -450,8 +450,11 @@ class Metrics:
         Example:
             Cell mapping certainty: n_runs x n_cells x n_spots => n_runs x n_cells
         """
-        consensus_mapping = pred_probs_cube.mean(axis=0)
-        return scipy.stats.entropy(consensus_mapping, axis=1) / np.log(pred_probs_cube.shape[2])
+        n_spots = pred_probs_cube.shape[2]
+        cube = pred_probs_cube.copy()
+        cube[cube.sum(axis=2) == 0] = 1 / n_spots
+        consensus_mapping = cube.mean(axis=0)
+        return scipy.stats.entropy(consensus_mapping, axis=1) / np.log(n_spots)
 
     def _knn(coords: np.ndarray, k: int) -> np.ndarray:
         """
@@ -781,7 +784,7 @@ def sanity_checks_gt(spot_gt, c_gt, ct_gt, layer_to_idx):
             aggfunc='max',
         )
         .astype(int)
-        .loc[s_idx, c_idx]
+        .reindex(index=s_idx, columns=c_idx, fill_value=0)
         .values
         .T
     )
@@ -920,7 +923,6 @@ for i, pred in enumerate(sorted_preds):
 # --- compute metrics ---
 
 SC_DROPPED = (
-    "mae_c", "rmse_c", "mae-c_s", "rmse-c_s",
     "euc-spot_c", "euc-spot_s", "cros_c", "shan_c",
 )
 
@@ -929,21 +931,16 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
     tasks = {
 
         # ground truth
-        f"rmse_c{suffix}"    : (Metrics.rmse_gt, (cube["c"],  c_gt, 1)),
-        f"rmse-c_s{suffix}"  : (Metrics.rmse_gt, (cube["c"],  c_gt, 0)),
         f"rmse-g_s{suffix}"  : (Metrics.rmse_gt, (cube["g"],  g_gt, 0)),
         f"rmse-ct_s{suffix}" : (Metrics.rmse_gt, (cube["ct"], ct_gt, 0)),
         f"rmse_g{suffix}"    : (Metrics.rmse_gt, (cube["g"],  g_gt, 1)),
         f"rmse_ct{suffix}"   : (Metrics.rmse_gt, (cube["ct"], ct_gt, 1)),
 
-        f"mae_c{suffix}"     : (Metrics.mae_gt,  (cube["c"],  c_gt, 1)),
-        f"mae-c_s{suffix}"   : (Metrics.mae_gt,  (cube["c"],  c_gt, 0)),
         f"mae-g_s{suffix}"   : (Metrics.mae_gt,  (cube["g"],  g_gt, 0)),
         f"mae-ct_s{suffix}"  : (Metrics.mae_gt,  (cube["ct"], ct_gt, 0)),
         f"mae_g{suffix}"     : (Metrics.mae_gt,  (cube["g"],  g_gt, 1)),
         f"mae_ct{suffix}"    : (Metrics.mae_gt,  (cube["ct"], ct_gt, 1)),
 
-        f"pear_c{suffix}"    : (Metrics.pearson_gt, (cube["c"],  c_gt, 1)),
         f"pear_g{suffix}"    : (Metrics.pearson_gt, (cube["g"],  g_gt, 1)),
         f"pear_ct{suffix}"   : (Metrics.pearson_gt, (cube["ct"], ct_gt, 1)),
 
@@ -965,14 +962,11 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
 
         # repeated runs
         f"pear-rr_g{suffix}" : (Metrics.pearson_pairwise, (cube["g"], 1)),
-        f"pear-rr_c{suffix}" : (Metrics.pearson_pairwise, (cube["c"], 1)),
         f"pear-rr_ct{suffix}": (Metrics.pearson_pairwise, (cube["ct"], 1)),
 
-        f"rmse-rr_c{suffix}" : (Metrics.rmse_pairwise, (cube["c"] , 1)),
         f"rmse-rr_g{suffix}" : (Metrics.rmse_pairwise, (cube["g"] , 1)),
         f"rmse-rr_ct{suffix}": (Metrics.rmse_pairwise, (cube["ct"], 1)),
 
-        f"mae-rr_c{suffix}" : (Metrics.mae_pairwise, (cube["c"] , 1)),
         f"mae-rr_g{suffix}" : (Metrics.mae_pairwise, (cube["g"] , 1)),
         f"mae-rr_ct{suffix}": (Metrics.mae_pairwise, (cube["ct"], 1)),
 
