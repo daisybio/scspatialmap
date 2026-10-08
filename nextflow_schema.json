@@ -179,10 +179,38 @@
                     "description": "Metrics used for benchmarking.",
                     "fa_icon": "fas fa-chart-bar"
                 },
-                "k_values": {
+                "overlap_k_values": {
                     "type": "string",
                     "default": "50,100,150",
-                    "description": "Comma-separated list of K nearest neighbor values for categorial neighborhood metrics.",
+                    "description": "Comma-separated list of K nearest neighbor values for categorical neighborhood overlap metrics.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "geometry_k_values": {
+                    "type": "string",
+                    "default": "10,30",
+                    "description": "Comma-separated list of K nearest neighbor values for spatial geometry and direction agreement metrics.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "similar_cell_k_values": {
+                    "type": "string",
+                    "default": "5,10",
+                    "description": "Comma-separated list of K nearest neighbor values for similarity-tolerant cell matching errors.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "hits_radii": {
+                    "type": "string",
+                    "default": "100,200",
+                    "description": "Comma-separated list of distance thresholds (radii) for spatial hit-rate evaluations.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "density_radii": {
+                    "type": "string",
+                    "default": "200,300",
+                    "description": "Comma-separated list of distance thresholds (radii) for local density error and true-location density metrics.",
                     "fa_icon": "fas fa-seedling",
                     "pattern": "^[0-9]+(,[0-9]+)*$"
                 },
