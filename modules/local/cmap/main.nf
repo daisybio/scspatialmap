@@ -4,8 +4,8 @@ process CMAP {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'docker://askmadsen/scspatialmap-cmap:1.0.1' :
-        'docker.io/askmadsen/scspatialmap-cmap:1.0.1' }"
+        'docker://askmadsen/scspatialmap-cmap:1.0.2' :
+        'docker.io/askmadsen/scspatialmap-cmap:1.0.2' }"
 
     input:
     tuple val(meta), path(single_cell), path(spatial), val(seed), val(confidence_filter)
