@@ -72,7 +72,7 @@ args <- list(
     n_features    = get_cli_flag(ext_args_string, "n_features",    2000L,    "integer"),
     dist_thresh   = get_cli_flag(ext_args_string, "dist_thresh",   0.65,     "numeric"),
     spot_n        = get_cli_flag(ext_args_string, "spot_n",        10L,    "integer"),
-    top_spot      = get_cli_flag(ext_args_string, "top_spot",      5L,      "integer"),
+    top_spot      = get_cli_flag(ext_args_string, "top_spot",      10L,      "integer"),
     repel_r       = get_cli_flag(ext_args_string, "repel_r",       20,      "numeric"),
     repel_iter    = get_cli_flag(ext_args_string, "repel_iter",    10L,     "integer"),
     intp_pnt      = get_cli_flag(ext_args_string, "intp_pnt",      10000L,  "integer"),
@@ -117,6 +117,9 @@ ad_sp <- ad\$read_h5ad(args\$sp_path)
 sc_counts <- t(py_to_r(ad_sc\$X))
 sc_cells <- as.character(py_to_r(ad_sc\$obs_names\$values))
 sc_genes <- make.unique(as.character(py_to_r(ad_sc\$var_names\$values)))
+
+sc_cells_raw <- sc_cells
+sc_cells <- make.names(sc_cells, unique = TRUE)
 
 colnames(sc_counts) <- sc_cells
 rownames(sc_counts) <- sc_genes
@@ -226,7 +229,7 @@ placed <- data.frame(
 )
 
 df_out <- data.frame(
-    barcode = sc_cells,
+    barcode = sc_cells_raw,
     pred_x  = placed[sc_cells, "pred_x"],
     pred_y  = placed[sc_cells, "pred_y"],
     row.names = NULL
