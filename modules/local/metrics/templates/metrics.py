@@ -25,6 +25,8 @@ import re
 import warnings
 from sklearn.metrics import log_loss
 from sklearn.neighbors import BallTree
+from sklearn.neighbors import NearestNeighbors
+from sklearn.neighbors import kneighbors_graph
 import scipy.sparse as sp
 import scanpy as sc
 from scipy.spatial import KDTree
@@ -528,76 +530,66 @@ class Metrics:
 
     def _build_zscored_neighborhood_expr(nbrs: np.ndarray, z: np.ndarray) -> np.ndarray:
         """
-        Mean z-scored expression over the neighbors of each cell.
+        Compute the mean z-scored expression over cell neighbors using a sparse matrix.
+
+        This computes the neighborhood mean via sparse matrix multiplication (A @ z) 
+        instead of `z[nbrs].mean(axis=1)`, which avoids allocating a large 
+        temporary (C, K, G) array.
 
         Args:
-            nbrs (np.ndarray) : Neighbor indices (C, K)
-            z    (np.ndarray) : Per gene z-scored expression matrix (C, G)
+            nbrs: Neighbor indices of shape (C, K); -1 indicates no neighborhood.
+            z: Per-gene z-scored expression matrix of shape (C, G).
 
         Returns:
-            np.ndarray : Mean z-scored neighborhood expression (C, G)
+            Mean z-scored neighborhood expression of shape (C, G); unmapped cells are zeroed 
+            and must be masked by the caller.
         """
-        return z[nbrs].mean(axis=1)
+        C, K = nbrs.shape
+        valid = nbrs >= 0
+        rows = np.repeat(np.arange(C), K)[valid.ravel()]
+        A = sp.csr_matrix((np.full(valid.sum(), 1 / K), (rows, nbrs[valid])), shape=(C, len(z)))
+        return np.asarray(A @ z)
 
-    def _most_similar_cells(cell_x_gene: np.ndarray, cell_types: np.ndarray, k: int) -> np.ndarray:
+    def _most_similar_cells(cell_x_gene: np.ndarray, cell_types: np.ndarray, k: int, min_similarity: float = 0.9) -> np.ndarray:
         """
-        Finds the k most similar cells of the same cell type for each cell using cosine similarity.
+        Find the k most similar cells of the same type for each cell using cosine similarity.
 
-        Column 0 is always the cell itself. Subsequent columns represent other cells ordered
-        by decreasing cosine similarity. If a cell type contains fewer than k cells, a warning
-        is raised and its cells get no similar cells: every column is the cell itself, so their
-        similarity tolerant error is the distance to their own ground truth position.
+        For each cell, column 0 is the cell itself, followed by k - 1 other cells 
+        ordered by decreasing similarity. If a cell type has fewer than k cells, a warning 
+        is raised and all columns fall back to self-indices.
 
         Args:
-            cell_x_gene (np.ndarray) : Raw gene expression counts of shape (C, G)
-            cell_types  (np.ndarray) : Cell type labels per cell of shape (C,)
-            k           (int)        : Number of most similar cells to return per cell (including itself)
+            cell_x_gene: Raw gene expression counts of shape (C, G).
+            cell_types: Cell type labels of shape (C,).
+            k: Number of neighbors to return per cell (including the cell itself).
+            min_similarity: Minimum cosine similarity threshold required to keep a neighbor.
 
         Returns:
-            np.ndarray : Global indices into the C cells of shape (C, k)
+            Global cell indices of shape (C, k).
         """
         x = np.asarray(cell_x_gene, dtype=float)
         labels = np.asarray(cell_types)
-        n_cells = len(x)
 
-        # Normalize gene expression to unit vectors
-        norms = np.linalg.norm(x, axis=1, keepdims=True) # Shape: (C, 1)
-        unit_vectors = np.divide(x, norms, out=np.zeros_like(x), where=norms > 0) # Shape: (C, G)
+        similar = np.tile(np.arange(len(x))[:, None], (1, k))
 
-        # Initialize output matrix with each cell pointing to itself
-        similar = np.tile(np.arange(n_cells)[:, None], (1, k))  # Shape: (C, k)
-
-        # Process each cell type independently
         for cell_type in np.unique(labels):
-            idx = np.flatnonzero(labels == cell_type) # Shape: (n_type,)
-            n_type = len(idx)
+            idx = np.flatnonzero(labels == cell_type)
 
-            if n_type < k:
+            if len(idx) < k:
                 warnings.warn(
-                    f"Cell type '{cell_type}' contains {n_type} cells, which is less than requested k={k}. "
-                    f"Therefore, similarity metrics fall back to self-comparison for this subset.",
+                    f"Cell type '{cell_type}' has {len(idx)} cells (< k={k}). "
+                    f"Falling back to self-comparison for this group.",
                     UserWarning
                 )
                 continue
 
-            # Compute pairwise cosine similarity for all cells of this type
-            sim_matrix = unit_vectors[idx] @ unit_vectors[idx].T # Shape: (n_type, n_type)
+            with sklearn.config_context(working_memory=256):
+                nn = NearestNeighbors(n_neighbors=k - 1, metric="cosine", algorithm="brute").fit(x[idx])
+                distances, others = nn.kneighbors()
 
-            # Ensure the cell itself always ranks first by setting its self similarity to infinity
-            np.fill_diagonal(sim_matrix, np.inf)
-
-            # part_idx: Unsorted top-k local indices
-            part_idx = np.argpartition(-sim_matrix, k - 1, axis=1)[:, :k] # Shape: (n_type, k)
-
-            # Sort only the top-k elements so they are in strict descending order of similarity
-            row_indices = np.arange(n_type)[:, None] # Shape: (n_type, 1)
-            sorted_offsets = np.argsort(-sim_matrix[row_indices, part_idx], axis=1) # Shape: (n_type, k)
-
-            # top_local: Sorted local indices within this cell type subset
-            top_local = part_idx[row_indices, sorted_offsets] # Shape: (n_type, k)
-
-            # Map local type indices back to global cell indices
-            similar[idx, :k] = idx[top_local]
+            # Filter out neighbors below the similarity threshold, defaulting to self
+            similar_enough = (1 - distances) >= min_similarity
+            similar[idx, 1:] = np.where(similar_enough, idx[others], idx[:, None])
 
         return similar
 
@@ -688,58 +680,53 @@ class Metrics:
 
     def _morans_i(coords: np.ndarray, cell_x_gene: np.ndarray, k: int) -> np.ndarray:
         """
-        Calculates Moran's I spatial autocorrelation coefficient for each gene across
-        valid cells, using the k-nearest neighbors as the spatial weights matrix.
+        Calculate Moran's I spatial autocorrelation for each gene using a k-nearest-neighbor 
+        graph.
+
+        Each cell's spatial lag is computed from its k nearest placed neighbors. 
+        Genes without variance default to a score of 0.
 
         Args:
-            coords      (np.ndarray) : Spatial coordinates of shape (C, 2).
-                                       Rows containing NaN are treated as absent cells.
-            cell_x_gene (np.ndarray) : Dense gene expression matrix of shape (C, G)
-            k           (int)        : Number of nearest neighbors for spatial weights
+            coords: Spatial coordinates of shape (C, 2); rows with NaN are treated as absent.
+            cell_x_gene: Dense gene expression matrix of shape (C, G).
+            k: Number of nearest neighbors for spatial weights.
 
         Returns:
-            np.ndarray : Per-gene Moran's I scores of shape (G,).
+            Per-gene Moran's I scores of shape (G,); returns NaN if at most k cells are placed.
         """
         placed_cells_mask = ~np.isnan(coords).any(axis=1)
+        if placed_cells_mask.sum() <= k:
+            return np.full(cell_x_gene.shape[1], np.nan)
 
-        # Indices of the k nearest placed cells of every placed cell V
-        valid_neighbors = Metrics._knn(coords, k)[placed_cells_mask]                            # (V, k)
+        weights = kneighbors_graph(coords[placed_cells_mask], k, include_self=False)
+        morans = sc.metrics.morans_i(weights, cell_x_gene[placed_cells_mask].T)
+        
+        return np.nan_to_num(morans)
 
-        # Center each gene on the placed cells' mean
-        centered_expression = cell_x_gene - cell_x_gene[placed_cells_mask].mean(axis=0)         # (C, G)
-
-        # Spatial lag: mean centered expression of each cell's k neighbors
-        spatial_lag = centered_expression[valid_neighbors].mean(axis=1)                         # (V, k, G) -> (V, G)
-
-        # Calculate covariance and variance per gene
-        covariance = (centered_expression[placed_cells_mask] * spatial_lag).sum(axis=0)         # (V, G) -> (G,)
-        variance = (centered_expression[placed_cells_mask] ** 2).sum(axis=0)                    # (V, G) -> (G,)
-
-        # Moran's I = covariance / variance, 0 where a gene has no variance
-        return np.divide(covariance, variance, out=np.zeros_like(covariance), where=variance > 0)
-
-    def moran_difference(gt_coords: np.ndarray, pred_coords: np.ndarray,
-                         cell_x_gene: np.ndarray, k: int) -> np.ndarray:
+    def moran_difference(gt_coords: np.ndarray, pred_coords: np.ndarray, cell_x_gene: np.ndarray, k: int, n_top: int = None) -> np.ndarray:
         """
-        Calculates the absolute difference in Moran's I per gene between ground truth
-        and predicted spatial arrangements across multiple runs.
-
-        Measures how well each gene's spatial expression patterns (clustering/tissue domains)
-        are preserved after cell mapping.
+        Calculate the absolute difference in Moran's I per gene between ground truth 
+        and predicted coordinates across multiple runs.
 
         Args:
-            gt_coords   (np.ndarray) : Ground truth coordinates of shape (C, 2)
-            pred_coords (np.ndarray) : Predicted coordinates across R runs of shape (R, C, 2)
-            cell_x_gene (np.ndarray) : Dense expression matrix of shape (C, G)
-            k           (int)        : Number of nearest neighbors for spatial weights
+            gt_coords: Ground truth coordinates of shape (C, 2).
+            pred_coords: Predicted coordinates across R runs of shape (R, C, 2).
+            cell_x_gene: Dense expression matrix of shape (C, G).
+            k: Number of nearest neighbors for spatial weights.
+            n_top: Number of top positively-autocorrelated genes to score (all if None).
 
         Returns:
-            np.ndarray : Per-gene Moran's I absolute error scores of shape (R, G).
-                         0 means the spatial pattern is perfectly preserved.
+            Per-gene Moran's I absolute error of shape (R, G), with NaN for unscored genes.
         """
         gt_morans = Metrics._morans_i(gt_coords, cell_x_gene, k)
-        run_differences = [np.abs(gt_morans - Metrics._morans_i(run_coords, cell_x_gene, k)) for run_coords in pred_coords]
-        return np.stack(run_differences)
+        genes = np.argsort(-gt_morans)[:n_top] if n_top else np.arange(len(gt_morans))
+        genes = genes[gt_morans[genes] > 0]
+
+        results = np.full((len(pred_coords), len(gt_morans)), np.nan)
+        if len(genes) > 0:
+            diffs = [np.abs(gt_morans[genes] - Metrics._morans_i(rc, cell_x_gene[:, genes], k)) for rc in pred_coords]
+            results[:, genes] = np.stack(diffs)
+        return results
 
     def hits_radius(gt_coords: np.ndarray, pred_coords: np.ndarray, r: float) -> np.ndarray:
         """
@@ -784,22 +771,21 @@ class Metrics:
 
     def neighborhood_geometry(gt_coords: np.ndarray, pred_coords: np.ndarray, k: int, compare_fn) -> np.ndarray:
         """
-        Evaluates how well local neighborhood structures are preserved by tracking
-        each cell's k nearest ground-truth neighbors into the predicted tissue
-        and comparing their relative spatial arrangements via compare_fn.
+        Evaluate local neighborhood preservation by comparing ground-truth and predicted 
+        spatial arrangements of k-nearest neighbors via compare_fn.
 
-        Only successfully placed cells in a given run are considered; dropped
-        cells are excluded from both neighbor searches and scoring.
+        Only successfully placed cells are evaluated; dropped cells and runs with less 
+        than k placed cells return NaN.
 
         Args:
-            gt_coords   (np.ndarray) : Ground truth coordinates of shape (C, 2)
-            pred_coords (np.ndarray) : Predicted coordinates across R runs of shape (R, C, 2)
-            k           (int)        : Number of nearest neighbors to evaluate per cell
-            compare_fn  (Callable)   : Function taking (true_offsets, pred_offsets) of shape (n, k, 2)
-                                       and returning per-cell scores of shape (n,)
+            gt_coords: Ground truth coordinates of shape (C, 2).
+            pred_coords: Predicted coordinates across R runs of shape (R, C, 2).
+            k: Number of nearest neighbors to evaluate per cell.
+            compare_fn: Function taking (true_offsets, pred_offsets) of shape (n, k, 2) 
+                and returning per-cell scores of shape (n,).
 
         Returns:
-            np.ndarray : Neighborhood geometry scores of shape (R, C), with NaN for dropped cells.
+            Scores of shape (R, C), with NaN for unplaced cells or runs with less than k placed cells.
         """
         R, C, _ = pred_coords.shape
         placed = Metrics.coverage(pred_coords).astype(bool)
@@ -807,6 +793,10 @@ class Metrics:
 
         for r, coords in enumerate(pred_coords):
             idx = np.flatnonzero(placed[r])
+
+            if len(idx) <= k:
+                continue
+
             nbrs = Metrics._knn(np.where(placed[r][:, None], gt_coords, np.nan), k)[idx]
             true_off = gt_coords[nbrs] - gt_coords[idx][:, None, :]
             pred_off = coords[nbrs] - coords[idx][:, None, :]
@@ -1198,7 +1188,6 @@ cell_x_spot_gt = sp.csr_matrix(
 if args.mode == "sc":
     gt_coords = sc_gt[c_idx].obsm['spatial']
 
-dist_mtx_cell = scipy.spatial.distance.cdist(sc_gt[c_idx].obsm['spatial'], sc_gt[c_idx].obsm['spatial'], metric='euclidean')
 dist_mtx_spot = scipy.spatial.distance.cdist(spot_gt[s_idx].obsm['spatial'], spot_gt[s_idx].obsm['spatial'], metric='euclidean')
 
 # ground truth (spot)
@@ -1224,7 +1213,7 @@ cubes = {
         name: np.empty((n_runs, n, len(s_idx)))
         for name, n in shapes.items()
     }
-    for kind in ["one_hot", "probs"]
+    for kind in (["one_hot"] if args.mode == "sc" else ["one_hot", "probs"])
 }
 
 if args.mode == "sc":
@@ -1338,7 +1327,7 @@ elif args.mode == "sc":
     tasks.update({
         "euc-sc_c": (Metrics.euclidean_distance, (gt_coords, pred_coords)),
         "euc-rr-sc_c": (Metrics.spatial_consistency, (pred_coords,)),
-        "moran_g": (Metrics.moran_difference, (gt_coords, pred_coords, cell_x_gene, 6)),
+        "moran_g": (Metrics.moran_difference, (gt_coords, pred_coords, cell_x_gene, 6, 50)),
         "coverage_c": (Metrics.coverage, (pred_coords,)),
     })
 
