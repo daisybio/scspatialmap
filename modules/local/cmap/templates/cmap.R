@@ -175,9 +175,7 @@ hex     <- n_close > 4
 if (args\$maximum_distance  == -1)     args\$maximum_distance  <- 1.5 * spacing
 if (args\$spatial_network_k == -1)     args\$spatial_network_k <- if (hex) 6L else 4L
 if (args\$spatial_type      == "auto") args\$spatial_type      <- if (hex) "honeycomb" else "square"
-if (args\$radius            == -1)     args\$radius            <- spacing / 6            # paper: 1/6 on a grid with spacing 1
-cat("CMAP geometry:", args\$spatial_type, "| k =", args\$spatial_network_k, "| spacing =", spacing,
-    "| maximum_distance =", args\$maximum_distance, "| radius =", args\$radius, "\n")
+if (args\$radius            == -1)     args\$radius            <- spacing / 6
 
 sc_counts <- sc_counts[rowSums(sc_counts) > 0, , drop = FALSE]
 sp_counts <- sp_counts[rowSums(sp_counts) > 0, , drop = FALSE]

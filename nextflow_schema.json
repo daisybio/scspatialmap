@@ -512,7 +512,7 @@
                 "cmap_spatial_type": {
                     "type": "string",
                     "description": "Geometry of the input spatial assay, used to set neighbor counting defaults for exact cell placement.",
-                    "help_text": "Defaults to 'auto' if not set which infers the geometry from the spatial generation method. Use 'honeycomb' for hexagonal grid assays (e.g. Visium), 'square' for square grid assays, or 'singlecell_level' for single cell resolution data.",
+                    "help_text": "Defaults to 'auto', which detects from the spot coordinates whether the spots form a hexagonal ('honeycomb') or square grid. Use 'honeycomb' for hexagonal grid assays (e.g. Visium), 'square' for square grid assays, or 'singlecell_level' for single cell resolution data.",
                     "default": "auto",
                     "enum": ["honeycomb", "square", "singlecell_level", "auto"]
                 },
