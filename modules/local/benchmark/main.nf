@@ -3,7 +3,7 @@ process BENCHMARK {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    container "${ workflow.containerEngine in ['singularity','apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/36/3682366ea01230a7f1cf42adde7671cc42eb476727312875fd15fb6f3f469081/data':
         'community.wave.seqera.io/library/matplotlib_pandas_python_pyyaml_seaborn:47dd981c749bd1ec' }"
 

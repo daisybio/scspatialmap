@@ -3,7 +3,7 @@ process SPATRIO {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    container "${ workflow.containerEngine in ['singularity','apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/b6/b668fbe3da539e6b92928a17dab9b13f176ce0019991626f01a02c587cb0a3e3/data' :
         'community.wave.seqera.io/library/python_python-igraph_leidenalg_matplotlib_pruned:1909ca9bff4e1c04' }"
 
