@@ -197,6 +197,7 @@ class Metrics:
                 "mae-c_s",
                 "mae-g_s",
                 "mae-ct_s",
+                "jsd-ct_s",
             },
 
             "g": {
@@ -447,6 +448,22 @@ class Metrics:
         return np.array(torch.nn.functional.cosine_similarity(torch.Tensor(pred_values),
                                                             torch.Tensor(true_values),
                                                             dim=axis))
+
+    def jensen_shannon_divergence(true_abun: np.array, pred_abun: np.array) -> np.array:
+        """
+        Compute the Jensen-Shannon divergence (log2, range 0-1) between true and predicted
+        cell type abundances of every spot, as done in Spotless (Sang-aram et al., 2024).
+        Spots with no cells in the prediction are NaN.
+        Args:
+            true_abun (Array): Ground truth relative abundances (i,j)
+            pred_abun (Array): Predicted relative abundances (r,i,j)
+        Returns:
+            Array: JSD values (r,j)
+        Example:
+            gt: cell types x spot, cube: run x cell types x spot => run x spot
+        """
+        return np.array([scipy.spatial.distance.jensenshannon(true_abun, pred_abun[run], base=2, axis=0)**2
+                         for run in range(pred_abun.shape[0])])
 
     def categorical_cross_entropy(true_probs, pred_probs_cube):
         """
@@ -1298,6 +1315,8 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
         f"cosi-g_s{suffix}": (Metrics.cosine_similarity, (g_gt, cube["g"], 1)),
         f"cosi_ct{suffix}"  : (Metrics.cosine_similarity, (ct_gt, cube["ct"], 2)),
         f"cosi-ct_s{suffix}": (Metrics.cosine_similarity, (ct_gt, cube["ct"], 1)),
+
+        f"jsd-ct_s{suffix}": (Metrics.jensen_shannon_divergence, (ct_gt_abun, cube["ct_abun"])),
 
         # repeated runs
         f"pear-rr_g{suffix}" : (Metrics.pearson_pairwise, (cube["g"], 1)),
