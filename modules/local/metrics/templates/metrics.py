@@ -532,8 +532,8 @@ class Metrics:
         """
         Compute the mean z-scored expression over cell neighbors using a sparse matrix.
 
-        This computes the neighborhood mean via sparse matrix multiplication (A @ z) 
-        instead of `z[nbrs].mean(axis=1)`, which avoids allocating a large 
+        This computes the neighborhood mean via sparse matrix multiplication (A @ z)
+        instead of `z[nbrs].mean(axis=1)`, which avoids allocating a large
         temporary (C, K, G) array.
 
         Args:
@@ -541,7 +541,7 @@ class Metrics:
             z: Per-gene z-scored expression matrix of shape (C, G).
 
         Returns:
-            Mean z-scored neighborhood expression of shape (C, G); unmapped cells are zeroed 
+            Mean z-scored neighborhood expression of shape (C, G); unmapped cells are zeroed
             and must be masked by the caller.
         """
         C, K = nbrs.shape
@@ -554,8 +554,8 @@ class Metrics:
         """
         Find the k most similar cells of the same type for each cell using cosine similarity.
 
-        For each cell, column 0 is the cell itself, followed by k - 1 other cells 
-        ordered by decreasing similarity. If a cell type has fewer than k cells, a warning 
+        For each cell, column 0 is the cell itself, followed by k - 1 other cells
+        ordered by decreasing similarity. If a cell type has fewer than k cells, a warning
         is raised and all columns fall back to self-indices.
 
         Args:
@@ -680,10 +680,10 @@ class Metrics:
 
     def _morans_i(coords: np.ndarray, cell_x_gene: np.ndarray, k: int) -> np.ndarray:
         """
-        Calculate Moran's I spatial autocorrelation for each gene using a k-nearest-neighbor 
+        Calculate Moran's I spatial autocorrelation for each gene using a k-nearest-neighbor
         graph.
 
-        Each cell's spatial lag is computed from its k nearest placed neighbors. 
+        Each cell's spatial lag is computed from its k nearest placed neighbors.
         Genes without variance default to a score of 0.
 
         Args:
@@ -700,12 +700,12 @@ class Metrics:
 
         weights = kneighbors_graph(coords[placed_cells_mask], k, include_self=False)
         morans = sc.metrics.morans_i(weights, cell_x_gene[placed_cells_mask].T)
-        
+
         return np.nan_to_num(morans)
 
     def moran_difference(gt_coords: np.ndarray, pred_coords: np.ndarray, cell_x_gene: np.ndarray, k: int, n_top: int = None) -> np.ndarray:
         """
-        Calculate the absolute difference in Moran's I per gene between ground truth 
+        Calculate the absolute difference in Moran's I per gene between ground truth
         and predicted coordinates across multiple runs.
 
         Args:
@@ -771,17 +771,17 @@ class Metrics:
 
     def neighborhood_geometry(gt_coords: np.ndarray, pred_coords: np.ndarray, k: int, compare_fn) -> np.ndarray:
         """
-        Evaluate local neighborhood preservation by comparing ground-truth and predicted 
+        Evaluate local neighborhood preservation by comparing ground-truth and predicted
         spatial arrangements of k-nearest neighbors via compare_fn.
 
-        Only successfully placed cells are evaluated; dropped cells and runs with less 
+        Only successfully placed cells are evaluated; dropped cells and runs with less
         than k placed cells return NaN.
 
         Args:
             gt_coords: Ground truth coordinates of shape (C, 2).
             pred_coords: Predicted coordinates across R runs of shape (R, C, 2).
             k: Number of nearest neighbors to evaluate per cell.
-            compare_fn: Function taking (true_offsets, pred_offsets) of shape (n, k, 2) 
+            compare_fn: Function taking (true_offsets, pred_offsets) of shape (n, k, 2)
                 and returning per-cell scores of shape (n,).
 
         Returns:
