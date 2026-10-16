@@ -26,13 +26,27 @@ TOOL_TRACE2SUMMARY: Dict[str, str] = {
     "random_assignment_spot": "random-assignment",
     "random_probabilities_spot": "random-probs",
     "ground_truth_spot": "gt-spot",
+    # single-cell mode (summary names carry a technology suffix, e.g.
+    # "stem-visium" -- matched in build_benchmark)
+    "cmap": "cmap",
+    "simo": "simo",
+    "spatrio": "spatrio",
+    "random_uniform_sc": "random-uniform",
+    "random_shuffle_sc": "random-shuffle",
+    "random_uniform_drop_sc": "random-uniform-drop",
+    "random_shuffle_drop_sc": "random-shuffle-drop",
+    "ground_truth_sc": "gt-sc",
 }
 
 RESOURCE_COLUMNS = ["Duration", "CPUs", "Peak memory", "Disk read", "Disk write"]
 
 # these run once (deterministic), not once per repeated run like the
 # other tools -- their one-off cost is amortised over the others' repeat count
-BASELINE_TOOLS = ("random_assignment_spot", "random_probabilities_spot", "ground_truth_spot")
+BASELINE_TOOLS = (
+    "random_assignment_spot", "random_probabilities_spot", "ground_truth_spot",
+    "random_uniform_sc", "random_shuffle_sc", "random_uniform_drop_sc",
+    "random_shuffle_drop_sc", "ground_truth_sc",
+)
 
 def _parse_size(x) -> float:
     if not isinstance(x, str) or x.strip() == "-":
@@ -268,7 +282,7 @@ def is_spotwise(metric: str) -> bool:
 
 def is_repeated_run(metric: str) -> bool:
     base, _ = strip_weighted(metric)
-    return base.startswith(_RR_PREFIXES) or "-rr_" in base
+    return base.startswith(_RR_PREFIXES) or "-rr_" in base or "-rr-" in base
 
 
 def metric_matrix(metric: str) -> str:
@@ -487,7 +501,13 @@ def build_benchmark(
         benchmark[m] = metric_mean[m]
 
     # ---- resources ------------------------------------------------------
-    resources = resources.reindex(benchmark.index)
+    # single-cell summaries suffix tool names with the technology
+    # ("stem-visium"), the trace-derived resource table doesn't ("stem")
+    suffixed = {t.rsplit("-", 1)[0]: t for t in benchmark.index
+                if t not in resources.index}
+    resources = resources.rename(index=suffixed).reindex(benchmark.index)
+    if annot is not None:
+        annot = annot.rename(index=suffixed)
     for c in RESOURCE_COLUMNS:
         benchmark[c] = resources[c]
     benchmark["r_score"] = benchmark[RESOURCE_COLUMNS].mean(axis=1)
