@@ -210,6 +210,7 @@ class Metrics:
                 "mae-rr_g",
                 "cosi-la_g",
                 "rmse-la_g",
+                "cosi-rr_g",
 
                 # sc mode
                 "moran_g",
@@ -224,6 +225,7 @@ class Metrics:
                 "mae_ct",
                 "rmse-rr_ct",
                 "mae-rr_ct",
+                "cosi-rr_ct",
             },
         }
 
@@ -299,7 +301,8 @@ class Metrics:
     def euclidean_spot(c_cube: np.array, c_gt: np.array, dist_matrix: np.array, axis: Literal[1, 2] = 2) -> np.array:
         """
         Computes the Euclidean distance between cell’s mapped and true postion. This metric only is
-        useful for spot tools because they make their predictions to a reference (spot).
+        useful for spot tools because they make their predictions to a reference (spot). Dropped
+        cells (all-zero row) are NaN per cell and ignored per spot.
         Args:
             c_cube (Array): One hot encoded or propability values of the predictions (r,i,j).
             c_gt (Array): One hot encoded ground truth values (i,j).
@@ -318,7 +321,10 @@ class Metrics:
         for run in range(0, c_cube.shape[0]):
             tmp.append((c_cube[run] * dist_matrix[idx,:]).squeeze())
 
-        return np.array(tmp).sum(axis=axis)
+        tmp = np.array(tmp, dtype=float)
+        tmp[c_cube.sum(axis=2) == 0] = np.nan
+
+        return np.nansum(tmp, axis=1) if axis == 1 else tmp.sum(axis=2)
 
     def hits(c_cube: np.array, c_gt: np.array, axis: Literal[0, 1]) -> np.array:
         """
@@ -420,6 +426,10 @@ class Metrics:
     def pearson_pairwise(cube: np.array, axis: Literal[0, 1] = 1) -> np.array:
         """Mean pairwise Pearson correlation across all run pairs (reproducibility)."""
         return Metrics._pairwise_reduce(cube, axis, Metrics._pearson)
+
+    def cosine_pairwise(cube: np.array, axis: Literal[0, 1] = 1) -> np.array:
+        """Mean pairwise cosine similarity across all run pairs (reproducibility)."""
+        return Metrics._pairwise_reduce(cube, axis, Metrics.cosine_similarity)
 
     def cosine_similarity(true_values, pred_values, axis):
         """
@@ -1298,6 +1308,9 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
 
         f"mae-rr_g{suffix}" : (Metrics.mae_pairwise, (cube["g"] , 1)),
         f"mae-rr_ct{suffix}": (Metrics.mae_pairwise, (cube["ct"], 1)),
+
+        f"cosi-rr_g{suffix}" : (Metrics.cosine_pairwise, (cube["g"] , 1)),
+        f"cosi-rr_ct{suffix}": (Metrics.cosine_pairwise, (cube["ct"], 1)),
 
         f"shan_c{suffix}" : (Metrics.shannon_entropy, (cube["c"],)),
     }
