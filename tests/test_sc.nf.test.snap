@@ -84,25 +84,25 @@
                 "sc/random/test1/test1_seed2_random-uniform_positions.h5ad"
             ],
             [
-                "test1_gt-sc-visium_c_metrics.csv:md5,d79f61ae48e33a27ddc20d381d06bae0",
+                "test1_gt-sc-visium_c_metrics.csv:md5,df1a970e9497b6ac5b1f50ea320b23e0",
                 "test1_gt-sc-visium_ct_metrics.csv:md5,9bf522f52d37291905b98224cf26b633",
-                "test1_gt-sc-visium_g_metrics.csv:md5,f32b4098549a6c59f66744baa6b43d0a",
+                "test1_gt-sc-visium_g_metrics.csv:md5,e45d327223c6f535af043f3db12995dc",
                 "test1_gt-sc-visium_s_metrics.csv:md5,dc97b456f57ea0d9d59f7f9b04a188b5",
-                "test1_random-shuffle-drop-visium_c_metrics.csv:md5,e79f93ebd86496b14faf769f06623320",
+                "test1_random-shuffle-drop-visium_c_metrics.csv:md5,3ed32571fdd03124cdd40f13bd424fd2",
                 "test1_random-shuffle-drop-visium_ct_metrics.csv:md5,1da67f826f85c4a90e39a29ce9dfd831",
-                "test1_random-shuffle-drop-visium_g_metrics.csv:md5,b9e2cc84a53cec71a5037e7e1e551639",
+                "test1_random-shuffle-drop-visium_g_metrics.csv:md5,cb883b146df285be8137a4340f452790",
                 "test1_random-shuffle-drop-visium_s_metrics.csv:md5,73769d5076170ec980ae562a33743756",
-                "test1_random-shuffle-visium_c_metrics.csv:md5,3fc5b3b40e80ea81e8edc18107175181",
+                "test1_random-shuffle-visium_c_metrics.csv:md5,622a2b0d5b02411994c382fa727f12db",
                 "test1_random-shuffle-visium_ct_metrics.csv:md5,c10aa4e5ab81d9ef0378885b8d1af4be",
-                "test1_random-shuffle-visium_g_metrics.csv:md5,e69143e5bee751228c13b24083b06574",
+                "test1_random-shuffle-visium_g_metrics.csv:md5,2b9106100057334db238ab72fdd483d2",
                 "test1_random-shuffle-visium_s_metrics.csv:md5,091e5a4523be33ab6ed6ad4633271b75",
-                "test1_random-uniform-drop-visium_c_metrics.csv:md5,629e14258c9ef31ecfd6a579afe0420b",
+                "test1_random-uniform-drop-visium_c_metrics.csv:md5,71ed6060a31198d785241496b2b8637e",
                 "test1_random-uniform-drop-visium_ct_metrics.csv:md5,f5916bc9b48efda044a66e836cbfacca",
-                "test1_random-uniform-drop-visium_g_metrics.csv:md5,56d1db01a0d8558b0a37d675bb04516e",
+                "test1_random-uniform-drop-visium_g_metrics.csv:md5,ff3aeb39d338e345464f1975bdafacbf",
                 "test1_random-uniform-drop-visium_s_metrics.csv:md5,a3a070a3534bb7840004b1c059c2462f",
-                "test1_random-uniform-visium_c_metrics.csv:md5,5153ed61c17e7310641985b138f5af9b",
+                "test1_random-uniform-visium_c_metrics.csv:md5,e69692ede85db440c88e31d7f064ff55",
                 "test1_random-uniform-visium_ct_metrics.csv:md5,94b95055b87e6b755e5b30acd551e15c",
-                "test1_random-uniform-visium_g_metrics.csv:md5,c0ecb3fadb9557a337ab4d0edd47ad70",
+                "test1_random-uniform-visium_g_metrics.csv:md5,9a1c638a4f5c4beb3be027fe09eda48d",
                 "test1_random-uniform-visium_s_metrics.csv:md5,776de17abcf338e4334ee27d3af2f9ce",
                 "test1_pseudospots.csv:md5,bbf4c0f5d6ecea9da67362816c9aedc8",
                 "test1_qc.csv:md5,957d92f4c4298b2339704bead469f039",
@@ -110,8 +110,8 @@
                 "test1_sc_gt.h5ad:md5,03ae3a96d43e35ab351820d0622bc5d6",
                 "test1_sp.h5ad:md5,d23c4745cf15550f3b8f57752146544b",
                 "test1_spot_gt.h5ad:md5,246fd8f07c648008ad369248540c2104",
-                "test1_norm_value_summary.csv:md5,1f9ad3a48f698d009bb8e52cc75d8311",
-                "test1_value_summary.csv:md5,ff1cf458a48da67eadadbcf620a1d5bd",
+                "test1_norm_value_summary.csv:md5,f3171c1ce9f8dc323c187a357320989a",
+                "test1_value_summary.csv:md5,edfae1d44d9c4a1d156b85741ed2f5cb",
                 "test1_gt-sc-visium_assignment_qc.csv:md5,d9c7b8a41abc2680212ca81bb3de811a",
                 "test1_random-shuffle-drop-visium_assignment_qc.csv:md5,5fd03d03aa867a45ecd252a27c252f69",
                 "test1_random-shuffle-visium_assignment_qc.csv:md5,d9c7b8a41abc2680212ca81bb3de811a",
@@ -139,10 +139,10 @@
                 "test1_seed2_random-uniform_positions.h5ad:md5,7f6a12d0ad77d4616d309e9f1a3f7661"
             ]
         ],
-        "timestamp": "2026-10-16T12:25:53.100637399",
+        "timestamp": "2026-10-17T14:54:14.627607863",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.10.2"
+            "nextflow": "26.04.6"
         }
     },
     "map mode -profile test_sc": {
@@ -151,12 +151,6 @@
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml",
                 "sc",
-                "sc/celltrek",
-                "sc/celltrek/test1",
-                "sc/celltrek/test1/test1_seed1_celltrek_positions.csv",
-                "sc/celltrek/test1/test1_seed1_celltrek_positions.h5ad",
-                "sc/celltrek/test1/test1_seed2_celltrek_positions.csv",
-                "sc/celltrek/test1/test1_seed2_celltrek_positions.h5ad",
                 "sc/simo",
                 "sc/simo/test1",
                 "sc/simo/test1/test1_seed1_simo_positions.csv",
@@ -183,7 +177,7 @@
                 
             ]
         ],
-        "timestamp": "2026-10-16T12:22:08.057314061",
+        "timestamp": "2026-10-17T14:47:21.233843279",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.6"
@@ -193,29 +187,6 @@
         "content": [
             [
                 "benchmark",
-                "benchmark/metrics",
-                "benchmark/metrics/sc",
-                "benchmark/metrics/sc/test1",
-                "benchmark/metrics/sc/test1/test1_gt-sc-grid_c_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_gt-sc-grid_ct_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_gt-sc-grid_g_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_gt-sc-grid_s_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-shuffle-drop-grid_c_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-shuffle-drop-grid_ct_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-shuffle-drop-grid_g_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-shuffle-drop-grid_s_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-shuffle-grid_c_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-shuffle-grid_ct_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-shuffle-grid_g_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-shuffle-grid_s_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-uniform-drop-grid_c_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-uniform-drop-grid_ct_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-uniform-drop-grid_g_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-uniform-drop-grid_s_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-uniform-grid_c_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-uniform-grid_ct_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-uniform-grid_g_metrics.csv",
-                "benchmark/metrics/sc/test1/test1_random-uniform-grid_s_metrics.csv",
                 "benchmark/pseudospots",
                 "benchmark/pseudospots/test1",
                 "benchmark/pseudospots/test1/test1_grid.png",
@@ -227,12 +198,6 @@
                 "benchmark/pseudospots/test1/test1_sc_gt.h5ad",
                 "benchmark/pseudospots/test1/test1_sp.h5ad",
                 "benchmark/pseudospots/test1/test1_spot_gt.h5ad",
-                "benchmark/summary",
-                "benchmark/summary/test1",
-                "benchmark/summary/test1/test1_norm_value_heatmap.png",
-                "benchmark/summary/test1/test1_norm_value_summary.csv",
-                "benchmark/summary/test1/test1_value_heatmap.png",
-                "benchmark/summary/test1/test1_value_summary.csv",
                 "pipeline_info",
                 "pipeline_info/nf_core_scspatialmap_software_versions.yml",
                 "sc",
@@ -274,34 +239,12 @@
                 "sc/random/test1/test1_seed2_random-uniform_positions.h5ad"
             ],
             [
-                "test1_gt-sc-grid_c_metrics.csv:md5,56459a25386692a8a12360e7ce763d2d",
-                "test1_gt-sc-grid_ct_metrics.csv:md5,f36a8906f4d4b1a8dee128000adc605d",
-                "test1_gt-sc-grid_g_metrics.csv:md5,13e290ce12a0a00c50f3524f4be3d0d7",
-                "test1_gt-sc-grid_s_metrics.csv:md5,8b3c3c338972b5dc39e458ad970fbfb1",
-                "test1_random-shuffle-drop-grid_c_metrics.csv:md5,4be757231b95f07b72617316b208aa7b",
-                "test1_random-shuffle-drop-grid_ct_metrics.csv:md5,f7216a68242bbacde139771c72e85545",
-                "test1_random-shuffle-drop-grid_g_metrics.csv:md5,7d645aa016e12c5805af2c63dd089397",
-                "test1_random-shuffle-drop-grid_s_metrics.csv:md5,bdac0c13087840dc633769c8823e0564",
-                "test1_random-shuffle-grid_c_metrics.csv:md5,2830f467fa6ed9eff95c88a354526e9e",
-                "test1_random-shuffle-grid_ct_metrics.csv:md5,1aae68134fe7eb9e18038896d59c7c78",
-                "test1_random-shuffle-grid_g_metrics.csv:md5,8d4c5146be6ec8f2e124f7be12f9e027",
-                "test1_random-shuffle-grid_s_metrics.csv:md5,dc2d59301b452725594db525f4dd1f5d",
-                "test1_random-uniform-drop-grid_c_metrics.csv:md5,18f96b4b820d698bae9f9a373713be41",
-                "test1_random-uniform-drop-grid_ct_metrics.csv:md5,3d16324d13c382d6c24e68543a77db01",
-                "test1_random-uniform-drop-grid_g_metrics.csv:md5,8f12e4bc365da905c2dd437f204149a7",
-                "test1_random-uniform-drop-grid_s_metrics.csv:md5,9dc807a5fc4515431b865f9f7e5968d2",
-                "test1_random-uniform-grid_c_metrics.csv:md5,216661451ad74cc427c35705ac20ba77",
-                "test1_random-uniform-grid_ct_metrics.csv:md5,5320e8051f2c9f1d4533890265d2cefb",
-                "test1_random-uniform-grid_g_metrics.csv:md5,e7e81590657ade1fd513b1dd0bc4cb3a",
-                "test1_random-uniform-grid_s_metrics.csv:md5,1d644f9a7b92fc0bd864ca55bc321685",
                 "test1_pseudospots.csv:md5,04472afe01bc4729588121594095cb03",
                 "test1_qc.csv:md5,36dac4281202a848b431f2502670dc85",
                 "test1_sc.h5ad:md5,1f1b001c0fcb33715a93a2611092ae77",
                 "test1_sc_gt.h5ad:md5,e392ab16957aa150b0a3f6f3204b8fa2",
                 "test1_sp.h5ad:md5,f459baa69edf7f5599b20c86f8312ab4",
                 "test1_spot_gt.h5ad:md5,95b286e7da2edfc07a16625d41d0485b",
-                "test1_norm_value_summary.csv:md5,60498013928b9c495928fe675ad2cfe7",
-                "test1_value_summary.csv:md5,12491babad104e2ee5d5ad1e2a3b876e",
                 "test1_gt-sc-grid_assignment_qc.csv:md5,900287c3becfb111ce8767b88349ba1c",
                 "test1_random-shuffle-drop-grid_assignment_qc.csv:md5,7e49e92939fdfde58e78ef0209e85ba9",
                 "test1_random-shuffle-grid_assignment_qc.csv:md5,900287c3becfb111ce8767b88349ba1c",
@@ -329,10 +272,10 @@
                 "test1_seed2_random-uniform_positions.h5ad:md5,abf5c15f1830d8f6ddaba14dd354f75d"
             ]
         ],
-        "timestamp": "2026-10-16T12:24:06.19896731",
+        "timestamp": "2026-10-17T14:50:30.254234285",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.10.2"
+            "nextflow": "26.04.6"
         }
     }
 }
