@@ -447,7 +447,8 @@ class Metrics:
 
     def cosine_similarity(true_values, pred_values, axis):
         """
-        Compute the cosine similarity between true and predicted values
+        Compute the cosine similarity between true and predicted values.
+        NaN if both vectors are all zero, 0 if only one of them is.
         Args:
             true_values (Array): Ground truth (k,j)
             pred_values (Array): Predicted values (r,k,j)
@@ -458,9 +459,13 @@ class Metrics:
             Gene expression prediction correctness for each gene along the spots: n_runs x n_genes x n_spots => n_runs x n_genes
             Gene expression prediction correctness for each spot along the genes: n_runs x n_genes x n_spots => n_runs x n_spots
         """
-        return np.array(torch.nn.functional.cosine_similarity(torch.Tensor(pred_values),
+        cos = np.array(torch.nn.functional.cosine_similarity(torch.Tensor(pred_values),
                                                             torch.Tensor(true_values),
                                                             dim=axis))
+        # torch returns 0 if both vectors are all zero; set NaN instead, like pearson
+        true_b, pred_b = np.broadcast_arrays(true_values, pred_values)
+        cos[~np.any(true_b, axis=axis) & ~np.any(pred_b, axis=axis)] = np.nan
+        return cos
 
     def jensen_shannon_divergence(true_abun: np.array, pred_abun: np.array) -> np.array:
         """
