@@ -752,6 +752,29 @@ def plot_pseudospots(adata: AnnData, x_chunk_size: int,  y_chunk_size: int, pref
 
             plt.close()
 
+
+def gap_spot_outline(corners: np.ndarray, radius: float, n_arc: int = 12) -> np.ndarray:
+    """
+    Outline of a gap spot: the triangle between three adjacent Visium spots minus the three
+    circles of the spots. Three straight edges joined by three circular arcs around the corners.
+
+    Args:
+        corners (np.ndarray): Corner coordinates of the triangle, shape (3, 2).
+        radius (float): Radius of the Visium spots.
+        n_arc (int): Number of points per arc.
+
+    Returns:
+        np.ndarray: Points of the outline in drawing order, shape (3 * n_arc, 2).
+    """
+    outline = []
+    for i in range(3):
+        corner, previous, following = corners[i], corners[i - 1], corners[(i + 1) % 3]
+        start = np.arctan2(*(previous - corner)[::-1])
+        end = np.arctan2(*(following - corner)[::-1])
+        angles = start + ((end - start + np.pi) % (2 * np.pi) - np.pi) * np.linspace(0, 1, n_arc)
+        outline.append(corner + radius * np.column_stack([np.cos(angles), np.sin(angles)]))
+    return np.concatenate(outline)
+    
 def add_pseudospot_patches(ax: plt.Axes, positions: DataFrame, method: Literal["grid", "visium"], grid_spacing: int = None, spot_diameter: float = None, gap_positions: DataFrame = None) -> Tuple[float, float]:
     """
     Add the pseudospot boundaries (squares for grid, circles for Visium) to a plot.
@@ -784,8 +807,8 @@ def add_pseudospot_patches(ax: plt.Axes, positions: DataFrame, method: Literal["
     if gap_positions is not None and len(gap_positions) > 0:
         corners = gap_positions[['x1', 'y1', 'x2', 'y2', 'x3', 'y3']].to_numpy(dtype=float).reshape(-1, 3, 2)
         ax.add_collection(PatchCollection(
-            [Polygon(triangle, closed=True) for triangle in corners],
-            facecolors='none', edgecolors='tab:green', linewidths=0.4, linestyles=':'
+            [Polygon(gap_spot_outline(triangle, half_size), closed=True) for triangle in corners],
+            facecolors='none', edgecolors='crimson', linewidths=1.0, zorder=3
         ))
     ax.add_collection(PatchCollection(
         patches, facecolors='none', edgecolors='black', linewidths=0.3, alpha=0.5
