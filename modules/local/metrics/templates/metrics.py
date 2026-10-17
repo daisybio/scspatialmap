@@ -305,14 +305,16 @@ class Metrics:
         """
         Computes the Euclidean distance between cell’s mapped and true postion. This metric only is
         useful for spot tools because they make their predictions to a reference (spot). Dropped
-        cells (all-zero row) are NaN per cell and ignored per spot.
+        cells (all-zero row) are NaN per cell. Per spot, the errors of the cells that truly belong
+        to the spot are averaged (dropped cells ignored), so the spot value does not depend on the
+        number of mapped cells. Spots whose cells were all dropped are NaN.
         Args:
             c_cube (Array): One hot encoded or propability values of the predictions (r,i,j).
             c_gt (Array): One hot encoded ground truth values (i,j).
             dist_matrix: Distance matrix of every spot to every other spot.
-            axis (int): Axis to sum up the distances. Must be 1 (sum over cells) or 2 (sum over spots).
+            axis (int): 1 (mean error of each true spot's cells) or 2 (error per cell).
         Returns:
-            Array: Euclidean distance (r,i,j).
+            Array: Euclidean distance (r,j) or (r,i).
         Example:
             c_gt: cell x spot, c_cube: run x cell x spot, dist_matrix: spot x spot,
             axis = 1 => run x spot
@@ -327,7 +329,16 @@ class Metrics:
         tmp = np.array(tmp, dtype=float)
         tmp[c_cube.sum(axis=2) == 0] = np.nan
 
-        return np.nansum(tmp, axis=1) if axis == 1 else tmp.sum(axis=2)
+        cell_err = tmp.sum(axis=2)  # (r,i), NaN for dropped cells
+        if axis == 2:
+            return cell_err
+
+        # group cells by their true spot: (r,i) @ (i,j) -> (r,j)
+        mapped = ~np.isnan(cell_err)
+        err_sum = np.nan_to_num(cell_err) @ c_gt
+        n_mapped = mapped.astype(float) @ c_gt
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return np.where(n_mapped > 0, err_sum / n_mapped, np.nan)
 
     def hits(c_cube: np.array, c_gt: np.array, axis: Literal[0, 1]) -> np.array:
         """
