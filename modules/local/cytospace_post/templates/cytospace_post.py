@@ -75,7 +75,8 @@ args = Arguments()
 
 sc = ad.read_h5ad(args.sc_path)
 sp = ad.read_h5ad(args.sp_path)
-df = pd.read_csv(args.assigned_location_path)
+# read IDs as str, numeric cell IDs would otherwise not match sc.obs_names
+df = pd.read_csv(args.assigned_location_path, dtype={"OriginalCID": str, "SpotID": str})
 
 onehot = pd.crosstab(df["OriginalCID"], df["SpotID"])
 all_spots = sp.obs_names
