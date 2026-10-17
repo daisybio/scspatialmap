@@ -228,8 +228,8 @@ loss_curve = testmodel.train_wholedata(
 )
 
 testmodel.modeleval()
-scembedding = testmodel.netE(torch.tensor(scdata.values, dtype = torch.float32))
-stembedding = testmodel.netE(torch.tensor(stdata.values, dtype = torch.float32))
+scembedding = testmodel.netE(torch.tensor(scdata.values, dtype = torch.float32).to(args.device))
+stembedding = testmodel.netE(torch.tensor(stdata.values, dtype = torch.float32).to(args.device))
 netsc2st = F.softmax(scembedding.mm(stembedding.t()), dim = 1).detach().cpu().numpy()
 
 

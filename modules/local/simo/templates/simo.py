@@ -20,6 +20,7 @@ import numpy as np
 import random
 import math
 import simo
+import warnings
 
 
 
@@ -92,15 +93,15 @@ class Arguments:
         parser.add_argument(
             "--top_num",
             help=" Specifies the maximum number of cells that can be assigned to a single spot. " \
-            "Defaults to -1, which automatically calculates top_num as the maximum between 10 and the average number of cells per spot.",
+            "Defaults to -1, which automatically calculates top_num as the maximum between 10 and the ceiling of the average number of cells per spot.",
             type=int,
             default=-1
         )
         parser.add_argument(
             "--hvg",
             help="Run highly variable gene selection",
-            action="store_true",
-            default=False
+            type=lambda s: s.lower() == "true",
+            default=True
         )
         parser.add_argument(
             "--n_top_genes",
@@ -168,19 +169,19 @@ args = Arguments()
 
 np.random.seed(args.seed)
 random.seed(args.seed)
-sc.settings.random_state = args.seed
 
-ad_all = ad.read_h5ad(args.sc_path)
+ad_sc = ad.read_h5ad(args.sc_path)
 ad_sp = ad.read_h5ad(args.sp_path)
 
 # Auto-select top_num from cell and spot count
 if args.top_num == -1:
-    args.top_num = max(10, ad_all.n_obs // ad_sp.n_obs)
+    args.top_num = max(10, math.ceil(ad_sc.n_obs / ad_sp.n_obs))
 
-
-group_counts = ad_all.obs["cell_type"].value_counts()
-valid_groups = group_counts[group_counts > 1].index
-ad_sc = ad_all[ad_all.obs["cell_type"].isin(valid_groups)].copy()
+max_comps = min(ad_sp.n_obs, ad_sc.n_vars) - 1
+if args.n_comps > max_comps:
+    warnings.warn(f"n_comps={args.n_comps} is larger than allowed by the data, using {max_comps}", UserWarning)
+    args.n_comps = max_comps
+args.ndim = min(args.ndim, args.n_comps)
 
 ad_sc = simo.process_anndata(
     ad_sc,
@@ -255,11 +256,11 @@ df_out = df_result[['cell', 'Cell_xcoord', 'Cell_ycoord']].copy()
 df_out = df_out.rename(columns={'cell': 'barcode', 'Cell_xcoord': 'pred_x', 'Cell_ycoord': 'pred_y'})
 df_out.set_index('barcode', inplace = True)
 
-df_out = df_out.reindex(ad_all.obs_names.rename('barcode'))
+df_out = df_out.reindex(ad_sc.obs_names.rename('barcode'))
 df_out.to_csv(args.positions_csv)
 
-ad_all.obsm['spatial'] = df_out[['pred_x', 'pred_y']].to_numpy().astype(float)
-ad_all.write_h5ad(args.positions_adata, compression='gzip')
+ad_sc.obsm['spatial'] = df_out[['pred_x', 'pred_y']].to_numpy().astype(float)
+ad_sc.write_h5ad(args.positions_adata, compression='gzip')
 
 # -------------------------------------- versions ----------------------------------
 

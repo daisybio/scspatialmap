@@ -161,7 +161,7 @@ workflow SCSPATIALMAP {
 
             METRICS_SPOT(
                 ch_input_metrics,
-                [params.tool, params.metrics, params.k_values,params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
+                [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.similar_cell_k_values, params.hits_radii, params.density_radii, params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
             )
 
             ch_metric_cell      = METRICS_SPOT.out.cell
@@ -180,7 +180,7 @@ workflow SCSPATIALMAP {
 
             METRICS_SC(
                 ch_input_metrics,
-                [params.tool, params.metrics, params.k_values,params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
+                [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.similar_cell_k_values, params.hits_radii, params.density_radii, params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
             )
 
             ch_metric_cell      = METRICS_SC.out.cell
@@ -200,7 +200,7 @@ workflow SCSPATIALMAP {
 
             METRICS_BOTH(
                 ch_input_metrics,
-                [params.tool, params.metrics, params.k_values,params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
+                [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.similar_cell_k_values, params.hits_radii, params.density_radii, params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
             )
 
             ch_metric_cell      = METRICS_BOTH.out.cell

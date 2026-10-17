@@ -9,7 +9,7 @@ process METRICS {
 
     input:
     tuple val(meta), val(tool), path(predictions), path(sc_gt), path(spot_gt)
-    tuple val(mode), val(metrics), val(k_values), val(n_top_genes), val(contribution_threshold), val(pct_least_abundant_genes)
+    tuple val(mode), val(metrics), val(overlap_k_values), val(geometry_k_values), val(similar_cell_k_values), val(hits_radii), val(density_radii), val(n_top_genes), val(contribution_threshold), val(pct_least_abundant_genes)
 
     output:
     tuple val(meta), path("*_c_metrics.csv") , emit: cell     , optional: true

@@ -114,7 +114,7 @@ if not all_df.empty:
         lambda x: (x - x.min()) / (x.max() - x.min())
     )
 
-    prefixes = ("rmse", "mae", "euc", "shan_c", "cros_c")
+    prefixes = ("rmse", "mae", "euc", "shan_c", "cros_c", "nbr-off", "moran_g", "dens")
     mask = tmp["metric"].str.startswith(prefixes)
     tmp.loc[mask, 'norm_value'] = 1 - tmp.loc[mask, 'norm_value']
 

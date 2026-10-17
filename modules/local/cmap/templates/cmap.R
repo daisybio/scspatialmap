@@ -84,10 +84,10 @@ args <- list(
     seed              = as.integer("$seed"),
     confidence_filter = tolower("$confidence_filter") == "true",
 
-    confidence_threshold = get_cli_flag(ext_args_string, "confidence_threshold", 0.8, "numeric"),
+    confidence_threshold = get_cli_flag(ext_args_string, "confidence_threshold", 0.5, "numeric"),
 
     # ── spatial network (createSpatialNetwork) ──────────────────────────────
-    spatial_network_k  = get_cli_flag(ext_args_string, "spatial_network_k", 4L,  "integer"),
+    spatial_network_k  = get_cli_flag(ext_args_string, "spatial_network_k", -1,  "integer"),
     maximum_distance   = get_cli_flag(ext_args_string, "maximum_distance",  -1, "numeric"),
 
     # ── QC filtering (filterGiotto) — dataset-scale dependent ───────────────
@@ -107,14 +107,9 @@ args <- list(
     para_density  = get_cli_flag(ext_args_string, "para_density",  1.0,   "numeric"),
 
     # ── exact cell location (spatial_relation_all / calculate_cell_location) ─
-    spatial_type = get_cli_flag(ext_args_string, "spatial_type", "square"),
-    radius       = get_cli_flag(ext_args_string, "radius",        50, "numeric")
+    spatial_type = get_cli_flag(ext_args_string, "spatial_type", "auto"),
+    radius       = get_cli_flag(ext_args_string, "radius", -1, "numeric")
 )
-
-# Output paths
-variant <- if (args\$confidence_filter) "cmap-conf" else "cmap"
-args\$positions_csv   <- paste0(args\$prefix, "_seed", args\$seed, "_", variant, "_positions.csv")
-args\$positions_adata <- paste0(args\$prefix, "_seed", args\$seed, "_", variant, "_positions.h5ad")
 
 ################################################
 ## VALIDATE INPUTS
@@ -171,13 +166,16 @@ spatial_location <- as.data.frame(ad_sp\$obsm[["spatial"]])
 colnames(spatial_location) <- c("x", "y")
 rownames(spatial_location) <- as.character(ad_sp\$obs_names\$to_list())
 
-if (args\$maximum_distance == -1) {
-    coords <- as.matrix(spatial_location[, c("x", "y")])
-    d <- as.matrix(dist(coords))
-    diag(d) <- Inf
-    mean_nn <- mean(apply(d, 1, min))
-    args\$maximum_distance <- 1.5 * mean_nn
-}
+# Auto select parameters based on spot spacing
+nn      <- dbscan::kNN(as.matrix(spatial_location[, c("x", "y")]), k = 8)
+spacing <- median(nn\$dist[, 1])
+n_close <- max(rowSums(nn\$dist < 1.2 * spacing))
+hex     <- n_close > 4
+
+if (args\$maximum_distance  == -1)     args\$maximum_distance  <- 1.5 * spacing
+if (args\$spatial_network_k == -1)     args\$spatial_network_k <- if (hex) 6L else 4L
+if (args\$spatial_type      == "auto") args\$spatial_type      <- if (hex) "honeycomb" else "square"
+if (args\$radius            == -1)     args\$radius            <- spacing / 6
 
 sc_counts <- sc_counts[rowSums(sc_counts) > 0, , drop = FALSE]
 sp_counts <- sp_counts[rowSums(sp_counts) > 0, , drop = FALSE]
@@ -295,7 +293,7 @@ matrix <- data_to_transform(
     spatial_genes_selected,
     batch = TRUE,
     pca_method = "prcomp_irlba",
-    npc = min(20L, length(spatial_genes_selected) - 1L)
+    npc = min(100L, length(spatial_genes_selected) - 1L)
 )
 
 train_set <- cbind(
@@ -342,8 +340,24 @@ pred_sc_svm <- PredictDomain(
 
 spot_neigh_list <- spatial_relation_all(
     spatial_location,
-    spatial_data_type = args\$spatial_type
+    spatial_data_type = args\$spatial_type,
+    dis_cut = 1.3 * spacing
 )
+
+min_domain_size <- 10L
+
+drop_small_domains <- function(keep) {
+    pred <- pred_sc_svm[keep]
+    for (d in unique(as.character(pred))) {
+        n_cells <- sum(as.character(pred) == d)
+        n_spots <- sum(as.character(pred_st_svm) == d)
+        if (n_cells < min_domain_size || n_spots < min_domain_size) {
+            warning("domain ", d, " dropped (", n_cells, " cells, ", n_spots, " spots, minimum ", min_domain_size, ")")
+            keep[names(pred)[as.character(pred) == d]] <- FALSE
+        }
+    }
+    keep
+}
 
 save_positions <- function(variant, sc_meta_coord) {
     csv_file   <- paste0(args\$prefix, "_seed", args\$seed, "_", variant, "_positions.csv")
@@ -376,6 +390,9 @@ save_positions <- function(variant, sc_meta_coord) {
 }
 
 run_variant <- function(variant, keep) {
+    keep <- drop_small_domains(keep)
+    if (!any(keep)) stop("no cell left after dropping unmappable domains")
+
     sc_meta_v     <- sc_meta[keep, , drop = FALSE]
     pred_sc_svm_v <- pred_sc_svm[keep]
     sc_norm_v     <- sc_norm[, rownames(sc_meta_v), drop = FALSE]
@@ -412,15 +429,14 @@ run_variant <- function(variant, keep) {
     save_positions(variant, sc_meta_coord)
 }
 
-run_variant("cmap", keep = rep(TRUE, nrow(sc_meta)))
+all_cells_keep <- setNames(rep(TRUE, nrow(sc_meta)), rownames(sc_meta))
+run_variant("cmap", keep = all_cells_keep)
 
 if (args\$confidence_filter) {
     keep <- apply(attr(pred_sc_svm, "probabilities"), 1, max) > args\$confidence_threshold
-    if (any(keep)) {
-        run_variant("cmap-conf", keep)
-    } else {
-        warning("No cell passes the confidence threshold (", args\$confidence_threshold, "), cmap-conf skipped.")
-    }
+    names(keep) <- rownames(sc_meta)
+    tryCatch(run_variant("cmap-conf", keep),
+             error = function(e) warning("cmap-conf skipped: ", conditionMessage(e)))
 }
 
 ################################################

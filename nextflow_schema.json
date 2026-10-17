@@ -179,10 +179,38 @@
                     "description": "Metrics used for benchmarking.",
                     "fa_icon": "fas fa-chart-bar"
                 },
-                "k_values": {
+                "overlap_k_values": {
                     "type": "string",
                     "default": "50,100,150",
-                    "description": "Comma-separated list of K nearest neighbor values for categorial neighborhood metrics.",
+                    "description": "Comma-separated list of K nearest neighbor values for categorical neighborhood overlap metrics.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "geometry_k_values": {
+                    "type": "string",
+                    "default": "10,30",
+                    "description": "Comma-separated list of K nearest neighbor values for spatial geometry and direction agreement metrics.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "similar_cell_k_values": {
+                    "type": "string",
+                    "default": "5,10",
+                    "description": "Comma-separated list of K nearest neighbor values for similarity-tolerant cell matching errors.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "hits_radii": {
+                    "type": "string",
+                    "default": "100,200",
+                    "description": "Comma-separated list of distance thresholds (radii) for spatial hit-rate evaluations.",
+                    "fa_icon": "fas fa-seedling",
+                    "pattern": "^[0-9]+(,[0-9]+)*$"
+                },
+                "density_radii": {
+                    "type": "string",
+                    "default": "200,300",
+                    "description": "Comma-separated list of distance thresholds (radii) for local density error and true-location density metrics.",
                     "fa_icon": "fas fa-seedling",
                     "pattern": "^[0-9]+(,[0-9]+)*$"
                 },
@@ -209,7 +237,7 @@
             "title": "STEM options",
             "type": "object",
             "fa_icon": "fas fa-map-marker-alt",
-            "description": "Configuration options for the STEM neural network domain-adversarial mapping tool.",
+            "description": "Options for STEM, a neural network that embeds cells and spots in a shared space and aligns the two embeddings with a maximum mean discrepancy (MMD) loss.",
             "properties": {
                 "stem_epochs": {
                     "type": "integer",
@@ -225,13 +253,13 @@
                 },
                 "stem_sigma": {
                     "type": "number",
-                    "description": "Bandwidth variance parameter (Sigma) for the RBF kernel.",
+                    "description": "Width of the Gaussian kernel that defines spatial similarity between spots, in the units of the spatial coordinates.",
                     "help_text": "Defaults to -1, which automatically calculates sigma as half the mean nearest neighbor distance of the spatial spots.",
                     "default": -1
                 },
                 "stem_alpha": {
                     "type": "number",
-                    "description": "Loss function balancing weight (Alpha) for domain adversarial alignment.",
+                    "description": "Weight of the MMD loss that aligns the single-cell and spatial embeddings.",
                     "help_text": "Defaults to 0.5 if not set.",
                     "default": 0.5
                 },
@@ -243,13 +271,13 @@
                 },
                 "stem_dp": {
                     "type": "number",
-                    "description": "Dropout regularization rate applied directly to the raw input features.",
+                    "description": "Dropout rate applied to the spatial data during training, to match its sparsity to that of the single-cell data.",
                     "help_text": "Defaults to 0.4 if not set.",
                     "default": 0.4
                 },
                 "stem_device": {
                     "type": "string",
-                    "description": "Hardware execution device backbone for neural network training.",
+                    "description": "Device used for training and inference.",
                     "help_text": "Defaults to 'cpu' if not set. Set to 'cuda' for GPU.",
                     "default": "cpu",
                     "enum": ["cpu", "cuda"]
@@ -264,8 +292,8 @@
             "properties": {
                 "simo_alpha": {
                     "type": "number",
-                    "description": "Fused Gromov-Wasserstein convex trade-off weight (Alpha).",
-                    "help_text": "Defaults to 0.1 if not set.",
+                    "description": "Weight of graph structure relative to expression similarity in the fused Gromov-Wasserstein alignment.",
+                    "help_text": "Defaults to 0.1 if not set. A value of 0 uses expression only and 1 uses graph structure only.",
                     "default": 0.1
                 },
                 "simo_k": {
@@ -276,37 +304,37 @@
                 },
                 "simo_top_num": {
                     "type": "integer",
-                    "description": "Maximum cell assignment mappings to retain per spatial spot.",
-                    "help_text": "Defaults to -1, which automatically calculates top_num as the maximum between 10 and the average number of cells per spot.",
+                    "description": "Maximum number of cells assigned to one spot.",
+                    "help_text": "Defaults to -1, which uses the larger of 10 and the average number of cells per spot, rounded up.",
                     "default": -1
                 },
                 "simo_hvg": {
                     "type": "boolean",
-                    "description": "Enable internal highly variable gene (HVG) filtration fallback.",
-                    "help_text": "Defaults to false if not set.",
-                    "default": false
+                    "description": "Select highly variable genes and compute the PCA on them only.",
+                    "help_text": "Defaults to true if not set.",
+                    "default": true
                 },
                 "simo_n_top_genes": {
                     "type": "integer",
-                    "description": "Target number of highly variable genes to retain during preprocessing.",
+                    "description": "Number of highly variable genes to select.",
                     "help_text": "Defaults to 3000 if not set.",
                     "default": 3000
                 },
                 "simo_n_comps": {
                     "type": "integer",
-                    "description": "Total principal components (PCs) to compute during initial PCA matrix decomposition.",
-                    "help_text": "Defaults to 100 if not set.",
+                    "description": "Number of principal components to compute.",
+                    "help_text": "Defaults to 100 if not set. Reduced automatically if the data has too few spots or genes.",
                     "default": 100
                 },
                 "simo_ndim": {
                     "type": "integer",
-                    "description": "Latent space target dimensionality passed to neighbor graph calculations.",
+                    "description": "Number of principal components used to build the neighbor graphs for the Leiden clustering of cells and spots.",
                     "help_text": "Defaults to 30 if not set.",
                     "default": 30
                 },
                 "simo_batch_size": {
                     "type": "integer",
-                    "description": ".",
+                    "description": "Number of chunks the cells are split into for the alignment.",
                     "help_text": "Defaults to 1 if not set.",
                     "default": 1
                 }
@@ -316,12 +344,12 @@
             "title": "SpaTrio options",
             "type": "object",
             "fa_icon": "fas fa-map-marker-alt",
-            "description": "Configuration options for the SpaTrio spatial transcriptomics cell mapping tool.",
+            "description": "Options for SpaTrio, which aligns cells to spots using optimal transport.",
             "properties": {
                 "spatrio_alpha": {
                     "type": "number",
-                    "description": "Alignment tuning parameter controlling the balance between feature and spatial alignment.",
-                    "help_text": "Defaults to 0.1 if not set.",
+                    "description": "Weight of graph structure relative to expression similarity in the alignment.",
+                    "help_text": "Defaults to 0.1 if not set. A value of 0 uses expression only and 1 uses graph structure only.",
                     "default": 0.1
                 },
                 "spatrio_k": {
@@ -332,33 +360,27 @@
                 },
                 "spatrio_n_components": {
                     "type": "integer",
-                    "description": "Number of components used by SpaTrio during optimal transport alignment.",
-                    "help_text": "Defaults to 30 if not set.",
+                    "description": "Number of principal components computed for the cell graph and for clustering the spots.",
+                    "help_text": "Defaults to 30 if not set. Reduced automatically if the data has too few spots or genes.",
                     "default": 30
                 },
                 "spatrio_top_num": {
                     "type": "integer",
-                    "description": "Maximum number of cells that can be assigned to a single spatial spot.",
-                    "help_text": "Defaults to -1, which automatically calculates top_num as the maximum between 10 and the average number of cells per spot.",
+                    "description": "Maximum number of cells assigned to one spot.",
+                    "help_text": "Defaults to -1, which uses the larger of 10 and the average number of cells per spot, rounded up.",
                     "default": -1
                 },
                 "spatrio_marker_use": {
                     "type": "boolean",
-                    "description": "Use marker genes during SpaTrio input processing.",
-                    "help_text": "Defaults to false if not set.",
-                    "default": false
+                    "description": "Restrict the alignment to marker genes of the cell and spot types.",
+                    "help_text": "Defaults to true if not set.",
+                    "default": true
                 },
                 "spatrio_top_marker_num": {
                     "type": "integer",
-                    "description": "Number of top marker genes used during SpaTrio input processing.",
+                    "description": "Number of marker genes selected per cell or spot type.",
                     "help_text": "Defaults to 100 if not set.",
                     "default": 100
-                },
-                "spatrio_spatial_resolution": {
-                    "type": "number",
-                    "description": "Leiden clustering resolution used to infer spatial spot types when spatial cell-type annotations are not provided.",
-                    "help_text": "Defaults to 0.4 if not set.",
-                    "default": 0.4
                 }
             }
         },
@@ -376,21 +398,21 @@
                 },
                 "celltrek_dist_thresh": {
                     "type": "number",
-                    "description": "Random forest distance cutoff, as a fraction of the number of trees, above which a cell to spot pair is discarded.",
+                    "description": "Maximum random forest distance, as a fraction of the number of trees, for a cell to be charted to a location.",
                     "help_text": "Defaults to 0.65 if not set. Typical range is 0.35 to 0.65. Lower values keep only the most confident pairs and drop more cells, higher values keep more cells.",
                     "default": 0.65
                 },
                 "celltrek_spot_n": {
                     "type": "integer",
-                    "description": "Maximum number of cells that can be charted to one spot.",
-                    "help_text": "Defaults to 10 if not set. Cells exceeding this limit in a spot are dropped.",
+                    "description": "Maximum number of cells charted to one location.",
+                    "help_text": "Defaults to 10 if not set.",
                     "default": 10
                 },
                 "celltrek_top_spot": {
                     "type": "integer",
-                    "description": "Maximum number of spots a single cell can be charted to.",
-                    "help_text": "Defaults to 5 if not set. Typical range is 4 to 5. A cell charted to several spots appears once per spot in the output and only one of them is kept.",
-                    "default": 5
+                    "description": "Maximum number of locations a cell can be charted to.",
+                    "help_text": "Defaults to 10 if not set. If a cell is charted to several locations, the one with the smallest random forest distance is kept.",
+                    "default": 10
                 },
                 "celltrek_repel_r": {
                     "type": "number",
@@ -401,7 +423,7 @@
                 "celltrek_repel_iter": {
                     "type": "integer",
                     "description": "Number of iterations of the point repelling step.",
-                    "help_text": "Defaults to 10 if not set. Typical range is 10 to 20.",
+                    "help_text": "Defaults to 10 if not set.",
                     "default": 10
                 },
                 "celltrek_intp_pnt": {
@@ -429,24 +451,24 @@
                 "cmap_spatial_network_k": {
                     "type": "integer",
                     "description": "Number of nearest neighbors used to build the spatial kNN network.",
-                    "help_text": "Defaults to 4 if not set. Use 4 for square grid data and 6 for hexagonal grid data (e.g. Visium)",
-                    "default": 4
+                    "help_text": "Defaults to -1 if not set, which detects the grid type from the spatial coordinates and uses 4 neighbors for a square grid and 6 for a hexagonal grid.",
+                    "default": -1
                 },
                 "cmap_maximum_distance": {
                     "type": "number",
                     "description": "Maximum distance allowed between neighbors in the spatial kNN network.",
-                    "help_text": "Defaults to -1, which auto computes the threshold as 1.5x the mean nearest neighbor spot distance of the input spatial data.",
+                    "help_text": "Defaults to -1, which uses 1.5 times the median distance from a spot to its nearest neighbor, measured on the spatial coordinates.",
                     "default": -1
                 },
                 "cmap_gene_det_in_min_cells": {
                     "type": "integer",
-                    "description": "Minimum number of cells a gene must be detected in to pass QC filtering.",
+                    "description": "Minimum number of spots in which a gene must be detected to pass QC filtering.",
                     "help_text": "Defaults to 5 if not set.",
                     "default": 5
                 },
                 "cmap_min_det_genes_per_cell": {
                     "type": "integer",
-                    "description": "Minimum number of genes that must be detected in a cell to pass QC filtering.",
+                    "description": "Minimum number of genes detected in a spot to pass QC filtering.",
                     "help_text": "Defaults to 10 if not set.",
                     "default": 10
                 },
@@ -490,21 +512,21 @@
                 "cmap_spatial_type": {
                     "type": "string",
                     "description": "Geometry of the input spatial assay, used to set neighbor counting defaults for exact cell placement.",
-                    "help_text": "Defaults to 'singlecell_level' if not set. Use 'honeycomb' for hexagonal grid assays (e.g. Visium), 'square' for square grid assays, or 'singlecell_level' for single cell resolution data.",
-                    "default": "square",
-                    "enum": ["honeycomb", "square", "singlecell_level"]
+                    "help_text": "Defaults to 'auto', which detects from the spot coordinates whether the spots form a hexagonal ('honeycomb') or square grid. Use 'honeycomb' for hexagonal grid assays (e.g. Visium), 'square' for square grid assays, or 'singlecell_level' for single cell resolution data.",
+                    "default": "auto",
+                    "enum": ["honeycomb", "square", "singlecell_level", "auto"]
                 },
                 "cmap_radius": {
                     "type": "number",
                     "description": "Jitter radius applied when placing a cell whose assigned spot has no usable spatial neighbor structure.",
-                    "help_text": "Defaults to 50 if not set. Recommended setting: half of the spot diameter for Visium assays, or half of the grid spacing for grid based assays.",
-                    "default": 50
+                    "help_text": "Defaults to -1 if not set, which uses one sixth of the spot spacing, measured on the spatial coordinates.",
+                    "default": -1
                 },
                 "cmap_confidence_threshold": {
                     "type": "number",
-                    "description": "Minimum prediction probability required for a cell to pass the confidence filter.",
-                    "help_text": "Defaults to 0.8. Cells with a maximum class probability below this threshold are filtered out when confidence_filter is enabled.",
-                    "default": 0.8,
+                    "description": "Minimum predicted probability for a cell to be kept in the cmap-conf variant.",
+                    "help_text": "Defaults to 0.5 if not set.",
+                    "default": 0.5,
                     "minimum": 0,
                     "maximum": 1
                 },
