@@ -10,7 +10,7 @@ process GRAPHST {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    container "${ workflow.containerEngine in ['singularity','apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/68/68e32a146a4280fba1ac8977583a4fbe6447984ba76874734916d12d53dcced0/data':
         'community.wave.seqera.io/library/anndata_matplotlib_numpy_pandas_pruned:924d8083c4b5b8a7' }"
 

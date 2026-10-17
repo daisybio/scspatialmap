@@ -3,7 +3,7 @@ process POLYOMINO {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    container "${ workflow.containerEngine in ['singularity','apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/c9/c9405762330de182bed6f554e61454d1ac28933ed0031923e78e527cde63656f/data':
         'community.wave.seqera.io/library/python_pytorch_pip_polyomino-sc:fb900cc753280da4' }"
 

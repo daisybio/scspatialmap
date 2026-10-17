@@ -3,7 +3,7 @@ process CELLTREK {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    container "${ workflow.containerEngine in ['singularity','apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/50/5040da3bc8a788bb0677b86f4d80eb33e3c20e5ad1b7b9f865fa65b67d65dc54/data' :
         'community.wave.seqera.io/library/r-base_r-celltrek_r-seurat_r-seuratobject_pruned:f79eaa2f20681489' }"
 

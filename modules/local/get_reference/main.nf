@@ -3,7 +3,7 @@ process GET_REFERENCE {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    container "${ workflow.containerEngine in ['singularity','apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/6d/6d2576ff93f2b4efbb5d5240f640795665a56feecf2204ccc0ca1d893728bc7b/data':
         'community.wave.seqera.io/library/anndata_python:91b25ce26cc266a3' }"
 

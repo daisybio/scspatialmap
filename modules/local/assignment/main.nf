@@ -3,7 +3,7 @@ process ASSIGNMENT {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    container "${ workflow.containerEngine in ['singularity','apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/c1/c1b66c2d4e41314c587f200fb62fe7530a68ae1254b3f5e583c2be489a14ad03/data':
         'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:c999883a7ab1248b' }"
 

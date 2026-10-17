@@ -199,6 +199,7 @@ class Metrics:
                 "mae-c_s",
                 "mae-g_s",
                 "mae-ct_s",
+                "jsd-ct_s",
             },
 
             "g": {
@@ -212,6 +213,7 @@ class Metrics:
                 "mae-rr_g",
                 "cosi-la_g",
                 "rmse-la_g",
+                "cosi-rr_g",
 
                 # sc mode
                 "moran_g",
@@ -226,6 +228,7 @@ class Metrics:
                 "mae_ct",
                 "rmse-rr_ct",
                 "mae-rr_ct",
+                "cosi-rr_ct",
             },
         }
 
@@ -301,14 +304,17 @@ class Metrics:
     def euclidean_spot(c_cube: np.array, c_gt: np.array, dist_matrix: np.array, axis: Literal[1, 2] = 2) -> np.array:
         """
         Computes the Euclidean distance between cell’s mapped and true postion. This metric only is
-        useful for spot tools because they make their predictions to a reference (spot).
+        useful for spot tools because they make their predictions to a reference (spot). Dropped
+        cells (all-zero row) are NaN per cell. Per spot, the errors of the cells that truly belong
+        to the spot are averaged (dropped cells ignored), so the spot value does not depend on the
+        number of mapped cells. Spots whose cells were all dropped are NaN.
         Args:
             c_cube (Array): One hot encoded or propability values of the predictions (r,i,j).
             c_gt (Array): One hot encoded ground truth values (i,j).
             dist_matrix: Distance matrix of every spot to every other spot.
-            axis (int): Axis to sum up the distances. Must be 1 (sum over cells) or 2 (sum over spots).
+            axis (int): 1 (mean error of each true spot's cells) or 2 (error per cell).
         Returns:
-            Array: Euclidean distance (r,i,j).
+            Array: Euclidean distance (r,j) or (r,i).
         Example:
             c_gt: cell x spot, c_cube: run x cell x spot, dist_matrix: spot x spot,
             axis = 1 => run x spot
@@ -320,7 +326,19 @@ class Metrics:
         for run in range(0, c_cube.shape[0]):
             tmp.append((c_cube[run] * dist_matrix[idx,:]).squeeze())
 
-        return np.array(tmp).sum(axis=axis)
+        tmp = np.array(tmp, dtype=float)
+        tmp[c_cube.sum(axis=2) == 0] = np.nan
+
+        cell_err = tmp.sum(axis=2)  # (r,i), NaN for dropped cells
+        if axis == 2:
+            return cell_err
+
+        # group cells by their true spot: (r,i) @ (i,j) -> (r,j)
+        mapped = ~np.isnan(cell_err)
+        err_sum = np.nan_to_num(cell_err) @ c_gt
+        n_mapped = mapped.astype(float) @ c_gt
+        with np.errstate(invalid="ignore", divide="ignore"):
+            return np.where(n_mapped > 0, err_sum / n_mapped, np.nan)
 
     def hits(c_cube: np.array, c_gt: np.array, axis: Literal[0, 1]) -> np.array:
         """
@@ -423,9 +441,14 @@ class Metrics:
         """Mean pairwise Pearson correlation across all run pairs (reproducibility)."""
         return Metrics._pairwise_reduce(cube, axis, Metrics._pearson)
 
+    def cosine_pairwise(cube: np.array, axis: Literal[0, 1] = 1) -> np.array:
+        """Mean pairwise cosine similarity across all run pairs (reproducibility)."""
+        return Metrics._pairwise_reduce(cube, axis, Metrics.cosine_similarity)
+
     def cosine_similarity(true_values, pred_values, axis):
         """
-        Compute the cosine similarity between true and predicted values
+        Compute the cosine similarity between true and predicted values.
+        NaN if both vectors are all zero, 0 if only one of them is.
         Args:
             true_values (Array): Ground truth (k,j)
             pred_values (Array): Predicted values (r,k,j)
@@ -436,9 +459,29 @@ class Metrics:
             Gene expression prediction correctness for each gene along the spots: n_runs x n_genes x n_spots => n_runs x n_genes
             Gene expression prediction correctness for each spot along the genes: n_runs x n_genes x n_spots => n_runs x n_spots
         """
-        return np.array(torch.nn.functional.cosine_similarity(torch.Tensor(pred_values),
+        cos = np.array(torch.nn.functional.cosine_similarity(torch.Tensor(pred_values),
                                                             torch.Tensor(true_values),
                                                             dim=axis))
+        # torch returns 0 if both vectors are all zero; set NaN instead, like pearson
+        true_b, pred_b = np.broadcast_arrays(true_values, pred_values)
+        cos[~np.any(true_b, axis=axis) & ~np.any(pred_b, axis=axis)] = np.nan
+        return cos
+
+    def jensen_shannon_divergence(true_abun: np.array, pred_abun: np.array) -> np.array:
+        """
+        Compute the Jensen-Shannon divergence (log2, range 0-1) between true and predicted
+        cell type abundances of every spot, as done in Spotless (Sang-aram et al., 2024).
+        Spots with no cells in the prediction are NaN.
+        Args:
+            true_abun (Array): Ground truth relative abundances (i,j)
+            pred_abun (Array): Predicted relative abundances (r,i,j)
+        Returns:
+            Array: JSD values (r,j)
+        Example:
+            gt: cell types x spot, cube: run x cell types x spot => run x spot
+        """
+        return np.array([scipy.spatial.distance.jensenshannon(true_abun, pred_abun[run], base=2, axis=0)**2
+                         for run in range(pred_abun.shape[0])])
 
     def categorical_cross_entropy(true_probs, pred_probs_cube):
         """
@@ -1278,6 +1321,8 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
         f"cosi_ct{suffix}"  : (Metrics.cosine_similarity, (ct_gt, cube["ct"], 2)),
         f"cosi-ct_s{suffix}": (Metrics.cosine_similarity, (ct_gt, cube["ct"], 1)),
 
+        f"jsd-ct_s{suffix}": (Metrics.jensen_shannon_divergence, (ct_gt_abun, cube["ct_abun"])),
+
         # repeated runs
         f"pear-rr_g{suffix}" : (Metrics.pearson_pairwise, (cube["g"], 1)),
         f"pear-rr_ct{suffix}": (Metrics.pearson_pairwise, (cube["ct"], 1)),
@@ -1287,6 +1332,9 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
 
         f"mae-rr_g{suffix}" : (Metrics.mae_pairwise, (cube["g"] , 1)),
         f"mae-rr_ct{suffix}": (Metrics.mae_pairwise, (cube["ct"], 1)),
+
+        f"cosi-rr_g{suffix}" : (Metrics.cosine_pairwise, (cube["g"] , 1)),
+        f"cosi-rr_ct{suffix}": (Metrics.cosine_pairwise, (cube["ct"], 1)),
 
         f"shan_c{suffix}" : (Metrics.shannon_entropy, (cube["c"],)),
     }
