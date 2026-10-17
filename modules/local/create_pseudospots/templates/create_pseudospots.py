@@ -774,7 +774,7 @@ def gap_spot_outline(corners: np.ndarray, radius: float, n_arc: int = 12) -> np.
         angles = start + ((end - start + np.pi) % (2 * np.pi) - np.pi) * np.linspace(0, 1, n_arc)
         outline.append(corner + radius * np.column_stack([np.cos(angles), np.sin(angles)]))
     return np.concatenate(outline)
-    
+
 def add_pseudospot_patches(ax: plt.Axes, positions: DataFrame, method: Literal["grid", "visium"], grid_spacing: int = None, spot_diameter: float = None, gap_positions: DataFrame = None) -> Tuple[float, float]:
     """
     Add the pseudospot boundaries (squares for grid, circles for Visium) to a plot.
