@@ -174,7 +174,7 @@
                 "test1_gt-spot-random_g_metrics.csv:md5,f129488656561265e91682739e209f95",
                 "test1_gt-spot-random_s_metrics.csv:md5,f8b0612f4f5e34510f43802ab9692ffc",
                 "test1_random-assignment-drop-max_c_metrics.csv:md5,d56fbf5c7bd9a78011e8b0e3a2295872",
-                "test1_random-assignment-drop-max_ct_metrics.csv:md5,a72666d9dcd440b6e7cef8bf331fc176",
+                "test1_random-assignment-drop-max_ct_metrics.csv:md5,331ac5371107dace0b287197d6a408e8",
                 "test1_random-assignment-drop-max_g_metrics.csv:md5,d1adcf7c6298ab8da350329fe52faa60",
                 "test1_random-assignment-drop-max_s_metrics.csv:md5,5ea276387a4dbe967b87c55c05f0d780",
                 "test1_random-assignment-drop-random_c_metrics.csv:md5,bdd626bb8f519288c35085c0b18bfdfa",
@@ -214,11 +214,11 @@
                 "test1_random-shuffle-grid_g_metrics.csv:md5,e9b8f2b6b480165523e8bf0d9a86eb2f",
                 "test1_random-shuffle-grid_s_metrics.csv:md5,cd0fa6307547493f2c86e41f83dfca96",
                 "test1_random-uniform-drop-grid_c_metrics.csv:md5,fc95c6870bd483261c53f47a590a1e56",
-                "test1_random-uniform-drop-grid_ct_metrics.csv:md5,d2a263e37a7da87f39b204a21e0e4f41",
+                "test1_random-uniform-drop-grid_ct_metrics.csv:md5,b0153f547215013cee579706efae0e1d",
                 "test1_random-uniform-drop-grid_g_metrics.csv:md5,d42c797a3a07dfa46fdda537d343c179",
                 "test1_random-uniform-drop-grid_s_metrics.csv:md5,62f8721831c85d08d86c276679eb4bde",
                 "test1_random-uniform-grid_c_metrics.csv:md5,22fc481205c3c5425cc4606b85693222",
-                "test1_random-uniform-grid_ct_metrics.csv:md5,1a461ece63b906f6dfbc31d6a5c21973",
+                "test1_random-uniform-grid_ct_metrics.csv:md5,9a4700b5bf3f4941d46e8c2168264e9d",
                 "test1_random-uniform-grid_g_metrics.csv:md5,29f86d0d66af36d8d26e820529e367c3",
                 "test1_random-uniform-grid_s_metrics.csv:md5,6161af92b38c1b94b4d1de22ca0cea6b",
                 "test1_pseudospots.csv:md5,04472afe01bc4729588121594095cb03",
@@ -227,8 +227,8 @@
                 "test1_sc_gt.h5ad:md5,e392ab16957aa150b0a3f6f3204b8fa2",
                 "test1_sp.h5ad:md5,f459baa69edf7f5599b20c86f8312ab4",
                 "test1_spot_gt.h5ad:md5,95b286e7da2edfc07a16625d41d0485b",
-                "test1_norm_value_summary.csv:md5,92cf1ff885a1c4c4ae4c6c3c1c2cb61a",
-                "test1_value_summary.csv:md5,67d84fd760a109b486b2ac766c3f2615",
+                "test1_norm_value_summary.csv:md5,f7adfd55e27e7769f18298f8c6db8ca2",
+                "test1_value_summary.csv:md5,fabf44fd2243d32e2e64411dc6301a2a",
                 "test1_gt-sc-grid_assignment_qc.csv:md5,8868b6eefbfc79741d15f914b673b288",
                 "test1_random-shuffle-drop-grid_assignment_qc.csv:md5,16bc55b3dcb165b94d58a7ea9840377d",
                 "test1_random-shuffle-grid_assignment_qc.csv:md5,8868b6eefbfc79741d15f914b673b288",
@@ -286,7 +286,7 @@
                 "test1_seed43_random-probs_cell_x_spot.h5ad:md5,80741959375f23660f26d11e6b7e5b7f"
             ]
         ],
-        "timestamp": "2026-10-17T17:05:54.296124374",
+        "timestamp": "2026-10-17T18:48:17.723246731",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.04.6"
