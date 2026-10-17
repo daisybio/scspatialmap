@@ -217,6 +217,7 @@ class Metrics:
 
                 # sc mode
                 "moran_g",
+                "cosi-gap_g",
             },
 
             "ct": {
@@ -228,6 +229,9 @@ class Metrics:
                 "mae_ct",
                 "rmse-rr_ct",
                 "mae-rr_ct",
+
+                # sc mode
+                "cosi-gap_ct",
                 "cosi-rr_ct",
             },
         }
@@ -237,7 +241,7 @@ class Metrics:
             "nbr-c_c", "nbr-ct_c", "nbr-g_c",
             "nbr-off_c", "nbr-dir_c",
             "dens-ae_c", "dens-true-loc_c", "hits-r_c",
-            "moran_g", "coverage_c",
+            "moran_g", "coverage_c", "cosi-gap_g", "cosi-gap_ct",
         }
         for metric_list in self.layers.values():
             for metric in list(metric_list):
@@ -1239,6 +1243,16 @@ c_gt, g_gt, ct_gt, ct_gt_norm, ct_gt_abun = compute_spot_matrices(cell_x_spot=ce
 # sanity checks
 sanity_checks_gt(spot_gt, c_gt, ct_gt, layer_to_idx)
 
+# ground truth (gap spots, only in sc mode with visium spots)
+gap_table = sc_gt.uns.get("gap_spot_positions") if args.mode == "sc" else None
+has_gap_spots = gap_table is not None
+if has_gap_spots:
+    gs_idx = gap_table.index
+    cell_x_gap_gt = sp.csr_matrix(
+        pd.get_dummies(sc_gt[c_idx].obs["gap_spot"]).reindex(index=c_idx, columns=gs_idx, fill_value=0).to_numpy(dtype=int)
+    )
+    c_gap_gt, g_gap_gt, ct_gap_gt, ct_gap_gt_norm, ct_gap_gt_abun = compute_spot_matrices(cell_x_spot=cell_x_gap_gt, cell_x_gene=cell_x_gene, cell_x_ct=cell_x_ct)
+
 # predictions (cubes)
 sorted_preds = sorted(args.predictions, key=extract_seed_number)
 n_runs = len(sorted_preds)
@@ -1259,6 +1273,12 @@ cubes = {
     for kind in (["one_hot"] if args.mode == "sc" else ["one_hot", "probs"])
 }
 
+if has_gap_spots:
+    cubes["one_hot_gap"] = {
+        name: np.empty((n_runs, n, len(gs_idx)))
+        for name, n in shapes.items()
+    }
+
 if args.mode == "sc":
     pred_coords = np.empty((n_runs, len(c_idx), 2))
 
@@ -1267,6 +1287,8 @@ for i, pred in enumerate(sorted_preds):
 
     types = {}
     types["one_hot"] = sp.csr_matrix(pred_adata[c_idx, s_idx].layers['one_hot'])
+    if has_gap_spots:
+        types["one_hot_gap"] = sp.csr_matrix(pred_adata[c_idx].obsm["one_hot_gap"])
 
     if args.mode == "sc":
         pred_coords[i] = pred_adata[c_idx].obsm['spatial']
@@ -1378,6 +1400,12 @@ elif args.mode == "sc":
         "moran_g": (Metrics.moran_difference, (gt_coords, pred_coords, cell_x_gene, 6, 50)),
         "coverage_c": (Metrics.coverage, (pred_coords,)),
     })
+
+    if has_gap_spots:
+        tasks.update({
+            "cosi-gap_g":  (Metrics.cosine_similarity, (g_gap_gt,  cubes["one_hot_gap"]["g"],  2)),
+            "cosi-gap_ct": (Metrics.cosine_similarity, (ct_gap_gt, cubes["one_hot_gap"]["ct"], 2)),
+        })
 
 
     for k in args.overlap_k_values:
