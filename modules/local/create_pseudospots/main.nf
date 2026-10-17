@@ -3,7 +3,7 @@ process CREATE_PSEUDOSPOTS {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    container "${ workflow.containerEngine in ['singularity','apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/ab/ab0d744b7ba0d94db7f09e6692916f2dda859db5705905876a4d61cdbfc97afd/data':
         'community.wave.seqera.io/library/anndata_matplotlib_numpy_pandas_pruned:d885194c219f36fa' }"
 

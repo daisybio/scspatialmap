@@ -3,7 +3,7 @@ process CMAP {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    container "${ workflow.containerEngine in ['singularity','apptainer'] && !task.ext.singularity_pull_docker_container ?
         'docker://askmadsen/scspatialmap-cmap:1.0.2' :
         'docker.io/askmadsen/scspatialmap-cmap:1.0.2' }"
 

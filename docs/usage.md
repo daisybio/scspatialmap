@@ -6,7 +6,38 @@
 
 ## Introduction
 
-<!-- TODO nf-core: Add documentation about anything specific to running your pipeline. For general topics, please point to (and add to) the main nf-core website. -->
+scspatialmap maps single cells (sc) onto spatial transcriptomics data and, optionally, benchmarks the mapping tools.
+
+### Pipeline overview
+
+1. **Pseudospots** (`--mode pseudo/bench`): a spatially resolved single-cell dataset is aggregated into pseudospots (`--method chunk/grid/visium`). This creates the tool inputs and the ground truth.
+2. **Mapping** (`--mode map/bench`): every tool in `--spot_tools` and/or `--sc_tools` is run once per seed (`--runs`).
+3. **Assignment**: predictions are converted to a one-hot cell × spot matrix so that all tools can be compared.
+4. **Metrics and benchmark** (`--mode bench`): predictions are compared with the ground truth and summarised.
+
+### Tool inputs
+
+All tools get a single-cell AnnData (counts, `obs['cell_type']`) and a spatial AnnData (counts per pseudospot, spot coordinates in `obsm['spatial']`).
+
+| `--tool` | Single-cell input                                                                                                                                       | Output of the tool                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `spot`   | Only the cells that lie inside a pseudospot                                                                                                             | cell × spot (probabilities or 0/1) |
+| `sc`     | All cells, including **gap cells** that lie between pseudospots and so are missing from the spatial data. These cells must still be placed by the tool. | x/y position per cell              |
+
+### Output data structures
+
+- **cell × spot** (`spot/<tool>/`, `spot/assignment/`):
+  AnnData with cells as `obs` and spots as `var`. `layers['probs']` holds the tool's mapping probabilities and `layers['one_hot']` the assigned spot (`--assignment_methods`).
+  Dropped cells (only `CytoSPACE`) get an all-zero row.
+- **positions** (`sc/<tool>/`): AnnData with the predicted cell coordinates in `obsm['spatial']`.
+  A cell that the tool dropped has NaN coordinates.
+  `sc/assignment/` converts these positions to a one-hot cell × spot matrix by checking which pseudospot each position falls into.
+  Cells dropped or outside every pseudospot get an all-zero row.
+- **ground truth** (`benchmark/pseudospots/`):
+  `*_sc_gt.h5ad` (true cell positions and `obs['pseudospot']`) and `*_spot_gt.h5ad` (true counts and cell type composition per pseudospot).
+- **metrics** (`benchmark/metrics/`):
+  one CSV per level: cell (`c`), spot (`s`), gene (`g`) and cell type (`ct`).
+  Each CSV has the columns `run`, `index`, `value` and `metric`. A `_w` suffix means the metric was computed on the probabilities instead of the one-hot assignment.
 
 ## Samplesheet input
 

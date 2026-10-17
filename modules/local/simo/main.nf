@@ -3,7 +3,7 @@ process SIMO {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+    container "${ workflow.containerEngine in ['singularity','apptainer'] && !task.ext.singularity_pull_docker_container ?
         'https://depot.galaxyproject.org/singularity/simo-omics:1.0.0--pyhdfd78af_2' :
         'quay.io/biocontainers/simo-omics:1.0.0--pyhdfd78af_2' }"
 
