@@ -180,12 +180,13 @@ class Metrics:
                 "nbr-c_c",
                 "nbr-ct_c",
                 "nbr-g_c",
-                "nbr-off_c",
+                "nbr-geo_c",
                 "nbr-dir_c",
                 "dens-ae_c",
                 "dens-true-loc_c",
                 "hits-r_c",
                 "coverage_c",
+                "hits-gap_c",
             },
 
             "s": {
@@ -200,6 +201,7 @@ class Metrics:
                 "mae-g_s",
                 "mae-ct_s",
                 "jsd-ct_s",
+                "dens-ae_s",
             },
 
             "g": {
@@ -214,6 +216,7 @@ class Metrics:
                 "cosi-la_g",
                 "rmse-la_g",
                 "cosi-rr_g",
+                "moran-spot_g",
 
                 # sc mode
                 "moran_g",
@@ -233,15 +236,17 @@ class Metrics:
                 # sc mode
                 "cosi-gap_ct",
                 "cosi-rr_ct",
+                "disp_ct",
             },
         }
 
         one_hot_only_metrics = {
             "euc-sc_c", "euc-rr-sc_c", "euc-sc-sim_c",
             "nbr-c_c", "nbr-ct_c", "nbr-g_c",
-            "nbr-off_c", "nbr-dir_c",
+            "nbr-geo_c", "nbr-dir_c",
             "dens-ae_c", "dens-true-loc_c", "hits-r_c",
             "moran_g", "coverage_c", "cosi-gap_g", "cosi-gap_ct",
+            "hits-gap_c", "disp_ct",
         }
         for metric_list in self.layers.values():
             for metric in list(metric_list):
@@ -640,39 +645,34 @@ class Metrics:
 
         return similar
 
-    def _neighbor_offset_error(true_off: np.ndarray, pred_off: np.ndarray) -> np.ndarray:
+    def _neighbor_geometry_similarity(true_off: np.ndarray, pred_off: np.ndarray, eps: float = 1e-5) -> np.ndarray:
         """
-        Calculates the average distance between the tips of predicted and true
-        relative offset vectors, measuring absolute local neighborhood displacement.
-
-        For each neighbor, the error is computed as the Euclidean distance between
-        the predicted and true offset vectors:
-            error = mean( ||p - t|| ) across k neighbors.
+        Compute local neighborhood similarity between true and predicted vectors
+        relative to their centroid, combining angular difference and length ratio.
 
         Args:
-            true_off (np.ndarray) : Ground truth relative offset vectors of shape (n, k, 2)
-            pred_off (np.ndarray) : Predicted relative offset vectors of shape (n, k, 2)
+            true_off: Ground truth vectors from the centroid, shape (n, k + 1, 2).
+            pred_off: Predicted vectors from the centroid, shape (n, k + 1, 2).
+            eps: Small constant to keep the length ratio finite.
 
         Returns:
-            np.ndarray : Per-cell average offset distance errors of shape (n,).
+            Per-cell similarity scores of shape (n,).
         """
-        return np.linalg.norm(pred_off - true_off, axis=2).mean(axis=1)
+        rt, rp = np.linalg.norm(true_off, axis=2), np.linalg.norm(pred_off, axis=2)
+        cos = np.clip((true_off * pred_off).sum(axis=2) / np.maximum(rt * rp, 1e-12), -1, 1)
+        return np.exp(-np.sqrt(np.log((rp + eps) / (rt + eps)) ** 2 + np.arccos(cos) ** 2)).mean(axis=1)
 
     def _direction_agreement(true_off: np.ndarray, pred_off: np.ndarray) -> np.ndarray:
         """
-        Calculates the mean directional alignment (cosine similarity) between predicted
-        and true relative offset vectors across neighbors.
-
-        For each neighbor, the agreement is computed as the cosine of the angle between
-        the vectors:
-            agreement = mean( cos(theta) ) across k neighbors.
+        Compute mean directional alignment (cosine similarity) between true and
+        predicted vectors from the centroid across neighborhood points.
 
         Args:
-            true_off (np.ndarray) : Ground truth relative offset vectors of shape (n, k, 2)
-            pred_off (np.ndarray) : Predicted relative offset vectors of shape (n, k, 2)
+            true_off: Ground truth vectors from the centroid, shape (n, k + 1, 2).
+            pred_off: Predicted vectors from the centroid, shape (n, k + 1, 2).
 
         Returns:
-            np.ndarray : Per-cell average directional agreement scores of shape (n,).
+            Per-cell average directional agreement scores of shape (n,).
         """
         true_norms = np.linalg.norm(true_off, axis=2)
         pred_norms = np.linalg.norm(pred_off, axis=2)
@@ -697,6 +697,23 @@ class Metrics:
             np.ndarray : Per-cell density error scores of shape (n,)
         """
         return np.abs(d_true - d_pred)
+
+    def _mean_knn_distance(coords: np.ndarray, k: int) -> float:
+        """
+        Mean distance of a cell to its k nearest cells, averaged over all mapped cells.
+
+        Args:
+            coords (np.ndarray) : Spatial coordinates (C, 2). Rows containing NaN are treated as absent cells.
+            k (int)             : Number of nearest cells
+
+        Returns:
+            float : Mean k-nearest-neighbor distance, NaN if at most k cells are mapped.
+        """
+        nbrs = Metrics._knn(coords, k)
+        mapped = nbrs[:, 0] >= 0
+        if not mapped.any():
+            return np.nan
+        return np.linalg.norm(coords[mapped][:, None, :] - coords[nbrs[mapped]], axis=2).mean()
 
     def density_at_true_location(gt_coords: np.ndarray, pred_coords: np.ndarray, r: float) -> np.ndarray:
         """
@@ -750,17 +767,19 @@ class Metrics:
 
         return np.nan_to_num(morans)
 
-    def moran_difference(gt_coords: np.ndarray, pred_coords: np.ndarray, cell_x_gene: np.ndarray, k: int, n_top: int = None) -> np.ndarray:
+    def moran_difference(gt_coords: np.ndarray, pred_coords: np.ndarray, cell_x_gene: np.ndarray, k: int, n_top: int = None, pred_expr: np.ndarray = None) -> np.ndarray:
         """
         Calculate the absolute difference in Moran's I per gene between ground truth
         and predicted coordinates across multiple runs.
 
         Args:
-            gt_coords: Ground truth coordinates of shape (C, 2).
-            pred_coords: Predicted coordinates across R runs of shape (R, C, 2).
-            cell_x_gene: Dense expression matrix of shape (C, G).
+            gt_coords: Ground truth spatial coordinates for cells or spots of shape (C, 2).
+            pred_coords: Predicted spatial coordinates across R runs of shape (R, C, 2).
+            cell_x_gene: Ground truth gene expression matrix for cells or spots of shape (C, G).
             k: Number of nearest neighbors for spatial weights.
             n_top: Number of top positively-autocorrelated genes to score (all if None).
+            pred_expr: Predicted gene expression matrices for spots or cells across R runs
+                of shape (R, C, G). If None, the ground truth `cell_x_gene` is used for all runs.
 
         Returns:
             Per-gene Moran's I absolute error of shape (R, G), with NaN for unscored genes.
@@ -771,7 +790,7 @@ class Metrics:
 
         results = np.full((len(pred_coords), len(gt_morans)), np.nan)
         if len(genes) > 0:
-            diffs = [np.abs(gt_morans[genes] - Metrics._morans_i(rc, cell_x_gene[:, genes], k)) for rc in pred_coords]
+            diffs = [np.abs(gt_morans[genes] - Metrics._morans_i(rc, (cell_x_gene if pred_expr is None else pred_expr[run])[:, genes], k)) for run, rc in enumerate(pred_coords)]
             results[:, genes] = np.stack(diffs)
         return results
 
@@ -819,7 +838,7 @@ class Metrics:
     def neighborhood_geometry(gt_coords: np.ndarray, pred_coords: np.ndarray, k: int, compare_fn) -> np.ndarray:
         """
         Evaluate local neighborhood preservation by comparing ground-truth and predicted
-        spatial arrangements of k-nearest neighbors via compare_fn.
+        spatial arrangements of a cell and its k-nearest neighbors via compare_fn.
 
         Only successfully placed cells are evaluated; dropped cells and runs with less
         than k placed cells return NaN.
@@ -828,7 +847,7 @@ class Metrics:
             gt_coords: Ground truth coordinates of shape (C, 2).
             pred_coords: Predicted coordinates across R runs of shape (R, C, 2).
             k: Number of nearest neighbors to evaluate per cell.
-            compare_fn: Function taking (true_offsets, pred_offsets) of shape (n, k, 2)
+            compare_fn: Function taking (true_offsets, pred_offsets) of shape (n, k + 1, 2)
                 and returning per-cell scores of shape (n,).
 
         Returns:
@@ -845,8 +864,9 @@ class Metrics:
                 continue
 
             nbrs = Metrics._knn(np.where(placed[r][:, None], gt_coords, np.nan), k)[idx]
-            true_off = gt_coords[nbrs] - gt_coords[idx][:, None, :]
-            pred_off = coords[nbrs] - coords[idx][:, None, :]
+            cells = np.concatenate([idx[:, None], nbrs], axis=1)
+            true_off = gt_coords[cells] - gt_coords[cells].mean(axis=1, keepdims=True)
+            pred_off = coords[cells] - coords[cells].mean(axis=1, keepdims=True)
             results[r, idx] = compare_fn(true_off, pred_off)
 
         return results
@@ -882,6 +902,37 @@ class Metrics:
                 pred_tree = BallTree(pred_subset)
                 pred_densities = (pred_tree.query_radius(pred_subset, r, count_only=True) - 1).astype(float)
                 results[run_idx, valid_cells] = compare_fn(gt_densities, pred_densities)
+
+        return results
+
+    def celltype_dispersion(gt_coords: np.ndarray, pred_coords: np.ndarray, cell_types: np.ndarray, ct_order, k: int = 5) -> np.ndarray:
+        """
+        Evaluate per-cell-type packing density relative to overall tissue density,
+        comparing predicted versus ground-truth density ratios to penalize unnatural
+        clumping or scattering while controlling for global tissue scaling.
+
+        Dropped cells are excluded, and types with at most k placed cells return NaN.
+
+        Args:
+            gt_coords: Ground truth coordinates of shape (C, 2).
+            pred_coords: Predicted coordinates of shape (R, C, 2).
+            cell_types: Cell type labels of shape (C,).
+            ct_order: Cell type ordering for output columns.
+            k: Number of nearest neighbors.
+
+        Returns:
+            Dispersion error per cell type of shape (R, T).
+        """
+        true_all = Metrics._mean_knn_distance(gt_coords, k)
+        results = np.full((len(pred_coords), len(ct_order)), np.nan)
+
+        for r, coords in enumerate(pred_coords):
+            pred_all = Metrics._mean_knn_distance(coords, k)
+            for t, cell_type in enumerate(ct_order):
+                in_type = cell_types == cell_type
+                ratio_true = Metrics._mean_knn_distance(gt_coords[in_type], k) / true_all
+                ratio_pred = Metrics._mean_knn_distance(coords[in_type], k) / pred_all
+                results[r, t] = np.abs(np.log(ratio_pred / ratio_true))
 
         return results
 
@@ -1235,6 +1286,7 @@ cell_x_spot_gt = sp.csr_matrix(
 if args.mode == "sc":
     gt_coords = sc_gt[c_idx].obsm['spatial']
 
+spot_coords = spot_gt[s_idx].obsm['spatial']
 dist_mtx_spot = scipy.spatial.distance.cdist(spot_gt[s_idx].obsm['spatial'], spot_gt[s_idx].obsm['spatial'], metric='euclidean')
 
 # ground truth (spot)
@@ -1345,6 +1397,9 @@ def build_tasks(cube: dict, suffix: str = "") -> dict:
 
         f"jsd-ct_s{suffix}": (Metrics.jensen_shannon_divergence, (ct_gt_abun, cube["ct_abun"])),
 
+        f"moran-spot_g{suffix}": (Metrics.moran_difference, (spot_coords, np.repeat(spot_coords[None], len(cube["g"]), axis=0), g_gt.T, 6, 50, cube["g"].transpose(0, 2, 1))),
+        f"dens-ae_s{suffix}"   : (Metrics.mae_gt, (cube["c"].sum(axis=1, keepdims=True), c_gt.sum(axis=0, keepdims=True), 0)),
+
         # repeated runs
         f"pear-rr_g{suffix}" : (Metrics.pearson_pairwise, (cube["g"], 1)),
         f"pear-rr_ct{suffix}": (Metrics.pearson_pairwise, (cube["ct"], 1)),
@@ -1399,12 +1454,14 @@ elif args.mode == "sc":
         "euc-rr-sc_c": (Metrics.spatial_consistency, (pred_coords,)),
         "moran_g": (Metrics.moran_difference, (gt_coords, pred_coords, cell_x_gene, 6, 50)),
         "coverage_c": (Metrics.coverage, (pred_coords,)),
+        "disp_ct": (Metrics.celltype_dispersion, (gt_coords, pred_coords, cell_types_array, ct_idx, 5)),
     })
 
     if has_gap_spots:
         tasks.update({
             "cosi-gap_g":  (Metrics.cosine_similarity, (g_gap_gt,  cubes["one_hot_gap"]["g"],  2)),
             "cosi-gap_ct": (Metrics.cosine_similarity, (ct_gap_gt, cubes["one_hot_gap"]["ct"], 2)),
+            "hits-gap_c":  (Metrics.hits, (cubes["one_hot_gap"]["c"], c_gap_gt, 1)),
         })
 
 
@@ -1440,7 +1497,7 @@ elif args.mode == "sc":
 
     for k in args.geometry_k_values:
         tasks.update({
-            f"nbr-off-{k}_c":  (Metrics.neighborhood_geometry, (gt_coords, pred_coords, k, Metrics._neighbor_offset_error)),
+            f"nbr-geo-{k}_c":  (Metrics.neighborhood_geometry, (gt_coords, pred_coords, k, Metrics._neighbor_geometry_similarity)),
             f"nbr-dir-{k}_c": (Metrics.neighborhood_geometry, (gt_coords, pred_coords, k, Metrics._direction_agreement)),
         })
 
