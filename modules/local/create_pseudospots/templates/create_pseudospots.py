@@ -21,8 +21,8 @@ import scipy
 from anndata import AnnData
 from scipy import sparse
 from scipy.sparse import issparse, csr_matrix, coo_matrix
-from scipy.spatial import cKDTree
-from matplotlib.patches import Rectangle, Circle
+from scipy.spatial import cKDTree, Delaunay
+from matplotlib.patches import Rectangle, Circle, Polygon
 from matplotlib.collections import PatchCollection
 from typing import Tuple, Literal
 
@@ -471,6 +471,86 @@ def create_visium_pseudospot_positions(adata: AnnData, spot_diameter: float = 55
 
     return pseudospot_positions
 
+def assign_to_gap_spots(coords: np.ndarray, centers: np.ndarray, spot_spacing: float, radius: float) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Find the gap spots of a Visium grid and the gap spot of every point. A gap spot is the triangle
+    between three adjacent spots minus the three circles of the spots. The triangles are the Delaunay
+    triangles of the spot centers whose three sides equal the spot spacing, so spots that are
+    missing (e.g. filtered out) or borders give no gap spot. A point is in a gap spot if it is inside
+    such a triangle and farther than `radius` from its three corners.
+
+    Args:
+        coords (np.ndarray): Point coordinates of shape (n, 2). Rows with NaN are never in a gap spot.
+        centers (np.ndarray): Centers of the Visium spots, shape (m, 2).
+        spot_spacing (float): Center-to-center distance of neighboring spots.
+        radius (float): Radius of the Visium spots.
+
+    Returns:
+        Tuple[np.ndarray, np.ndarray]:
+            - Index of the gap spot for every point, -1 for points in no gap spot.
+            - Corner coordinates of the gap spots, shape (n_gap_spots, 3, 2).
+    """
+    gap_index = np.full(len(coords), -1)
+    if len(centers) < 3:
+        return gap_index, np.empty((0, 3, 2))
+
+    tri = Delaunay(centers)
+    corners = centers[tri.simplices]
+    sides = np.linalg.norm(corners - np.roll(corners, 1, axis=1), axis=2)
+    is_gap = (np.abs(sides - spot_spacing) <= spot_spacing * 1e-3).all(axis=1)
+    gap_id = np.cumsum(is_gap) - 1
+
+    valid = ~np.isnan(coords).any(axis=1)
+    points = coords[valid]
+    found = tri.find_simplex(points)
+    simplex = np.maximum(found, 0)
+    outside_spots = (np.linalg.norm(points[:, None, :] - corners[simplex], axis=2) > radius).all(axis=1)
+
+    gap_index[valid] = np.where((found >= 0) & is_gap[simplex] & outside_spots, gap_id[simplex], -1)
+    return gap_index, corners[is_gap]
+
+def create_visium_gap_spot_positions(adata: AnnData, centers: np.ndarray, spot_diameter: float = 55.0, spot_spacing: float = 100.0) -> DataFrame:
+    """
+    Create the gap spots of a Visium grid, in the same format as `create_visium_pseudospot_positions`.
+    A gap spot is the area inside the triangle formed by three adjacent Visium spots of the spatial
+    data (`centers`) minus the three spots themselves.
+
+    Args:
+        adata (AnnData): AnnData object containing spatial coordinates [x, y]
+            in `adata.obsm['spatial']`.
+        centers (np.ndarray): Centers of the Visium spots that are part of the spatial data, shape (m, 2).
+        spot_diameter (float): The diameter of the circular Visium spots.
+        spot_spacing (float): Center-to-center distance between neighboring spots.
+
+    Returns:
+        DataFrame:
+            DataFrame containing gap spot metadata, empty if there are no gap spots. Includes:
+            - 'x', 'y': spatial coordinates of the gap spot center (centroid of the triangle)
+            - 'n_barcodes': number of cells in the gap spot
+            - 'ground_truth': list of cell barcodes in the gap spot
+            - 'x1', 'y1', 'x2', 'y2', 'x3', 'y3': coordinates of the three corners
+    """
+    gap_index, corners = assign_to_gap_spots(adata.obsm['spatial'], centers, spot_spacing, spot_diameter / 2.0)
+    if len(corners) == 0:
+        return DataFrame()
+
+    in_gap = gap_index >= 0
+    members = pd.Series(np.array(adata.obs_names)[in_gap]).groupby(gap_index[in_gap]).agg(list)
+    ground_truth = [members.get(i, []) for i in range(len(corners))]
+
+    gap_positions = DataFrame({
+        'x': corners[:, :, 0].mean(axis=1),
+        'y': corners[:, :, 1].mean(axis=1),
+        'ground_truth': ground_truth,
+        'n_barcodes': [len(cells) for cells in ground_truth],
+        'x1': corners[:, 0, 0], 'y1': corners[:, 0, 1],
+        'x2': corners[:, 1, 0], 'y2': corners[:, 1, 1],
+        'x3': corners[:, 2, 0], 'y3': corners[:, 2, 1],
+    })
+    gap_positions.index = [f"gapspot_{i + 1}" for i in range(len(gap_positions))]
+
+    return gap_positions
+
 def create_anndata_objects(adata: AnnData, pseudospot_positions: DataFrame, min_barcodes: int, max_barcodes: int) -> Tuple[AnnData, AnnData, AnnData, AnnData]:
     """
     This function creates single-cell and spatial AnnData inputs for mapping tools,
@@ -560,26 +640,33 @@ QC_CATEGORIES = [
     'in_spatial_data',
 ]
 
-def create_qc_table(adata: AnnData, pseudospot_positions: DataFrame, min_barcodes: int, max_barcodes: int) -> Tuple[DataFrame, pd.Series]:
+def get_qc_categories(has_gap_spots: bool) -> list:
+    """The QC categories, with 'in_gap_spot' only if the run has gap spots."""
+    return QC_CATEGORIES[:1] + ['in_gap_spot'] + QC_CATEGORIES[1:] if has_gap_spots else QC_CATEGORIES
+
+def create_qc_table(adata: AnnData, pseudospot_positions: DataFrame, min_barcodes: int, max_barcodes: int, gap_positions: DataFrame = None) -> Tuple[DataFrame, pd.Series]:
     """
     Summarize where the cells of the single cell dataset end up during the pseudospot creation.
     Every cell falls in exactly one category:
-    - not_in_spot: the cell is in no spot
+    - not_in_spot: the cell is in no spot or gap spot
     - in_spot_above_max_barcodes: the cell is in a spot that has more than max_barcodes cells
     - in_spot_below_min_barcodes: the cell is in a spot that has less than min_barcodes cells
     - in_spatial_data: the cell is in a spot that is part of the spatial data
+    - in_gap_spot: the cell is in a gap spot if gap spots exist
 
     Args:
         adata (AnnData): AnnData object containing all cells.
         pseudospot_positions (DataFrame): DataFrame containing pseudospot metadata with the columns 'n_barcodes' and 'ground_truth'.
         min_barcodes (int): Minimum number of cells/spots required for a pseudospot.
         max_barcodes (int): Maximum number of cells/spots allowed for a pseudospot.
+        gap_positions (DataFrame, optional): Gap spot metadata with the column 'ground_truth'.
 
     Returns:
         Tuple[DataFrame, pd.Series]:
             - DataFrame: Number and percentage of cells per category, including the total.
             - pd.Series: Category of each cell.
     """
+    has_gap_spots = gap_positions is not None and len(gap_positions) > 0
     categories = pd.Series('not_in_spot', index=adata.obs_names, dtype=object)
 
     n_barcodes = pseudospot_positions['n_barcodes']
@@ -592,7 +679,11 @@ def create_qc_table(adata: AnnData, pseudospot_positions: DataFrame, min_barcode
         cells = pseudospot_positions.loc[mask, 'ground_truth'].explode()
         categories[categories.index.intersection(cells)] = category
 
-    qc = categories.value_counts().reindex(QC_CATEGORIES, fill_value=0).rename_axis('category').reset_index(name='n_cells')
+    if has_gap_spots:
+        cells = gap_positions['ground_truth'].explode().dropna()
+        categories[categories.index.intersection(cells)] = 'in_gap_spot'
+
+    qc = categories.value_counts().reindex(get_qc_categories(has_gap_spots), fill_value=0).rename_axis('category').reset_index(name='n_cells')
     qc = pd.concat([qc, DataFrame({'category': ['total'], 'n_cells': [adata.n_obs]})], ignore_index=True)
     qc['pct_cells'] = (qc['n_cells'] / adata.n_obs * 100).round(2)
 
@@ -661,7 +752,30 @@ def plot_pseudospots(adata: AnnData, x_chunk_size: int,  y_chunk_size: int, pref
 
             plt.close()
 
-def add_pseudospot_patches(ax: plt.Axes, positions: DataFrame, method: Literal["grid", "visium"], grid_spacing: int = None, spot_diameter: float = None) -> Tuple[float, float]:
+
+def gap_spot_outline(corners: np.ndarray, radius: float, n_arc: int = 12) -> np.ndarray:
+    """
+    Outline of a gap spot: the triangle between three adjacent Visium spots minus the three
+    circles of the spots. Three straight edges joined by three circular arcs around the corners.
+
+    Args:
+        corners (np.ndarray): Corner coordinates of the triangle, shape (3, 2).
+        radius (float): Radius of the Visium spots.
+        n_arc (int): Number of points per arc.
+
+    Returns:
+        np.ndarray: Points of the outline in drawing order, shape (3 * n_arc, 2).
+    """
+    outline = []
+    for i in range(3):
+        corner, previous, following = corners[i], corners[i - 1], corners[(i + 1) % 3]
+        start = np.arctan2(*(previous - corner)[::-1])
+        end = np.arctan2(*(following - corner)[::-1])
+        angles = start + ((end - start + np.pi) % (2 * np.pi) - np.pi) * np.linspace(0, 1, n_arc)
+        outline.append(corner + radius * np.column_stack([np.cos(angles), np.sin(angles)]))
+    return np.concatenate(outline)
+
+def add_pseudospot_patches(ax: plt.Axes, positions: DataFrame, method: Literal["grid", "visium"], grid_spacing: int = None, spot_diameter: float = None, gap_positions: DataFrame = None) -> Tuple[float, float]:
     """
     Add the pseudospot boundaries (squares for grid, circles for Visium) to a plot.
 
@@ -671,6 +785,8 @@ def add_pseudospot_patches(ax: plt.Axes, positions: DataFrame, method: Literal["
         method (str): The method used to generate pseudospot assignments.
         grid_spacing (int, optional): Spacing of the grid spot centers. Required for method 'grid'.
         spot_diameter (int, optional): Spacing of the visium spot centers. Required for method 'visium'.
+        gap_positions (DataFrame, optional): Gap spot metadata with the corner coordinates 'x1' to 'y3'. If given, the
+                                             triangles around the gap spots are drawn (dotted) below the spots.
 
     Returns:
         Tuple[float, float]: Half size of a pseudospot and padding for the axis limits.
@@ -688,6 +804,12 @@ def add_pseudospot_patches(ax: plt.Axes, positions: DataFrame, method: Literal["
         patches = [Circle((x, y), half_size) for x, y in zip(xs, ys)]
         pad = half_size * 0.25
 
+    if gap_positions is not None and len(gap_positions) > 0:
+        corners = gap_positions[['x1', 'y1', 'x2', 'y2', 'x3', 'y3']].to_numpy(dtype=float).reshape(-1, 3, 2)
+        ax.add_collection(PatchCollection(
+            [Polygon(gap_spot_outline(triangle, half_size), closed=True) for triangle in corners],
+            facecolors='none', edgecolors='crimson', linewidths=1.0, zorder=3
+        ))
     ax.add_collection(PatchCollection(
         patches, facecolors='none', edgecolors='black', linewidths=0.3, alpha=0.5
     ))
@@ -737,7 +859,7 @@ def plot_pseudospots_sc(adata: AnnData, method: Literal["grid", "visium"], prefi
     plt.savefig(f"{prefix}_{method}.png", dpi=300, bbox_inches='tight')
     plt.close()
 
-def plot_unmapped_cells(adata: AnnData, categories: pd.Series, positions: DataFrame, method: Literal["grid", "visium"], prefix: str, grid_spacing: int = None, spot_diameter: float = None):
+def plot_unmapped_cells(adata: AnnData, categories: pd.Series, positions: DataFrame, method: Literal["grid", "visium"], prefix: str, grid_spacing: int = None, spot_diameter: float = None, gap_positions: DataFrame = None) -> None:
     """
     Plot all cells colored by their QC category together with the pseudospots of the spatial data,
     to show which cells are not part of the spatial data and why.
@@ -750,6 +872,7 @@ def plot_unmapped_cells(adata: AnnData, categories: pd.Series, positions: DataFr
         prefix (str): Unique prefix for the data.
         grid_spacing (int, optional): Spacing of the grid spot centers. Required for method 'grid'.
         spot_diameter (int, optional): Spacing of the visium spot centers. Required for method 'visium'.
+        gap_positions (DataFrame, optional): Gap spot metadata. If given, the gap spots are drawn and the cells in them get their own color.
 
     Returns:
         None: The function produces and saves plots.
@@ -758,16 +881,18 @@ def plot_unmapped_cells(adata: AnnData, categories: pd.Series, positions: DataFr
     x_range = coords[:, 0].max() - coords[:, 0].min()
     y_range = coords[:, 1].max() - coords[:, 1].min()
     dot_size = np.clip((x_range * y_range / adata.shape[0]) * 0.5, 0.1, 20.0)
+    has_gap_spots = gap_positions is not None and len(gap_positions) > 0
 
     colors = {
         'not_in_spot': 'tab:orange',
         'in_spot_above_max_barcodes': 'tab:purple',
         'in_spot_below_min_barcodes': 'tab:blue',
         'in_spatial_data': 'lightgrey',
+        'in_gap_spot': 'tab:green',
     }
 
     fig, ax = plt.subplots(figsize=(10, 10))
-    for category in QC_CATEGORIES:
+    for category in get_qc_categories(has_gap_spots):
         mask = (categories.loc[adata.obs_names] == category).values
         ax.scatter(
             coords[mask, 0], coords[mask, 1],
@@ -775,7 +900,7 @@ def plot_unmapped_cells(adata: AnnData, categories: pd.Series, positions: DataFr
             label=f"{category} ({mask.sum()})"
         )
 
-    add_pseudospot_patches(ax, positions, method, grid_spacing=grid_spacing, spot_diameter=spot_diameter)
+    add_pseudospot_patches(ax, positions, method, grid_spacing=grid_spacing, spot_diameter=spot_diameter, gap_positions=gap_positions)
 
     ax.set_aspect('equal')
     ax.set_xlabel("x")
@@ -943,7 +1068,11 @@ else:
 
     adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
 
-    qc, qc_categories = create_qc_table(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
+    gap_positions = None
+    if args.method == "visium":
+        gap_positions = create_visium_gap_spot_positions(adata, adata_ps_gt.obsm['spatial'], spot_diameter=args.spot_diameter, spot_spacing=args.spacing)
+
+    qc, qc_categories = create_qc_table(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes, gap_positions=gap_positions)
 
     if args.aggregation == "rarify":
 
@@ -1001,6 +1130,11 @@ else:
         sc_gt = adata.copy()
         sc_gt.obs["pseudospot"] = adata_gt.obs["pseudospot"].reindex(adata.obs_names)
         sc_gt.uns = adata_gt.uns
+        if gap_positions is not None and len(gap_positions) > 0:
+            gap_of_cell = gap_positions['ground_truth'].explode().dropna()
+            gap_of_cell = pd.Series(gap_of_cell.index, index=gap_of_cell.values)
+            sc_gt.obs["gap_spot"] = gap_of_cell.reindex(sc_gt.obs_names)
+            sc_gt.uns["gap_spot_positions"] = gap_positions.drop(columns="ground_truth")
     else:
         sc_gt = adata_gt
 
@@ -1016,20 +1150,18 @@ else:
 
     elif args.method in ["grid", "visium"]:
         max_dist = args.spacing / 2 if args.method == "grid" else args.spot_diameter / 2
-        metric = 'chebyshev' if args.method == "grid" else 'euclidean'
         plot_kwargs = {'grid_spacing': args.spacing} if args.method == "grid" else {'spot_diameter': args.spot_diameter}
 
         pseudospot_csv = pd.DataFrame({
             'x': adata_ps_gt.obsm['spatial'][:, 0],
             'y': adata_ps_gt.obsm['spatial'][:, 1],
             'max_dist': max_dist,
-            'distance_metric': metric
         }, index=adata_ps_gt.obs_names)
         pseudospot_csv.index.name = 'pseudospot'
         pseudospot_csv.to_csv(f"{args.prefix}_pseudospots.csv")
 
         plot_pseudospots_sc(adata_gt, method=args.method, prefix=args.prefix, **plot_kwargs)
-        plot_unmapped_cells(adata, qc_categories, positions=pseudospot_csv, method=args.method, prefix=args.prefix, **plot_kwargs)
+        plot_unmapped_cells(adata, qc_categories, positions=pseudospot_csv, method=args.method, prefix=args.prefix, gap_positions=gap_positions, **plot_kwargs)
 
     plot_n_cells_per_pseudospot(pseudospot_positions,min_barcodes=args.min_barcodes,max_barcodes=args.max_barcodes,prefix=args.prefix)
 
