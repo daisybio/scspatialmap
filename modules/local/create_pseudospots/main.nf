@@ -15,7 +15,6 @@ process CREATE_PSEUDOSPOTS {
     tuple val(meta), path("*_gt.h5ad")     , emit: gt
     tuple val(meta), path("*_sc.h5ad")     , emit: sc
     tuple val(meta), path("*_sp.h5ad")     , emit: sp
-    tuple val(meta), path("*_pseudospots.csv"), emit: pseudospots, optional: true
     tuple val(meta), path("*_qc.csv")      , emit: qc
     tuple val(meta), path("*.png")         , emit: png
     path("versions.yml")                   , emit: versions
@@ -34,7 +33,6 @@ process CREATE_PSEUDOSPOTS {
     touch ${prefix}_gt.h5ad
     touch ${prefix}_sc.h5ad
     touch ${prefix}_sp.h5ad
-    touch ${prefix}_pseudospots.csv
     touch ${prefix}_qc.csv
     touch ${prefix}.png
 

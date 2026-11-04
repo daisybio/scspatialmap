@@ -43,7 +43,6 @@ class Arguments:
         self.type         = "${type}"
 
         self.method       = "${method}"
-        self.pseudospots  = "${pseudospots}"
         self.ground_truth = "${ground_truth}"
 
         self.allowed_types = {"sc", "spot"}
@@ -51,7 +50,6 @@ class Arguments:
 
         self.path_vars ={
             "predictions",
-            "pseudospots",
             "ground_truth",
 
         }
@@ -312,12 +310,12 @@ methods = Methods()
 qc_rows = []
 
 if args.type == 'sc':
-    pseudospots     = pd.read_csv(args.pseudospots, index_col='pseudospot')
+    ground_truth    = ad.read_h5ad(args.ground_truth, backed="r")
+    pseudospots     = ground_truth.uns['spots']
     centers         = pseudospots[['x', 'y']].values
     spot_names      = pseudospots.index.tolist()
-    max_dist        = pseudospots['max_dist'].iloc[0]
+    max_dist        = ground_truth.uns['spot_geometry']['max_dist']
     distance_metric = "chebyshev" if args.method == "grid" else "euclidean"
-    ground_truth    = ad.read_h5ad(args.ground_truth, backed="r")
     gt_total        = ground_truth.n_obs
     gap_table  = ground_truth.uns.get("gap_spot_positions")
 

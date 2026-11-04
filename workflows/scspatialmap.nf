@@ -54,7 +54,6 @@ workflow SCSPATIALMAP {
         ch_gt = CREATE_PSEUDOSPOTS.out.gt
 
         ch_tools = CREATE_PSEUDOSPOTS.out.sc.join(CREATE_PSEUDOSPOTS.out.sp)
-        ch_pseudospots = CREATE_PSEUDOSPOTS.out.pseudospots
 
         ch_versions = ch_versions.mix(CREATE_PSEUDOSPOTS.out.versions)
     }
@@ -100,10 +99,9 @@ workflow SCSPATIALMAP {
 
             // add one-hot encoded assignments
             ch_assign_spot = ch_cell_x_spot
-                .map { meta, tool, pred -> [meta, pred, tool, []] }
                 .combine(Channel.fromList(params.assignment_methods.split(',') as List))
-                .map { meta, predictions, tool, pseudospots, method ->
-                   [meta, predictions, "${tool}-${method}", pseudospots, [], method]
+                .map { meta, tool, predictions, method ->
+                   [meta, predictions, "${tool}-${method}", [], method]
                 }
             ASSIGN_SPOT(ch_assign_spot,'spot')
             ch_spot = ASSIGN_SPOT.out.predictions
@@ -134,8 +132,8 @@ workflow SCSPATIALMAP {
 
                 // add one-hot encoded assignments
                 ch_assign_sc = ch_positions
-                    .combine(ch_pseudospots.join(ch_get_reference), by: 0)
-                    .map { meta, tool, pred, pseudospots, gt -> [ meta, pred, "${tool}-${params.method}", pseudospots, gt, params.method ] }
+                    .combine(ch_gt, by: 0)
+                    .map { meta, tool, pred, gt -> [ meta, pred, "${tool}-${params.method}", gt, params.method ] }
                 ASSIGN_SC(ch_assign_sc,'sc')
                 ch_sc = ASSIGN_SC.out.predictions
 

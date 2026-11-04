@@ -666,8 +666,9 @@ def create_ground_truth(adata: AnnData, pseudospot_positions: DataFrame, spot_na
             Gap spot metadata with the columns 'x', 'y' and 'ground_truth'. Only given for Visium.
 
         spot_geometry (dict, optional):
-            Parameters of the spot layout (method, spacing, diameter), stored for the tools that
-            place predicted coordinates into spots.
+            Parameters of the spot layout (method, spacing, diameter and 'max_dist', the largest
+            distance of a cell from its spot centre), stored for the assignment of predicted
+            coordinates to spots.
 
     Returns:
         AnnData:
@@ -1199,8 +1200,8 @@ else:
 
     spot_geometry = {
         "method": args.method,
-        **({"spacing": args.spacing} if args.method in ["grid", "visium"] else {}),
-        **({"spot_diameter": args.spot_diameter} if args.method == "visium" else {}),
+        **({"spacing": args.spacing, "max_dist": args.spacing / 2} if args.method == "grid" else {}),
+        **({"spacing": args.spacing, "spot_diameter": args.spot_diameter, "max_dist": args.spot_diameter / 2} if args.method == "visium" else {}),
     }
     gt = create_ground_truth(adata, pseudospot_positions, spot_names, spot_membership, gap_positions=gap_positions, spot_geometry=spot_geometry)
 
@@ -1214,19 +1215,10 @@ else:
         plot_pseudospots(gt[in_spot],x_chunk_size=args.x_chunk_size,y_chunk_size=args.y_chunk_size,prefix=args.prefix)
 
     elif args.method in ["grid", "visium"]:
-        max_dist = args.spacing / 2 if args.method == "grid" else args.spot_diameter / 2
         plot_kwargs = {'grid_spacing': args.spacing} if args.method == "grid" else {'spot_diameter': args.spot_diameter}
 
-        pseudospot_csv = pd.DataFrame({
-            'x': adata_sp.obsm['spatial'][:, 0],
-            'y': adata_sp.obsm['spatial'][:, 1],
-            'max_dist': max_dist,
-        }, index=adata_sp.obs_names)
-        pseudospot_csv.index.name = 'pseudospot'
-        pseudospot_csv.to_csv(f"{args.prefix}_pseudospots.csv")
-
         plot_pseudospots_sc(gt[in_spot], method=args.method, prefix=args.prefix, **plot_kwargs)
-        plot_unmapped_cells(adata, qc_categories, positions=pseudospot_csv, method=args.method, prefix=args.prefix, gap_positions=gap_positions, **plot_kwargs)
+        plot_unmapped_cells(adata, qc_categories, positions=gt.uns['spots'], method=args.method, prefix=args.prefix, gap_positions=gap_positions, **plot_kwargs)
 
     plot_n_cells_per_pseudospot(pseudospot_positions,min_barcodes=args.min_barcodes,max_barcodes=args.max_barcodes,prefix=args.prefix)
 

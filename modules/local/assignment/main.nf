@@ -8,7 +8,7 @@ process ASSIGNMENT {
         'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:c999883a7ab1248b' }"
 
     input:
-    tuple val(meta), path(predictions), val(tool), path(pseudospots), path(ground_truth), val(method)
+    tuple val(meta), path(predictions), val(tool), path(ground_truth), val(method)
     val(type)
 
     output:
