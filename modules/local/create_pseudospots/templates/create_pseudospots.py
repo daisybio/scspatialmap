@@ -146,8 +146,7 @@ class Arguments:
 
     def creat_output_dirs(self) -> None:
         outputs = {
-            "sc_gt": "sc_gt.h5ad",
-            "spot_gt": "spot_gt.h5ad",
+            "gt": "gt.h5ad",
             "sc": "sc.h5ad",
             "sp": "sp.h5ad",
             "qc": "qc.csv",
@@ -551,87 +550,152 @@ def create_visium_gap_spot_positions(adata: AnnData, centers: np.ndarray, spot_d
 
     return gap_positions
 
-def create_anndata_objects(adata: AnnData, pseudospot_positions: DataFrame, min_barcodes: int, max_barcodes: int) -> Tuple[AnnData, AnnData, AnnData, AnnData]:
+def get_membership(adata: AnnData, spots: DataFrame, categories: list) -> pd.Categorical:
     """
-    This function creates single-cell and spatial AnnData inputs for mapping tools,
-    along with ground-truth AnnData objects derived from pseudospots. It filters
-    cells based on pseudospot size constraints, assigns cells to pseudospots as well
-    as aggregates gene expression (sum) and cell-type composition per pseudospot.
+    Assign every cell to the spot it lies in. The assignment is computed once here and every other
+    object (one-hot matrices, spot sums, ground truth columns) is derived from it.
 
     Args:
         adata (AnnData):
-            Input single-cell AnnData object containing gene expression data, spatial
-            coordinates ([x, y] in `.obsm["spatial"]`), and cell annotations (in `.obs["cell_type"]`).
+            Input single-cell AnnData object. Only the cell names (`adata.obs_names`) are used.
 
-        pseudospot_positions (pd.DataFrame):
-            DataFrame containing pseudospot metadata. Must include:
-            - 'x', 'y': spatial coordinates of each pseudospot
-            - 'n_barcodes': number of cells/spots per pseudospot
-            - 'ground_truth': list of cell/spot barcodes assigned to each pseudospot
+        spots (pd.DataFrame):
+            DataFrame with one row per spot (index = spot name) and the column 'ground_truth', the
+            list of cells in the spot. Can be the kept pseudospots or the gap spots.
 
-        min_barcodes (int):
-            Minimum number of cells/spots required for a pseudospot.
-
-        max_barcodes (int):
-            Maximum number of cells/spots allowed for a pseudospot.
+        categories (list):
+            Spot names that define the order of the categories (and with it the column order of
+            the one-hot matrix).
 
     Returns:
-        Tuple[AnnData, AnnData, AnnData, AnnData]:
+        pd.Categorical:
+            One entry per cell in the order of `adata.obs_names`: the name of its spot or NaN
+            (code -1) if the cell is in none of the spots.
+    """
+    cell_spot = spots["ground_truth"].explode().dropna()
+    cell_spot = pd.Series(cell_spot.index, index=cell_spot.values)
+    cell_spot = cell_spot[~cell_spot.index.duplicated(keep="last")]
+
+    return pd.Categorical(cell_spot.reindex(adata.obs_names), categories=categories)
+
+def get_one_hot(membership: pd.Categorical) -> csr_matrix:
+    """
+    Convert the spot membership of the cells into a one-hot matrix.
+
+    Args:
+        membership (pd.Categorical):
+            Spot of every cell as returned by `get_membership`.
+
+    Returns:
+        csr_matrix:
+            Sparse (cells x spots) matrix with a 1 where the cell is in the spot. Cells that are in
+            no spot have an all-zero row.
+    """
+    cells = np.flatnonzero(membership.codes >= 0)
+
+    return csr_matrix(
+        (np.ones(len(cells), dtype=np.float32), (cells, membership.codes[cells])),
+        shape=(len(membership), len(membership.categories))
+    )
+
+def create_input_objects(adata: AnnData, one_hot: csr_matrix, pseudospot_positions: DataFrame, spot_names: list) -> Tuple[AnnData, AnnData]:
+    """
+    This function creates the single-cell and spatial AnnData inputs for the mapping tools. The
+    single-cell input contains the cells that lie in a kept spot and the spatial input contains
+    the summed gene expression of the cells of each spot (a sparse product with the one-hot matrix).
+
+    Args:
+        adata (AnnData):
+            Input single-cell AnnData object containing gene expression data (sparse) and cell
+            annotations (in `.obs["cell_type"]`).
+
+        one_hot (csr_matrix):
+            One-hot matrix (cells x kept spots) as returned by `get_one_hot`.
+
+        pseudospot_positions (pd.DataFrame):
+            DataFrame containing pseudospot metadata with the spatial coordinates 'x', 'y'.
+
+        spot_names (list):
+            Names of the kept spots in the column order of `one_hot`.
+
+    Returns:
+        Tuple[AnnData, AnnData]:
             A tuple containing:
             - adata_sc (AnnData): Single-cell count matrix for mapping tools.
             - adata_sp (AnnData): Spatial count matrix for mapping tools with spatial coordinates in `.obsm["spatial"]`.
-            - adata_gt (AnnData): Ground truth at single-cell level.
-            - adata_ps_gt (AnnData): Ground truth at pseudospot level.
     """
+    in_spot = np.asarray(one_hot.sum(axis=1)).ravel() > 0
 
-    # cell/spot ground truth
-    assigned_cells = pseudospot_positions.loc[(pseudospot_positions['n_barcodes'] >= min_barcodes) & (pseudospot_positions['n_barcodes'] <= max_barcodes), 'ground_truth'].explode().tolist()
-    adata_gt = adata[adata.obs_names.isin(assigned_cells)].copy()
-
-    for pseudospot_name, row in pseudospot_positions.iterrows():
-        if row['n_barcodes'] >= min_barcodes and row['n_barcodes'] <= max_barcodes:
-            for cell in row['ground_truth']:
-                if cell in adata_gt.obs_names:
-                    adata_gt.obs.loc[cell, 'pseudospot'] = pseudospot_name
-
-
-    adata_gt.uns['pseudospot_positions'] = pseudospot_positions[['x', 'y', 'n_barcodes']]
-
-    # pseudospot ground truth
-    df = pd.concat([adata_gt.to_df(), adata_gt.obs], axis=1)
-
-    cell_type_props = df.groupby(['pseudospot', 'cell_type'], observed=False).size().unstack(fill_value=0)
-
-    gene_cols = df.columns.difference(['cell_type', 'pseudospot'])
-    gene_sums = df.groupby('pseudospot')[gene_cols].sum()
-
-    adata_ps_gt  = ad.AnnData(
-        X=csr_matrix(gene_sums.values),
-        obs=cell_type_props.loc[gene_sums.index]
-    )
-
-    adata_ps_gt.var_names = gene_sums.columns
-
-    adata_ps_gt.obsm['spatial'] = pseudospot_positions.loc[adata_ps_gt.obs_names, ['x', 'y']].values
-    adata_ps_gt.obs['list_of_barcodes'] = pseudospot_positions.loc[adata_ps_gt.obs_names, 'ground_truth'].apply(lambda x: ','.join(x))
-    adata_ps_gt.uns['barcode_positions'] = DataFrame(adata.obsm['spatial'], index=adata.obs_names, columns=['x', 'y'])
-    adata_ps_gt.uns['barcode_positions'].index.name = 'barcode'
-
-    # create single cell and spatial data
     adata_sc = ad.AnnData(
-        X=adata_gt.X.copy(),
-        obs=adata_gt.obs[["cell_type"]].copy(),
-        var=pd.DataFrame(index=adata_gt.var_names)
+        X=adata.X[in_spot].copy(),
+        obs=adata.obs.loc[in_spot, ["cell_type"]].copy(),
+        var=pd.DataFrame(index=adata.var_names)
     )
 
     adata_sp = ad.AnnData(
-        X=adata_ps_gt.X.copy(),
-        obs=pd.DataFrame(index=adata_ps_gt.obs_names),
-        var=pd.DataFrame(index=adata_ps_gt.var_names),
-        obsm={'spatial': adata_ps_gt.obsm['spatial'].copy()}
+        X=csr_matrix(one_hot.T @ adata.X).astype(adata.X.dtype),
+        obs=pd.DataFrame(index=spot_names),
+        var=pd.DataFrame(index=adata.var_names),
+        obsm={'spatial': pseudospot_positions.loc[spot_names, ['x', 'y']].values}
     )
 
-    return adata_sc, adata_sp, adata_gt, adata_ps_gt
+    return adata_sc, adata_sp
+
+def create_ground_truth(adata: AnnData, pseudospot_positions: DataFrame, spot_names: list, spot_membership: pd.Categorical, gap_positions: DataFrame = None, spot_geometry: dict = None) -> AnnData:
+    """
+    This function creates the ground truth, one AnnData object with all cells of the input. It
+    keeps the original counts in `.X` and adds the spot of every cell, so that the ground truth
+    at spot level can be derived from it and does not depend on the mapping tool.
+
+    Args:
+        adata (AnnData):
+            Input single-cell AnnData object containing the counts, the spatial coordinates
+            ([x, y] in `.obsm["spatial"]`) and the cell annotations (in `.obs["cell_type"]`).
+
+        pseudospot_positions (pd.DataFrame):
+            DataFrame containing the metadata of all pseudospots, also of the ones that were
+            filtered out by the number of cells.
+
+        spot_names (list):
+            Names of the kept spots in the column order of the one-hot matrix.
+
+        spot_membership (pd.Categorical):
+            Spot of every cell as returned by `get_membership`.
+
+        gap_positions (pd.DataFrame, optional):
+            Gap spot metadata with the columns 'x', 'y' and 'ground_truth'. Only given for Visium.
+
+        spot_geometry (dict, optional):
+            Parameters of the spot layout (method, spacing, diameter), stored for the tools that
+            place predicted coordinates into spots.
+
+    Returns:
+        AnnData:
+            Ground truth with:
+            - `.obs['pseudospot']`: spot of the cell (NaN if the cell is in no kept spot)
+            - `.obsm['one_hot']`: sparse (cells x kept spots) one-hot matrix
+            - `.uns['spots']`: kept spots (x, y, n_barcodes) in the column order of `one_hot`
+            - `.uns['pseudospot_positions']`: all pseudospots including the filtered ones
+            - `.obs['gap_spot']`, `.obsm['one_hot_gap']`, `.uns['gap_spot_positions']`: the same for the gap spots (Visium)
+            - `.uns['spot_geometry']`: parameters of the spot layout
+    """
+    gt = adata.copy()
+
+    gt.obs['pseudospot'] = spot_membership.astype(object)
+    gt.obsm['one_hot'] = get_one_hot(spot_membership)
+    gt.uns['spots'] = pseudospot_positions.loc[spot_names, ['x', 'y', 'n_barcodes']]
+    gt.uns['pseudospot_positions'] = pseudospot_positions[['x', 'y', 'n_barcodes']]
+
+    if gap_positions is not None and len(gap_positions) > 0:
+        gap_membership = get_membership(adata, gap_positions, list(gap_positions.index))
+        gt.obs['gap_spot'] = gap_membership.astype(object)
+        gt.obsm['one_hot_gap'] = get_one_hot(gap_membership)
+        gt.uns['gap_spot_positions'] = gap_positions.drop(columns='ground_truth')
+
+    if spot_geometry:
+        gt.uns['spot_geometry'] = spot_geometry
+
+    return gt
 
 QC_CATEGORIES = [
     'not_in_spot',
@@ -1066,11 +1130,16 @@ else:
         ]
         pseudospot_positions = df
 
-    adata_sc, adata_sp, adata_gt, adata_ps_gt = create_anndata_objects(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes)
+    kept_spots = pseudospot_positions[(pseudospot_positions['n_barcodes'] >= args.min_barcodes) & (pseudospot_positions['n_barcodes'] <= args.max_barcodes)]
+    spot_names = sorted(kept_spots.index)
+    spot_membership = get_membership(adata, kept_spots, spot_names)
+    in_spot = spot_membership.codes >= 0
+
+    adata_sc, adata_sp = create_input_objects(adata, get_one_hot(spot_membership), pseudospot_positions, spot_names)
 
     gap_positions = None
     if args.method == "visium":
-        gap_positions = create_visium_gap_spot_positions(adata, adata_ps_gt.obsm['spatial'], spot_diameter=args.spot_diameter, spot_spacing=args.spacing)
+        gap_positions = create_visium_gap_spot_positions(adata, adata_sp.obsm['spatial'], spot_diameter=args.spot_diameter, spot_spacing=args.spacing)
 
     qc, qc_categories = create_qc_table(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes, gap_positions=gap_positions)
 
@@ -1127,40 +1196,36 @@ else:
             obs=adata.obs[["cell_type"]].copy(),
             var=pd.DataFrame(index=adata.var_names)
         )
-        sc_gt = adata.copy()
-        sc_gt.obs["pseudospot"] = adata_gt.obs["pseudospot"].reindex(adata.obs_names)
-        sc_gt.uns = adata_gt.uns
-        if gap_positions is not None and len(gap_positions) > 0:
-            gap_of_cell = gap_positions['ground_truth'].explode().dropna()
-            gap_of_cell = pd.Series(gap_of_cell.index, index=gap_of_cell.values)
-            sc_gt.obs["gap_spot"] = gap_of_cell.reindex(sc_gt.obs_names)
-            sc_gt.uns["gap_spot_positions"] = gap_positions.drop(columns="ground_truth")
-    else:
-        sc_gt = adata_gt
 
-    sc_gt.write_h5ad(args.sc_gt, compression="gzip")
-    adata_ps_gt.write_h5ad(args.spot_gt, compression="gzip")
+    spot_geometry = {
+        "method": args.method,
+        **({"spacing": args.spacing} if args.method in ["grid", "visium"] else {}),
+        **({"spot_diameter": args.spot_diameter} if args.method == "visium" else {}),
+    }
+    gt = create_ground_truth(adata, pseudospot_positions, spot_names, spot_membership, gap_positions=gap_positions, spot_geometry=spot_geometry)
+
+    gt.write_h5ad(args.gt, compression="gzip")
     adata_sc.write_h5ad(args.sc, compression="gzip")
     adata_sp.write_h5ad(args.sp, compression="gzip")
     qc.to_csv(args.qc, index=False)
 
     # plotting
     if args.method == "chunk":
-        plot_pseudospots(adata_gt,x_chunk_size=args.x_chunk_size,y_chunk_size=args.y_chunk_size,prefix=args.prefix)
+        plot_pseudospots(gt[in_spot],x_chunk_size=args.x_chunk_size,y_chunk_size=args.y_chunk_size,prefix=args.prefix)
 
     elif args.method in ["grid", "visium"]:
         max_dist = args.spacing / 2 if args.method == "grid" else args.spot_diameter / 2
         plot_kwargs = {'grid_spacing': args.spacing} if args.method == "grid" else {'spot_diameter': args.spot_diameter}
 
         pseudospot_csv = pd.DataFrame({
-            'x': adata_ps_gt.obsm['spatial'][:, 0],
-            'y': adata_ps_gt.obsm['spatial'][:, 1],
+            'x': adata_sp.obsm['spatial'][:, 0],
+            'y': adata_sp.obsm['spatial'][:, 1],
             'max_dist': max_dist,
-        }, index=adata_ps_gt.obs_names)
+        }, index=adata_sp.obs_names)
         pseudospot_csv.index.name = 'pseudospot'
         pseudospot_csv.to_csv(f"{args.prefix}_pseudospots.csv")
 
-        plot_pseudospots_sc(adata_gt, method=args.method, prefix=args.prefix, **plot_kwargs)
+        plot_pseudospots_sc(gt[in_spot], method=args.method, prefix=args.prefix, **plot_kwargs)
         plot_unmapped_cells(adata, qc_categories, positions=pseudospot_csv, method=args.method, prefix=args.prefix, gap_positions=gap_positions, **plot_kwargs)
 
     plot_n_cells_per_pseudospot(pseudospot_positions,min_barcodes=args.min_barcodes,max_barcodes=args.max_barcodes,prefix=args.prefix)

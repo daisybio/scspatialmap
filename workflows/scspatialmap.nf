@@ -51,7 +51,7 @@ workflow SCSPATIALMAP {
             [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes, params.spacing, params.spot_diameter, params.aggregation, params.seq_depth_ratio, params.random_pseudospots, params.tool]
         )
 
-        ch_input_metrics = CREATE_PSEUDOSPOTS.out.sc_gt.join(CREATE_PSEUDOSPOTS.out.spot_gt)
+        ch_gt = CREATE_PSEUDOSPOTS.out.gt
 
         ch_tools = CREATE_PSEUDOSPOTS.out.sc.join(CREATE_PSEUDOSPOTS.out.sp)
         ch_pseudospots = CREATE_PSEUDOSPOTS.out.pseudospots
@@ -78,7 +78,7 @@ workflow SCSPATIALMAP {
 
             // add references gt and random
             if (params.mode == 'bench') {
-                ch_get_reference = ch_input_metrics.map{ meta, _sc_gt, spot_gt -> [ meta, spot_gt ]}
+                ch_get_reference = ch_gt
                 RANDOM_ASSIGNMENT_SPOT(ch_get_reference, ["random-assignment", true, selected_seeds])
                 RANDOM_PROBABILITIES_SPOT(ch_get_reference, ["random-probs", true, selected_seeds])
                 RANDOM_ASSIGNMENT_DROP_SPOT(ch_get_reference, ["random-assignment-drop", true, selected_seeds])
@@ -119,7 +119,7 @@ workflow SCSPATIALMAP {
 
             if (params.mode == 'bench') {
                 // add references gt and random
-                ch_get_reference = ch_input_metrics.map{ meta, sc_gt, _spot_gt -> [ meta, sc_gt ]}
+                ch_get_reference = ch_gt
                 RANDOM_UNIFORM_SC(ch_get_reference, ["random-uniform", false, selected_seeds])
                 RANDOM_SHUFFLE_SC(ch_get_reference, ["random-shuffle", false, selected_seeds])
                 RANDOM_UNIFORM_DROP_SC(ch_get_reference, ["random-uniform-drop", false, selected_seeds])
@@ -135,7 +135,7 @@ workflow SCSPATIALMAP {
                 // add one-hot encoded assignments
                 ch_assign_sc = ch_positions
                     .combine(ch_pseudospots.join(ch_get_reference), by: 0)
-                    .map { meta, tool, pred, pseudospots, sc_gt -> [ meta, pred, "${tool}-${params.method}", pseudospots, sc_gt, params.method ] }
+                    .map { meta, tool, pred, pseudospots, gt -> [ meta, pred, "${tool}-${params.method}", pseudospots, gt, params.method ] }
                 ASSIGN_SC(ch_assign_sc,'sc')
                 ch_sc = ASSIGN_SC.out.predictions
 
@@ -155,9 +155,9 @@ workflow SCSPATIALMAP {
     if(params.mode == 'bench'){
         if(params.tool == 'spot') {
             ch_input_metrics = ch_spot
-                .combine(ch_input_metrics)
-                .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
-                .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
+                .combine(ch_gt)
+                .filter{meta1,_tool,_matrices,meta2,_gt -> meta1 == meta2}
+                .map{meta1,tool,matrices,_meta2,gt -> [meta1,tool,matrices,gt]}
 
             METRICS_SPOT(
                 ch_input_metrics,
@@ -174,9 +174,9 @@ workflow SCSPATIALMAP {
         else if (params.tool == 'sc') {
 
             ch_input_metrics = ch_sc
-                .combine(ch_input_metrics)
-                .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
-                .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
+                .combine(ch_gt)
+                .filter{meta1,_tool,_matrices,meta2,_gt -> meta1 == meta2}
+                .map{meta1,tool,matrices,_meta2,gt -> [meta1,tool,matrices,gt]}
 
             METRICS_SC(
                 ch_input_metrics,
@@ -194,9 +194,9 @@ workflow SCSPATIALMAP {
 
             ch_input_metrics = ch_spot
                 .mix(ch_sc)
-                .combine(ch_input_metrics)
-                .filter{meta1,_tool,_matrices,meta2,_sc_gt,_spot_gt -> meta1 == meta2}
-                .map{meta1,tool,matrices,_meta2,sc_gt,spot_gt -> [meta1,tool,matrices,sc_gt,spot_gt]}
+                .combine(ch_gt)
+                .filter{meta1,_tool,_matrices,meta2,_gt -> meta1 == meta2}
+                .map{meta1,tool,matrices,_meta2,gt -> [meta1,tool,matrices,gt]}
 
             METRICS_BOTH(
                 ch_input_metrics,

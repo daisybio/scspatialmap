@@ -47,8 +47,7 @@ class Arguments:
 
         self.tool = "${tool}"
         self.predictions = "${predictions}"
-        self.sc_gt = "${sc_gt}"
-        self.spot_gt = "${spot_gt}"
+        self.ground_truth = "${ground_truth}"
         self.mode = "${mode}"
         self.metrics = "${metrics}"
         self.overlap_k_values = "${overlap_k_values}"
@@ -62,8 +61,7 @@ class Arguments:
 
         path_vars = {
             "predictions",
-            "sc_gt",
-            "spot_gt"
+            "ground_truth"
         }
 
         other_vars = {
@@ -1166,63 +1164,6 @@ def compute_spot_matrices(
 
     return c, g, ct, ct_norm, ct_abun
 
-def sanity_checks_gt(spot_gt, c_gt, ct_gt, layer_to_idx):
-    """
-    Run sanity checks comparing derived ground-truth matrices from sc_gt against spot_gt.
-
-    Args:
-        spot_gt   (AnnData) : Ground truth spot AnnData, must contain obs['list_of_barcodes'] and obs[ct_idx].
-        c_gt   (np.ndarray) : Derived cell x spot ground truth matrix.
-        ct_gt  (np.ndarray) : Derived cell-type x spot ground truth matrix.
-        layer_to_idx (dict) : Mapping of layer keys ('c', 's', 'g', 'ct') to their ordered pd.Index objects.
-    """
-
-    c_idx = layer_to_idx['c']
-    s_idx = layer_to_idx['s']
-    ct_idx = layer_to_idx['ct']
-
-    # --- check 1: cell_x_spot reconstruction from list_of_barcodes ---
-    df = (
-        spot_gt.obs['list_of_barcodes']
-        .str
-        .split(',')
-        .explode()
-        .reset_index()
-        .rename(columns={'index': 'pseudospot', 'list_of_barcodes': 'barcode'})
-    )
-    df['value'] = 1
-
-    cell_x_spot = (
-        df.pivot_table(
-            index='pseudospot',
-            columns='barcode',
-            values='value',
-            fill_value=0,
-            aggfunc='max',
-        )
-        .astype(int)
-        .reindex(index=s_idx, columns=c_idx, fill_value=0)
-        .values
-        .T
-    )
-
-    if not np.array_equal(c_gt, cell_x_spot):
-        raise ValueError(
-            "cell_x_spot ground truth mismatch"
-        )
-
-    # --- check 2: cell-type ground truth ---
-    ct_gt_tmp = spot_gt[s_idx].obs[ct_idx].T.values
-
-    if not np.array_equal(ct_gt, ct_gt_tmp):
-        n_diff = np.count_nonzero(ct_gt != ct_gt_tmp)
-        raise ValueError(
-            f"Cell-type ground truth mismatch: "
-            f"{n_diff} entries differ between "
-            "`spot_gt[s_idx].obs[ct_idx]` and derived `ct_gt`."
-        )
-
-
 # ---------------------------------------- main ------------------------------------
 
 m = Metrics()
@@ -1247,20 +1188,21 @@ args = Arguments(allowed_metrics)
 # for cells, spots, genes and cell types (use idx variables)!
 
 # --- create ground truth and cubes ---
-sc_gt = ad.read_h5ad(args.sc_gt)
-spot_gt = ad.read_h5ad(args.spot_gt)
+gt = ad.read_h5ad(args.ground_truth)
 
-if not sp.issparse(spot_gt.X):
-    spot_gt.X = sp.csr_matrix(spot_gt.X)
+if not sp.issparse(gt.X):
+    gt.X = sp.csr_matrix(gt.X)
 
-if not sp.issparse(sc_gt.X):
-    sc_gt.X = sp.csr_matrix(sc_gt.X)
+# the spot tools are scored on the cells in a spot, the location tools on all cells
+in_spot = np.asarray(gt.obsm['one_hot'].sum(axis=1)).ravel() > 0
+gt_cells = gt[np.ones(gt.n_obs, dtype=bool) if args.mode == "sc" else in_spot].copy()
 
 # order of the cells, spots, genes and cell types
-c_idx = sc_gt.obs_names
-s_idx = spot_gt.obs_names
-g_idx = spot_gt.var_names
-ct_idx = spot_gt.obs.columns.drop('list_of_barcodes')
+cell_type = gt.obs["cell_type"]
+c_idx = gt_cells.obs_names
+s_idx = gt.uns['spots'].index
+g_idx = pd.Index(sorted(gt.var_names))
+ct_idx = pd.Index(cell_type.cat.categories if isinstance(cell_type.dtype, pd.CategoricalDtype) else sorted(cell_type[in_spot].unique()))
 
 layer_to_idx = {
     'c': c_idx,
@@ -1272,37 +1214,32 @@ layer_to_idx = {
 pct_gene_idx = {}
 
 # ground truth (cell)
-cell_x_ct = pd.crosstab(sc_gt.obs_names, sc_gt.obs["cell_type"]).loc[c_idx,ct_idx].values
-cell_x_gene = sp.csr_matrix(sc_gt[c_idx,g_idx].X)
+cell_x_ct = pd.crosstab(c_idx, gt_cells.obs["cell_type"]).loc[c_idx,ct_idx].values
+cell_x_gene = sp.csr_matrix(gt_cells[:,g_idx].X)
 if not sp.issparse(cell_x_ct):
     cell_x_ct = sp.csr_matrix(cell_x_ct)
 if not sp.issparse(cell_x_gene):
     cell_x_gene = sp.csr_matrix(cell_x_gene)
 
-cell_x_spot_gt = sp.csr_matrix(
-    pd.get_dummies(sc_gt[c_idx].obs["pseudospot"]).loc[c_idx,s_idx].to_numpy(dtype=int)
-)
+cell_x_spot_gt = sp.csr_matrix(gt_cells.obsm['one_hot']).astype(int)
+if (cell_x_spot_gt.sum(axis=0) == 0).any():
+    raise ValueError("A spot of the ground truth has no cells")
 
 if args.mode == "sc":
-    gt_coords = sc_gt[c_idx].obsm['spatial']
+    gt_coords = gt_cells.obsm['spatial']
 
-spot_coords = spot_gt[s_idx].obsm['spatial']
-dist_mtx_spot = scipy.spatial.distance.cdist(spot_gt[s_idx].obsm['spatial'], spot_gt[s_idx].obsm['spatial'], metric='euclidean')
+spot_coords = gt.uns['spots'][['x', 'y']].values
+dist_mtx_spot = scipy.spatial.distance.cdist(spot_coords, spot_coords, metric='euclidean')
 
 # ground truth (spot)
 c_gt, g_gt, ct_gt, ct_gt_norm, ct_gt_abun = compute_spot_matrices(cell_x_spot=cell_x_spot_gt, cell_x_gene=cell_x_gene,  cell_x_ct=cell_x_ct)
 
-# sanity checks
-sanity_checks_gt(spot_gt, c_gt, ct_gt, layer_to_idx)
-
 # ground truth (gap spots, only in sc mode with visium spots)
-gap_table = sc_gt.uns.get("gap_spot_positions") if args.mode == "sc" else None
+gap_table = gt.uns.get("gap_spot_positions") if args.mode == "sc" else None
 has_gap_spots = gap_table is not None
 if has_gap_spots:
     gs_idx = gap_table.index
-    cell_x_gap_gt = sp.csr_matrix(
-        pd.get_dummies(sc_gt[c_idx].obs["gap_spot"]).reindex(index=c_idx, columns=gs_idx, fill_value=0).to_numpy(dtype=int)
-    )
+    cell_x_gap_gt = sp.csr_matrix(gt_cells.obsm['one_hot_gap']).astype(int)
     c_gap_gt, g_gap_gt, ct_gap_gt, ct_gap_gt_norm, ct_gap_gt_abun = compute_spot_matrices(cell_x_spot=cell_x_gap_gt, cell_x_gene=cell_x_gene, cell_x_ct=cell_x_ct)
 
 # predictions (cubes)
@@ -1441,7 +1378,7 @@ elif args.mode == "sc":
     for name in SC_DROPPED:
         tasks.pop(name)
 
-    cell_types_array = sc_gt[c_idx].obs["cell_type"].values
+    cell_types_array = gt_cells.obs["cell_type"].values
     cell_x_gene = cell_x_gene.toarray()
     cell_x_gene_z = (cell_x_gene - cell_x_gene.mean(axis=0)) / (cell_x_gene.std(axis=0) + 1e-8)
 

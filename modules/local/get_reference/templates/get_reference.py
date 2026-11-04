@@ -101,32 +101,22 @@ def sample_dropped_cells(rng: np.random.Generator, n_cells: int) -> np.ndarray:
 
 args = Arguments()
 
-if args.is_continuous:
-    spot_gt = ad.read_h5ad(args.ground_truth)
-    df = (
-        spot_gt.obs['list_of_barcodes']
-            .str
-            .split(',')
-            .explode()
-            .reset_index()
-            .rename(columns={'index': 'pseudospot', 'list_of_barcodes': 'barcode'})
-    )
+gt = ad.read_h5ad(args.ground_truth)
 
-    if set(df['pseudospot'].unique()) != set(spot_gt.obs_names):
+if args.is_continuous:
+    pseudospots = np.asarray(gt.uns['spots'].index)
+    one_hot = gt.obsm['one_hot'].tocsc()
+    one_hot.sort_indices()
+
+    if (one_hot.getnnz(axis=0) == 0).any():
         raise ValueError(f"A spot might be missing!")
 
     if args.type == "gt":
-        df['value'] = 1
-        c_gt = df.pivot_table(
-            index='pseudospot',
-            columns='barcode',
-            values='value',
-            fill_value=0,
-            aggfunc='max'
-        ).astype(int).T.loc[:,spot_gt.obs_names]
+        c_gt = pd.DataFrame(one_hot.toarray().astype(int), index=gt.obs_names, columns=pseudospots)
+        c_gt = c_gt.loc[c_gt.sum(axis=1) > 0].sort_index()
 
-    barcodes = df['barcode'].unique()
-    pseudospots = df['pseudospot'].unique()
+    # cells ordered by spot, within a spot in the order of the ground truth
+    barcodes = gt.obs_names[one_hot.indices].to_numpy()
 
     for seed in args.seeds:
         if args.type == "gt":
@@ -156,12 +146,11 @@ if args.is_continuous:
             ad.AnnData(cell_x_spot).write_h5ad(args.creat_output_dir(seed=seed, tool=args.type, is_continuous=args.is_continuous))
 
 else:
-    sc_gt = ad.read_h5ad(args.ground_truth)
-    gt_coords = sc_gt.obsm['spatial']
+    gt_coords = gt.obsm['spatial']
 
     for seed in args.seeds:
         if args.type == "gt":
-            sc_gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt-sc', is_continuous=args.is_continuous), compression='gzip')
+            gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt-sc', is_continuous=args.is_continuous), compression='gzip')
         elif args.type.startswith("random-uniform"):
             rng = np.random.default_rng(seed)
             min_coords = gt_coords.min(axis=0)
@@ -176,7 +165,7 @@ else:
                 dropped = sample_dropped_cells(rng, len(random_coords))
                 random_coords = random_coords.astype(float)
                 random_coords[dropped] = np.nan
-            random_sc = sc_gt.copy()
+            random_sc = gt.copy()
             random_sc.obsm['spatial'] = random_coords
             random_sc.write_h5ad(args.creat_output_dir(seed=seed, tool=args.type, is_continuous=args.is_continuous), compression='gzip')
 

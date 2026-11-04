@@ -8,7 +8,7 @@ process METRICS {
         'community.wave.seqera.io/library/anndata_numpy_pandas_python_pruned:107bcc4e7f5542c0' }"
 
     input:
-    tuple val(meta), val(tool), path(predictions), path(sc_gt), path(spot_gt)
+    tuple val(meta), val(tool), path(predictions), path(ground_truth)
     tuple val(mode), val(metrics), val(overlap_k_values), val(geometry_k_values), val(similar_cell_k_values), val(hits_radii), val(density_radii), val(n_top_genes), val(contribution_threshold), val(pct_least_abundant_genes)
 
     output:

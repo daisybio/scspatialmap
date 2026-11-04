@@ -12,8 +12,7 @@ process CREATE_PSEUDOSPOTS {
     tuple val(method), val(x_chunk_size), val(y_chunk_size), val(min_barcodes), val(max_barcodes), val(spacing), val(spot_diameter), val(aggregation), val(seq_depth_ratio), val(random_pseudospots), val(tool)
 
     output:
-    tuple val(meta), path("*_sc_gt.h5ad")  , emit: sc_gt
-    tuple val(meta), path("*_spot_gt.h5ad"), emit: spot_gt
+    tuple val(meta), path("*_gt.h5ad")     , emit: gt
     tuple val(meta), path("*_sc.h5ad")     , emit: sc
     tuple val(meta), path("*_sp.h5ad")     , emit: sp
     tuple val(meta), path("*_pseudospots.csv"), emit: pseudospots, optional: true
@@ -32,8 +31,7 @@ process CREATE_PSEUDOSPOTS {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch ${prefix}_sc_gt.h5ad
-    touch ${prefix}_spot_gt.h5ad
+    touch ${prefix}_gt.h5ad
     touch ${prefix}_sc.h5ad
     touch ${prefix}_sp.h5ad
     touch ${prefix}_pseudospots.csv
