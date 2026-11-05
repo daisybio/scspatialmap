@@ -9,12 +9,12 @@ process CREATE_PSEUDOSPOTS {
 
     input:
     tuple val(meta), path(single_cell), path(spatial), path(ground_truth)
-    tuple val(method), val(x_chunk_size), val(y_chunk_size), val(min_barcodes), val(max_barcodes), val(spacing), val(spot_diameter), val(aggregation), val(seq_depth_ratio), val(random_pseudospots), val(tool)
+    tuple val(method), val(x_chunk_size), val(y_chunk_size), val(min_barcodes), val(max_barcodes), val(spacing), val(spot_diameter), val(aggregation), val(seq_depth_ratio), val(random_pseudospots), val(tool), val(setups)
 
     output:
     tuple val(meta), path("*_gt.h5ad")     , emit: gt
-    tuple val(meta), path("*_sc.h5ad")     , emit: sc
-    tuple val(meta), path("*_sp.h5ad")     , emit: sp
+    tuple val(meta), path("*_sc.h5ad", arity: '1..*'), emit: sc
+    tuple val(meta), path("*_sp.h5ad", arity: '1..*'), emit: sp
     tuple val(meta), path("*_qc.csv")      , emit: qc
     tuple val(meta), path("*.png")         , emit: png
     path("versions.yml")                   , emit: versions

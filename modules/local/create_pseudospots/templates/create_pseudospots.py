@@ -81,6 +81,7 @@ class Arguments:
         self.seq_depth_ratio = "${seq_depth_ratio}"
         self.random_pseudospots = "${random_pseudospots}"
         self.tool = "${tool}"
+        self.setups = "${setups}"
 
         self.path_vars ={
             "single_cell",
@@ -136,10 +137,15 @@ class Arguments:
                         return value_str
                     else:
                         raise ValueError(f"{value_str} is not one of the possible aggregation methods: {agg_methods}")
+                elif input_str == "setups":
+                    setups = value_str.split(",")
+                    if not set(setups) <= set(SETUPS):
+                        raise ValueError(f"Invalid setups: {value_str}")
+                    return setups
                 else:
                     raise ValueError(f"Unknown input: {input_str}")
 
-        for var in self.path_vars.union(self.int_vars).union(self.float_vars).union(self.bool_vars).union({"method", "aggregation", "tool"}):
+        for var in self.path_vars.union(self.int_vars).union(self.float_vars).union(self.bool_vars).union({"method", "aggregation", "tool", "setups"}):
             raw_value = getattr(self, var).strip()
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
@@ -679,6 +685,7 @@ def create_ground_truth(adata: AnnData, pseudospot_positions: DataFrame, spot_na
             - `.uns['pseudospot_positions']`: all pseudospots including the filtered ones
             - `.obs['gap_spot']`, `.obsm['one_hot_gap']`, `.uns['gap_spot_positions']`: the same for the gap spots (Visium)
             - `.uns['spot_geometry']`: parameters of the spot layout
+            - `.layers['A']` and `.obs['dropped']`: half A of the counts and the dropped cells, if they are in `adata` (runs with `--split_cells` or `--drop_cells`)
     """
     gt = adata.copy()
 
@@ -697,6 +704,115 @@ def create_ground_truth(adata: AnnData, pseudospot_positions: DataFrame, spot_na
         gt.uns['spot_geometry'] = spot_geometry
 
     return gt
+
+SETUPS = {
+    "A2A": ("A", False),
+    "B2A": ("B", False),
+    "B2A_drop": ("B", True),
+}
+
+def split_counts(X: csr_matrix, seed: int = 42) -> csr_matrix:
+    """
+    Split the counts of every cell into two independent halves by binomial thinning: every count
+    goes to half A with probability 1/2, half B is `X - A`. Zero entries stay zero, so only the
+    stored values are thinned.
+
+    Args:
+        X (csr_matrix):
+            Sparse (cells x genes) matrix of integer counts.
+
+        seed (int):
+            Seed of the random number generator. It is fixed, so that every run splits the cells
+            the same way.
+
+    Returns:
+        csr_matrix:
+            Half A, with the same shape and dtype as `X`.
+    """
+    if not np.all(X.data == np.round(X.data)):
+        raise ValueError("Splitting the cells requires integer counts.")
+
+    A = X.copy()
+    A.data = np.random.default_rng(seed).binomial(X.data.astype(np.int64), 0.5).astype(X.dtype)
+    A.eliminate_zeros()
+
+    return A
+
+def choose_dropped_cells(spot_membership: pd.Categorical, seed: int = 42) -> np.ndarray:
+    """
+    Choose one random cell in every spot with at least two cells. In the setup 'B2A_drop' these
+    cells are left out of the summed counts of their spot. Spots with one cell drop nothing, so no
+    spot becomes empty.
+
+    Args:
+        spot_membership (pd.Categorical):
+            Spot of every cell as returned by `get_membership`.
+
+        seed (int):
+            Seed of the random number generator. It is fixed, so that every run drops the same cells.
+
+    Returns:
+        np.ndarray:
+            Boolean mask over the cells, True for the dropped cells.
+    """
+    rng = np.random.default_rng(seed)
+    dropped = np.zeros(len(spot_membership), dtype=bool)
+
+    for spot in range(len(spot_membership.categories)):
+        cells = np.flatnonzero(spot_membership.codes == spot)
+        if len(cells) >= 2:
+            dropped[rng.choice(cells)] = True
+
+    return dropped
+
+def create_setup_inputs(adata: AnnData, one_hot: csr_matrix, pseudospot_positions: DataFrame, spot_names: list, setup: str, all_cells: bool) -> Tuple[AnnData, AnnData]:
+    """
+    This function creates the single-cell and spatial inputs of one setup. The spots are always
+    summed from half A of the counts, the single cells are half A ('A2A') or half B ('B2A',
+    'B2A_drop'). In 'B2A_drop' the dropped cells (`.obs['dropped']`) are left out of the spot sums
+    but stay in the single-cell input.
+
+    Args:
+        adata (AnnData):
+            Input single-cell AnnData object with the counts in `.X`, half A in `.layers['A']`
+            and the dropped cells in `.obs['dropped']`.
+
+        one_hot (csr_matrix):
+            One-hot matrix (cells x kept spots) as returned by `get_one_hot`.
+
+        pseudospot_positions (pd.DataFrame):
+            DataFrame containing pseudospot metadata with the spatial coordinates 'x', 'y'.
+
+        spot_names (list):
+            Names of the kept spots in the column order of `one_hot`.
+
+        setup (str):
+            One of the keys of `SETUPS`.
+
+        all_cells (bool):
+            If True the single-cell input contains all cells (location tools), otherwise only the
+            cells that lie in a kept spot (spot tools).
+
+    Returns:
+        Tuple[AnnData, AnnData]:
+            A tuple containing:
+            - adata_sc (AnnData): Single-cell count matrix of the setup for mapping tools.
+            - adata_sp (AnnData): Spatial count matrix of the setup for mapping tools with spatial coordinates in `.obsm["spatial"]`.
+    """
+    half, drop = SETUPS[setup]
+    halves = {"A": adata.layers["A"], "B": csr_matrix(adata.X - adata.layers["A"])}
+    halves["B"].eliminate_zeros()
+
+    adata_half = ad.AnnData(X=halves[half], obs=adata.obs[["cell_type"]], var=pd.DataFrame(index=adata.var_names))
+    adata_sc, _ = create_input_objects(adata_half, one_hot, pseudospot_positions, spot_names)
+    if all_cells:
+        adata_sc = adata_half.copy()
+
+    keep = sparse.diags((~adata.obs['dropped'].values).astype(np.float32)) if drop else sparse.identity(adata.n_obs, dtype=np.float32)
+    adata_a = ad.AnnData(X=halves["A"], obs=adata.obs[["cell_type"]], var=pd.DataFrame(index=adata.var_names))
+    _, adata_sp = create_input_objects(adata_a, csr_matrix(keep @ one_hot), pseudospot_positions, spot_names)
+
+    return adata_sc, adata_sp
 
 QC_CATEGORIES = [
     'not_in_spot',
@@ -1096,6 +1212,16 @@ else:
     if not issparse(adata.X):
         adata.X = csr_matrix(adata.X)
 
+    # split the cells into two halves; cells with an empty half are discarded (runs with setups only)
+    if args.setups:
+        if args.aggregation == "rarify":
+            raise NotImplementedError("Splitting or dropping cells is not implemented for the aggregation 'rarify'.")
+        A = split_counts(adata.X)
+        keep = (np.asarray(A.sum(axis=1)).ravel() > 0) & (np.asarray((adata.X - A).sum(axis=1)).ravel() > 0)
+        n_discarded = int((~keep).sum())
+        adata = adata[keep].copy()
+        adata.layers["A"] = A[keep]
+
     if args.method == "chunk":
 
         if "spatial" in adata.obsm.keys():
@@ -1203,11 +1329,21 @@ else:
         **({"spacing": args.spacing, "max_dist": args.spacing / 2} if args.method == "grid" else {}),
         **({"spacing": args.spacing, "spot_diameter": args.spot_diameter, "max_dist": args.spot_diameter / 2} if args.method == "visium" else {}),
     }
-    gt = create_ground_truth(adata, pseudospot_positions, spot_names, spot_membership, gap_positions=gap_positions, spot_geometry=spot_geometry)
+    if args.setups:
+        adata.obs['dropped'] = choose_dropped_cells(spot_membership)
 
+    gt = create_ground_truth(adata, pseudospot_positions, spot_names, spot_membership, gap_positions=gap_positions, spot_geometry=spot_geometry)
     gt.write_h5ad(args.gt, compression="gzip")
-    adata_sc.write_h5ad(args.sc, compression="gzip")
-    adata_sp.write_h5ad(args.sp, compression="gzip")
+
+    if args.setups:
+        for setup in args.setups:
+            setup_sc, setup_sp = create_setup_inputs(adata, get_one_hot(spot_membership), pseudospot_positions, spot_names, setup, all_cells=args.tool == "sc")
+            setup_sc.write_h5ad(f"{args.prefix}_{setup}_sc.h5ad", compression="gzip")
+            setup_sp.write_h5ad(f"{args.prefix}_{setup}_sp.h5ad", compression="gzip")
+        qc = pd.concat([qc, DataFrame({'category': ['discarded_empty_half'], 'n_cells': [n_discarded], 'pct_cells': [round(n_discarded / (adata.n_obs + n_discarded) * 100, 2)]})], ignore_index=True)
+    else:
+        adata_sc.write_h5ad(args.sc, compression="gzip")
+        adata_sp.write_h5ad(args.sp, compression="gzip")
     qc.to_csv(args.qc, index=False)
 
     # plotting

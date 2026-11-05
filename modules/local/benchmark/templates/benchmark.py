@@ -68,9 +68,9 @@ class Arguments:
         for attr in vars(self):
             print(f"{attr}: {getattr(self, attr)}")
 
-def extract_tool_name(path: Path) -> int:
-    # TODO try to solve with regex later
-    return path.name.split("_")[1]
+def extract_tool_name(path: Path, prefix: str) -> str:
+    """Tool name between the prefix and the layer suffix, with the setup in front (e.g. 'A2A_spatrio-visium')."""
+    return path.name.removeprefix(f"{prefix}_").rsplit("_", 2)[0]
 
 
 def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str, args: Arguments) -> None:
@@ -95,7 +95,7 @@ for layer in args.layers:
         continue
     for path in getattr(args, layer):
         df = pd.read_csv(path)
-        df['tool'] = extract_tool_name(path)
+        df['tool'] = extract_tool_name(path, args.prefix)
 
         if layer in data:
             data[layer] = pd.concat([data[layer], df], axis=0)

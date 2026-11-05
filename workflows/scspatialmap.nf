@@ -46,14 +46,22 @@ workflow SCSPATIALMAP {
     def selected_seeds = params.random_seeds.split(',').take(params.runs).join(',')
 
     if(params.mode == 'pseudo' | params.mode == 'bench'){
+        // setups of the run (none: the tools get the full counts, setup 'all')
+        def setups = (params.split_cells ? ['A2A', 'B2A'] : []) + (params.drop_cells ? ['B2A_drop'] : [])
+
         CREATE_PSEUDOSPOTS(
             ch_samplesheet,
-            [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes, params.spacing, params.spot_diameter, params.aggregation, params.seq_depth_ratio, params.random_pseudospots, params.tool]
+            [params.method, params.x_chunk_size, params.y_chunk_size, params.min_barcodes, params.max_barcodes, params.spacing, params.spot_diameter, params.aggregation, params.seq_depth_ratio, params.random_pseudospots, params.tool, setups.join(',')]
         )
 
         ch_gt = CREATE_PSEUDOSPOTS.out.gt
 
+        // one item per setup: [meta + setup, sc, sp]
         ch_tools = CREATE_PSEUDOSPOTS.out.sc.join(CREATE_PSEUDOSPOTS.out.sp)
+            .flatMap { meta, sc, sp ->
+                if (!setups) { return [[ meta + [setup: 'all'], sc[0], sp[0] ]] }
+                setups.collect { s -> [ meta + [setup: s], sc.find { f -> f.name.endsWith("_${s}_sc.h5ad") }, sp.find { f -> f.name.endsWith("_${s}_sp.h5ad") } ] }
+            }
 
         ch_versions = ch_versions.mix(CREATE_PSEUDOSPOTS.out.versions)
     }
@@ -132,8 +140,9 @@ workflow SCSPATIALMAP {
 
                 // add one-hot encoded assignments
                 ch_assign_sc = ch_positions
-                    .combine(ch_gt, by: 0)
-                    .map { meta, tool, pred, gt -> [ meta, pred, "${tool}-${params.method}", gt, params.method ] }
+                    .map { meta, tool, pred -> [ meta.id, meta, tool, pred ] }
+                    .combine(ch_gt.map { meta, gt -> [ meta.id, gt ] }, by: 0)
+                    .map { _id, meta, tool, pred, gt -> [ meta, pred, "${tool}-${params.method}", gt, params.method ] }
                 ASSIGN_SC(ch_assign_sc,'sc')
                 ch_sc = ASSIGN_SC.out.predictions
 
@@ -154,7 +163,7 @@ workflow SCSPATIALMAP {
         if(params.tool == 'spot') {
             ch_input_metrics = ch_spot
                 .combine(ch_gt)
-                .filter{meta1,_tool,_matrices,meta2,_gt -> meta1 == meta2}
+                .filter{meta1,_tool,_matrices,meta2,_gt -> meta1.id == meta2.id}
                 .map{meta1,tool,matrices,_meta2,gt -> [meta1,tool,matrices,gt]}
 
             METRICS_SPOT(
@@ -173,7 +182,7 @@ workflow SCSPATIALMAP {
 
             ch_input_metrics = ch_sc
                 .combine(ch_gt)
-                .filter{meta1,_tool,_matrices,meta2,_gt -> meta1 == meta2}
+                .filter{meta1,_tool,_matrices,meta2,_gt -> meta1.id == meta2.id}
                 .map{meta1,tool,matrices,_meta2,gt -> [meta1,tool,matrices,gt]}
 
             METRICS_SC(
@@ -193,7 +202,7 @@ workflow SCSPATIALMAP {
             ch_input_metrics = ch_spot
                 .mix(ch_sc)
                 .combine(ch_gt)
-                .filter{meta1,_tool,_matrices,meta2,_gt -> meta1 == meta2}
+                .filter{meta1,_tool,_matrices,meta2,_gt -> meta1.id == meta2.id}
                 .map{meta1,tool,matrices,_meta2,gt -> [meta1,tool,matrices,gt]}
 
             METRICS_BOTH(
@@ -209,10 +218,12 @@ workflow SCSPATIALMAP {
             ch_versions = ch_versions.mix(METRICS_BOTH.out.versions)
         }
 
-        ch_metrics = ch_metric_cell.groupTuple()
-            .join(ch_metric_spot.groupTuple(), remainder: true)
-            .join(ch_metric_gene.groupTuple(), remainder: true)
-            .join(ch_metric_cell_type.groupTuple(), remainder: true)
+        // one benchmark per dataset: all setups and the references together
+        def noSetup = { meta, file -> [ meta.findAll { k, _v -> k != 'setup' }, file ] }
+        ch_metrics = ch_metric_cell.map(noSetup).groupTuple()
+            .join(ch_metric_spot.map(noSetup).groupTuple(), remainder: true)
+            .join(ch_metric_gene.map(noSetup).groupTuple(), remainder: true)
+            .join(ch_metric_cell_type.map(noSetup).groupTuple(), remainder: true)
             .map { meta, cell, spot, gene, cell_type ->
                 [ meta, cell ?: [], spot ?: [], gene ?: [], cell_type ?: [] ]
             }
