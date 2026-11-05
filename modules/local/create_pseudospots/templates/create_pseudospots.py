@@ -682,7 +682,6 @@ def create_ground_truth(adata: AnnData, pseudospot_positions: DataFrame, spot_na
             - `.obs['pseudospot']`: spot of the cell (NaN if the cell is in no kept spot)
             - `.obsm['one_hot']`: sparse (cells x kept spots) one-hot matrix
             - `.uns['spots']`: kept spots (x, y, n_barcodes) in the column order of `one_hot`
-            - `.uns['pseudospot_positions']`: all pseudospots including the filtered ones
             - `.obs['gap_spot']`, `.obsm['one_hot_gap']`, `.uns['gap_spot_positions']`: the same for the gap spots (Visium)
             - `.uns['spot_geometry']`: parameters of the spot layout
             - `.layers['A']` and `.obs['dropped']`: half A of the counts and the dropped cells, if they are in `adata` (runs with `--split_cells` or `--drop_cells`)
@@ -692,7 +691,6 @@ def create_ground_truth(adata: AnnData, pseudospot_positions: DataFrame, spot_na
     gt.obs['pseudospot'] = spot_membership.astype(object)
     gt.obsm['one_hot'] = get_one_hot(spot_membership)
     gt.uns['spots'] = pseudospot_positions.loc[spot_names, ['x', 'y', 'n_barcodes']]
-    gt.uns['pseudospot_positions'] = pseudospot_positions[['x', 'y', 'n_barcodes']]
 
     if gap_positions is not None and len(gap_positions) > 0:
         gap_membership = get_membership(adata, gap_positions, list(gap_positions.index))
@@ -1004,8 +1002,8 @@ def plot_pseudospots_sc(adata: AnnData, method: Literal["grid", "visium"], prefi
     Args:
         adata (AnnData): AnnData object containing spatial coordinates in
             `adata.obsm['spatial']`, pseudospot assignments in
-            `adata.obs['pseudospot']`, and pseudospot positions in
-            `adata.uns['pseudospot_positions']`.
+            `adata.obs['pseudospot']`, and the positions of the spots in
+            `adata.uns['spots']`.
         method (str): The method used to generate pseudospot assignments.
         prefix (str): Unique prefix for the data.
         grid_spacing (int, optional): Spacing of the grid spot centers. Required for method 'grid'.
@@ -1029,8 +1027,8 @@ def plot_pseudospots_sc(adata: AnnData, method: Literal["grid", "visium"], prefi
         s=dot_size, edgecolors='none'
     )
 
-    if 'pseudospot_positions' in adata.uns:
-        positions = adata.uns['pseudospot_positions']
+    if 'spots' in adata.uns:
+        positions = adata.uns['spots']
         half_size, pad = add_pseudospot_patches(ax, positions, method, grid_spacing=grid_spacing, spot_diameter=spot_diameter)
         ax.set_xlim(positions['x'].min() - half_size - pad, positions['x'].max() + half_size + pad)
         ax.set_ylim(positions['y'].min() - half_size - pad, positions['y'].max() + half_size + pad)

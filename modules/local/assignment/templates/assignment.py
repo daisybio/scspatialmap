@@ -329,8 +329,6 @@ for path in sorted_preds:
     if args.type == 'sc':
         cell_x_spot  = assign_cells_to_spots(centers, spot_names, adata.obsm['spatial'], max_dist, distance_metric)
         assigned_adata = ad.AnnData(X=cell_x_spot, obs=adata.obs, var=pd.DataFrame(index=spot_names))
-        assigned_adata.var['x'] = pseudospots.loc[spot_names, 'x'].values
-        assigned_adata.var['y'] = pseudospots.loc[spot_names, 'y'].values
         assigned_adata.obsm['spatial'] = adata.obsm['spatial']
         assigned_adata.layers["one_hot"] = sp.csr_matrix(assigned_adata.X)
         cell_x_gap = None
