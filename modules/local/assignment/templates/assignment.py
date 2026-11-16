@@ -40,7 +40,6 @@ class Arguments:
 
         self.predictions  = "${predictions}"
         self.tool         = "${tool}"
-        self.setup        = "${meta.setup}" if "${meta.setup}" != "null" else None
         self.type         = "${type}"
 
         self.method       = "${method}"
@@ -344,8 +343,6 @@ for path in sorted_preds:
         assigned_adata.layers["one_hot"] =  sp.csr_matrix(one_hot)
 
     assigned_adata.X = sp.csr_matrix(assigned_adata.X.shape)
-    if args.setup is not None:
-        assigned_adata.uns['setup'] = args.setup
     assigned_adata.write_h5ad(args.creat_output_dir(seed,args.tool), compression="gzip")
 
 if qc_rows:

@@ -12,11 +12,8 @@ process METRICS {
     tuple val(mode), val(metrics), val(overlap_k_values), val(geometry_k_values), val(similar_cell_k_values), val(hits_radii), val(density_radii), val(n_top_genes), val(contribution_threshold), val(pct_least_abundant_genes)
 
     output:
-    tuple val(meta), path("*_c_metrics.csv") , emit: cell     , optional: true
-    tuple val(meta), path("*_s_metrics.csv") , emit: spot     , optional: true
-    tuple val(meta), path("*_g_metrics.csv") , emit: gene     , optional: true
-    tuple val(meta), path("*_ct_metrics.csv"), emit: cell_type, optional: true
-    path("versions.yml")                     , emit: versions
+    tuple val(meta), path("metrics/**.csv"), emit: results
+    path("versions.yml")          , emit: versions
 
     when:
     task.ext.when == null || task.ext.when
@@ -29,19 +26,13 @@ process METRICS {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch  ${prefix}_${tool}_c_metrics.csv
-    touch  ${prefix}_${tool}_s_metrics.csv
-    touch  ${prefix}_${tool}_g_metrics.csv
-    touch  ${prefix}_${tool}_ct_metrics.csv
+    mkdir -p metrics/${meta.id}/${tool}
+    touch  metrics/${meta.id}/${tool}/${prefix}_${tool}_sc_c.csv
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":
         python: \$(python3 -c 'import platform; print(platform.python_version())')
-        numpy: \$(python3 -c 'import numpy as np; print(np.__version__)')
-        pandas: \$(python3 -c 'import pandas as pd; print(pd.__version__)')
         anndata: \$(python3 -c 'import anndata as ad; print(ad.__version__)')
-        scipy: \$(python3 -c 'import scipy; print(scipy.__version__)')
-        sklearn: \$(python3 -c 'import sklearn; print(sklearn.__version__)')
     END_VERSIONS
     """
 }

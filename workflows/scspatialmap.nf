@@ -171,10 +171,7 @@ workflow SCSPATIALMAP {
                 [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.similar_cell_k_values, params.hits_radii, params.density_radii, params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
             )
 
-            ch_metric_cell      = METRICS_SPOT.out.cell
-            ch_metric_spot      = METRICS_SPOT.out.spot
-            ch_metric_gene      = METRICS_SPOT.out.gene
-            ch_metric_cell_type = METRICS_SPOT.out.cell_type
+            ch_metric_results = METRICS_SPOT.out.results
 
             ch_versions = ch_versions.mix(METRICS_SPOT.out.versions)
         }
@@ -190,10 +187,7 @@ workflow SCSPATIALMAP {
                 [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.similar_cell_k_values, params.hits_radii, params.density_radii, params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
             )
 
-            ch_metric_cell      = METRICS_SC.out.cell
-            ch_metric_spot      = METRICS_SC.out.spot
-            ch_metric_gene      = METRICS_SC.out.gene
-            ch_metric_cell_type = METRICS_SC.out.cell_type
+            ch_metric_results = METRICS_SC.out.results
 
             ch_versions = ch_versions.mix(METRICS_SC.out.versions)
         }
@@ -210,23 +204,15 @@ workflow SCSPATIALMAP {
                 [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.similar_cell_k_values, params.hits_radii, params.density_radii, params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
             )
 
-            ch_metric_cell      = METRICS_BOTH.out.cell
-            ch_metric_spot      = METRICS_BOTH.out.spot
-            ch_metric_gene      = METRICS_BOTH.out.gene
-            ch_metric_cell_type = METRICS_BOTH.out.cell_type
+            ch_metric_results = METRICS_BOTH.out.results
 
             ch_versions = ch_versions.mix(METRICS_BOTH.out.versions)
         }
 
-        // one benchmark per dataset: all setups and the references together
-        def noSetup = { meta, file -> [ meta.findAll { k, _v -> k != 'setup' }, file ] }
-        ch_metrics = ch_metric_cell.map(noSetup).groupTuple()
-            .join(ch_metric_spot.map(noSetup).groupTuple(), remainder: true)
-            .join(ch_metric_gene.map(noSetup).groupTuple(), remainder: true)
-            .join(ch_metric_cell_type.map(noSetup).groupTuple(), remainder: true)
-            .map { meta, cell, spot, gene, cell_type ->
-                [ meta, cell ?: [], spot ?: [], gene ?: [], cell_type ?: [] ]
-            }
+        // one benchmark per dataset: all setups, tools and references together
+        def noSetup = { meta, files -> [ meta.findAll { k, _v -> k != 'setup' }, files ] }
+        ch_metrics = ch_metric_results.map(noSetup).groupTuple()
+            .map { meta, files -> [ meta, files.flatten() ] }
 
         BENCHMARK(ch_metrics)
     }

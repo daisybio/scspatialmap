@@ -684,7 +684,7 @@ def create_ground_truth(adata: AnnData, pseudospot_positions: DataFrame, spot_na
             - `.uns['spots']`: kept spots (x, y, n_barcodes) in the column order of `one_hot`
             - `.obs['gap_spot']`, `.obsm['one_hot_gap']`, `.uns['gap_spot_positions']`: the same for the gap spots (Visium)
             - `.uns['spot_geometry']`: parameters of the spot layout
-            - `.layers['A']` and `.obs['dropped']`: half A of the counts and the dropped cells, if they are in `adata` (runs with `--split_cells` or `--drop_cells`)
+            - `.layers['A']`, `.layers['B']` and `.obs['dropped']`: the two halves of the doubled counts (A + B = 2X; `.X` stays the original) and the dropped cells, if they are in `adata` (runs with `--split_cells` or `--drop_cells`)
     """
     gt = adata.copy()
 
@@ -713,7 +713,8 @@ def split_counts(X: csr_matrix, seed: int = 42) -> csr_matrix:
     """
     Split the counts of every cell into two independent halves by binomial thinning: every count
     goes to half A with probability 1/2, half B is `X - A`. Zero entries stay zero, so only the
-    stored values are thinned.
+    stored values are thinned. The caller passes the doubled counts, so each half has on average
+    the counts of the original cell.
 
     Args:
         X (csr_matrix):
@@ -772,8 +773,8 @@ def create_setup_inputs(adata: AnnData, one_hot: csr_matrix, pseudospot_position
 
     Args:
         adata (AnnData):
-            Input single-cell AnnData object with the counts in `.X`, half A in `.layers['A']`
-            and the dropped cells in `.obs['dropped']`.
+            Input single-cell AnnData object with the counts in `.X`, the two halves of the doubled
+            counts in `.layers['A']` and `.layers['B']` and the dropped cells in `.obs['dropped']`.
 
         one_hot (csr_matrix):
             One-hot matrix (cells x kept spots) as returned by `get_one_hot`.
@@ -798,8 +799,7 @@ def create_setup_inputs(adata: AnnData, one_hot: csr_matrix, pseudospot_position
             - adata_sp (AnnData): Spatial count matrix of the setup for mapping tools with spatial coordinates in `.obsm["spatial"]`.
     """
     half, drop = SETUPS[setup]
-    halves = {"A": adata.layers["A"], "B": csr_matrix(adata.X - adata.layers["A"])}
-    halves["B"].eliminate_zeros()
+    halves = {"A": adata.layers["A"], "B": adata.layers["B"]}
 
     adata_half = ad.AnnData(X=halves[half], obs=adata.obs[["cell_type"]], var=pd.DataFrame(index=adata.var_names))
     adata_sc, _ = create_input_objects(adata_half, one_hot, pseudospot_positions, spot_names)
@@ -1214,11 +1214,16 @@ else:
     if args.setups:
         if args.aggregation == "rarify":
             raise NotImplementedError("Splitting or dropping cells is not implemented for the aggregation 'rarify'.")
-        A = split_counts(adata.X)
-        keep = (np.asarray(A.sum(axis=1)).ravel() > 0) & (np.asarray((adata.X - A).sum(axis=1)).ravel() > 0)
+        # the counts are doubled first, so each half has on average the counts of the original cell (A + B = 2X)
+        X2 = csr_matrix(adata.X * 2)
+        A = split_counts(X2)
+        B = csr_matrix(X2 - A)
+        B.eliminate_zeros()
+        keep = (np.asarray(A.sum(axis=1)).ravel() > 0) & (np.asarray(B.sum(axis=1)).ravel() > 0)
         n_discarded = int((~keep).sum())
         adata = adata[keep].copy()
         adata.layers["A"] = A[keep]
+        adata.layers["B"] = B[keep]
 
     if args.method == "chunk":
 

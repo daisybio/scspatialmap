@@ -8,7 +8,7 @@ process BENCHMARK {
         'community.wave.seqera.io/library/matplotlib_pandas_python_pyyaml_seaborn:47dd981c749bd1ec' }"
 
     input:
-    tuple val(meta), path(cell), path(spot), path(gene), path(cell_type)
+    tuple val(meta), path(results)
 
     output:
     tuple val(meta), path("*_summary.csv"), emit: csv

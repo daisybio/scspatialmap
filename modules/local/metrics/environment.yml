@@ -5,11 +5,8 @@ channels:
   - bioconda
 dependencies:
   - conda-forge::anndata=0.12.10
-  - conda-forge::numpy=1.26.4
-  - conda-forge::pandas=2.2.3
   - conda-forge::python=3.11.9
-  - conda-forge::pytorch=2.10.0
   - conda-forge::pyyaml=6.0.3
-  - conda-forge::scikit-learn=1.4.2
-  - conda-forge::scipy=1.12.0
-  - conda-forge::scanpy=1.10.0
+  - conda-forge::pip
+  - pip:
+      - git+https://gitlab.sdu.dk/mopitas/benchmarking.git@cell-mapping-benchmark
