@@ -36,7 +36,6 @@ class Arguments:
         self.metrics = "${metrics}"
         self.overlap_k_values = "${overlap_k_values}"
         self.geometry_k_values = "${geometry_k_values}"
-        self.similar_cell_k_values = "${similar_cell_k_values}"
         self.hits_radii = "${hits_radii}"
         self.density_radii = "${density_radii}"
         self.n_top_genes = "${n_top_genes}"
@@ -56,7 +55,6 @@ class Arguments:
             "mode",
             "overlap_k_values",
             "geometry_k_values",
-            "similar_cell_k_values",
             "hits_radii",
             "density_radii",
             "n_top_genes",
@@ -90,7 +88,7 @@ class Arguments:
                     if value_str not in self.allowed_modes:
                         raise ValueError(f"Invalid mode: {value_str}")
                     return value_str
-                elif input_str in ["overlap_k_values","geometry_k_values","similar_cell_k_values","hits_radii","density_radii",]:
+                elif input_str in ["overlap_k_values","geometry_k_values","hits_radii","density_radii",]:
                     return [int(k.strip()) for k in value_str.split(",") if k.strip()]
                 elif input_str == "n_top_genes":
                     return int(value_str.strip())
