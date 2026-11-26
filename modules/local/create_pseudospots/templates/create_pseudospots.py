@@ -604,49 +604,6 @@ def get_one_hot(membership: pd.Categorical) -> csr_matrix:
         shape=(len(membership), len(membership.categories))
     )
 
-def create_input_objects(adata: AnnData, one_hot: csr_matrix, pseudospot_positions: DataFrame, spot_names: list) -> Tuple[AnnData, AnnData]:
-    """
-    This function creates the single-cell and spatial AnnData inputs for the mapping tools. The
-    single-cell input contains the cells that lie in a kept spot and the spatial input contains
-    the summed gene expression of the cells of each spot (a sparse product with the one-hot matrix).
-
-    Args:
-        adata (AnnData):
-            Input single-cell AnnData object containing gene expression data (sparse) and cell
-            annotations (in `.obs["cell_type"]`).
-
-        one_hot (csr_matrix):
-            One-hot matrix (cells x kept spots) as returned by `get_one_hot`.
-
-        pseudospot_positions (pd.DataFrame):
-            DataFrame containing pseudospot metadata with the spatial coordinates 'x', 'y'.
-
-        spot_names (list):
-            Names of the kept spots in the column order of `one_hot`.
-
-    Returns:
-        Tuple[AnnData, AnnData]:
-            A tuple containing:
-            - adata_sc (AnnData): Single-cell count matrix for mapping tools.
-            - adata_sp (AnnData): Spatial count matrix for mapping tools with spatial coordinates in `.obsm["spatial"]`.
-    """
-    in_spot = np.asarray(one_hot.sum(axis=1)).ravel() > 0
-
-    adata_sc = ad.AnnData(
-        X=adata.X[in_spot].copy(),
-        obs=adata.obs.loc[in_spot, ["cell_type"]].copy(),
-        var=pd.DataFrame(index=adata.var_names)
-    )
-
-    adata_sp = ad.AnnData(
-        X=csr_matrix(one_hot.T @ adata.X).astype(adata.X.dtype),
-        obs=pd.DataFrame(index=spot_names),
-        var=pd.DataFrame(index=adata.var_names),
-        obsm={'spatial': pseudospot_positions.loc[spot_names, ['x', 'y']].values}
-    )
-
-    return adata_sc, adata_sp
-
 def create_ground_truth(adata: AnnData, pseudospot_positions: DataFrame, spot_names: list, spot_membership: pd.Categorical, gap_positions: DataFrame = None, spot_geometry: dict = None) -> AnnData:
     """
     This function creates the ground truth, one AnnData object with all cells of the input. It
@@ -737,6 +694,62 @@ def split_counts(X: csr_matrix, seed: int = 42) -> csr_matrix:
 
     return A
 
+def rarify_spots(adata_sp: AnnData, adata_sc: AnnData, seq_depth_ratio: float, seed: int = 42) -> AnnData:
+    """
+    This function downsamples the counts of the spots without replacement (rarefaction), so that
+    their total is `seq_depth_ratio` times the total of the single cells they are mapped with.
+    Rarefaction cannot add counts: spots whose total is already at or below that target are
+    returned unchanged (with a message).
+
+    Args:
+        adata_sp (AnnData):
+            Spatial input with integer counts in `.X`.
+
+        adata_sc (AnnData):
+            The single cells the spots are mapped with (the cells in a kept spot), in the counts the
+            tools receive.
+
+        seq_depth_ratio (float):
+            Target ratio of the spot counts to the single-cell counts; at most 1.
+
+        seed (int):
+            Seed of the sampling.
+
+    Returns:
+        AnnData:
+            The spatial input with the downsampled counts.
+    """
+    X = adata_sp.X if sparse.issparse(adata_sp.X) else sparse.csr_matrix(adata_sp.X)
+    if not np.all(X.data == np.round(X.data)):
+        raise RuntimeError("Rarify only works with raw count data. Input AnnData objects must contain integer counts.")
+    X = sparse.csr_matrix(X.astype(np.int64))
+
+    if seq_depth_ratio > 1:
+        raise RuntimeError(f"Target ratio ({seq_depth_ratio:.3f}) > 1. Cannot upsample with rarefaction.")
+    sc_total = int(round(float(adata_sc.X.sum(dtype=np.float64))))
+    sp_total = X.sum()
+    n_samples = int(sc_total * seq_depth_ratio)
+    if n_samples >= sp_total:
+        print(f"Rarify: the spots have {sp_total} counts, at or below the target {n_samples} "
+              f"({seq_depth_ratio} x {sc_total} single-cell counts); kept unchanged.")
+        out = adata_sp.copy()
+        out.X = X
+        return out
+
+    coo = X.tocoo()
+    expanded = pd.DataFrame({
+        "row": np.repeat(coo.row, coo.data),
+        "col": np.repeat(coo.col, coo.data),
+        "value": 1
+    })
+    sample = expanded.sample(n=n_samples, random_state=seed).reset_index(drop=True)
+    out = adata_sp.copy()
+    out.X = coo_matrix(
+        (sample["value"], (sample["row"], sample["col"])),
+        shape=(adata_sp.n_obs, adata_sp.n_vars)
+    ).tocsr()
+    return out
+
 def choose_dropped_cells(spot_membership: pd.Categorical, seed: int = 42) -> np.ndarray:
     """
     Choose one random cell in every spot with at least two cells. In the setup 'B2A_drop' these
@@ -764,17 +777,20 @@ def choose_dropped_cells(spot_membership: pd.Categorical, seed: int = 42) -> np.
 
     return dropped
 
-def create_setup_inputs(adata: AnnData, one_hot: csr_matrix, pseudospot_positions: DataFrame, spot_names: list, setup: str, all_cells: bool) -> Tuple[AnnData, AnnData]:
+def create_tool_inputs(adata: AnnData, one_hot: csr_matrix, pseudospot_positions: DataFrame, spot_names: list, setup: str = None, all_cells: bool = False) -> Tuple[AnnData, AnnData]:
     """
-    This function creates the single-cell and spatial inputs of one setup. The spots are always
-    summed from half A of the counts, the single cells are half A ('A2A') or half B ('B2A',
-    'B2A_drop'). In 'B2A_drop' the dropped cells (`.obs['dropped']`) are left out of the spot sums
-    but stay in the single-cell input.
+    This function creates the single-cell and spatial inputs of the mapping tools for one setup. The
+    spatial input contains the summed counts of the cells of each spot (a sparse product with the
+    one-hot matrix). Without a setup (`None`) both inputs use the counts in `.X`. In a setup the spots
+    are always summed from half A of the counts, the single cells are half A ('A2A') or half B
+    ('B2A', 'B2A_drop'). In 'B2A_drop' the dropped cells (`.obs['dropped']`) are left out of the spot
+    sums but stay in the single-cell input.
 
     Args:
         adata (AnnData):
-            Input single-cell AnnData object with the counts in `.X`, the two halves of the doubled
-            counts in `.layers['A']` and `.layers['B']` and the dropped cells in `.obs['dropped']`.
+            Input single-cell AnnData object with the counts in `.X` and the cell annotations in
+            `.obs["cell_type"]`. For a setup also the two halves of the doubled counts in
+            `.layers['A']` and `.layers['B']` and the dropped cells in `.obs['dropped']`.
 
         one_hot (csr_matrix):
             One-hot matrix (cells x kept spots) as returned by `get_one_hot`.
@@ -785,8 +801,8 @@ def create_setup_inputs(adata: AnnData, one_hot: csr_matrix, pseudospot_position
         spot_names (list):
             Names of the kept spots in the column order of `one_hot`.
 
-        setup (str):
-            One of the keys of `SETUPS`.
+        setup (str, optional):
+            One of the keys of `SETUPS`, or None for the counts in `.X`.
 
         all_cells (bool):
             If True the single-cell input contains all cells (location tools), otherwise only the
@@ -795,20 +811,28 @@ def create_setup_inputs(adata: AnnData, one_hot: csr_matrix, pseudospot_position
     Returns:
         Tuple[AnnData, AnnData]:
             A tuple containing:
-            - adata_sc (AnnData): Single-cell count matrix of the setup for mapping tools.
-            - adata_sp (AnnData): Spatial count matrix of the setup for mapping tools with spatial coordinates in `.obsm["spatial"]`.
+            - adata_sc (AnnData): Single-cell count matrix for mapping tools.
+            - adata_sp (AnnData): Spatial count matrix for mapping tools with spatial coordinates in `.obsm["spatial"]`.
     """
-    half, drop = SETUPS[setup]
-    halves = {"A": adata.layers["A"], "B": adata.layers["B"]}
+    if setup is None:
+        sc_counts, spot_counts, spot_one_hot = adata.X, adata.X, one_hot
+    else:
+        half, drop = SETUPS[setup]
+        sc_counts, spot_counts = adata.layers[half], adata.layers["A"]
+        spot_one_hot = csr_matrix(sparse.diags((~adata.obs['dropped'].values).astype(np.float32)) @ one_hot) if drop else one_hot
 
-    adata_half = ad.AnnData(X=halves[half], obs=adata.obs[["cell_type"]], var=pd.DataFrame(index=adata.var_names))
-    adata_sc, _ = create_input_objects(adata_half, one_hot, pseudospot_positions, spot_names)
-    if all_cells:
-        adata_sc = adata_half.copy()
-
-    keep = sparse.diags((~adata.obs['dropped'].values).astype(np.float32)) if drop else sparse.identity(adata.n_obs, dtype=np.float32)
-    adata_a = ad.AnnData(X=halves["A"], obs=adata.obs[["cell_type"]], var=pd.DataFrame(index=adata.var_names))
-    _, adata_sp = create_input_objects(adata_a, csr_matrix(keep @ one_hot), pseudospot_positions, spot_names)
+    cells = slice(None) if all_cells else np.asarray(one_hot.sum(axis=1)).ravel() > 0
+    adata_sc = ad.AnnData(
+        X=sc_counts[cells].copy(),
+        obs=adata.obs.loc[cells, ["cell_type"]].copy(),
+        var=pd.DataFrame(index=adata.var_names)
+    )
+    adata_sp = ad.AnnData(
+        X=csr_matrix(spot_one_hot.T @ spot_counts).astype(spot_counts.dtype),
+        obs=pd.DataFrame(index=spot_names),
+        var=pd.DataFrame(index=adata.var_names),
+        obsm={'spatial': pseudospot_positions.loc[spot_names, ['x', 'y']].values}
+    )
 
     return adata_sc, adata_sp
 
@@ -1210,11 +1234,7 @@ else:
     if not issparse(adata.X):
         adata.X = csr_matrix(adata.X)
 
-    # split the cells into two halves; cells with an empty half are discarded (runs with setups only)
     if args.setups:
-        if args.aggregation == "rarify":
-            raise NotImplementedError("Splitting or dropping cells is not implemented for the aggregation 'rarify'.")
-        # the counts are doubled first, so each half has on average the counts of the original cell (A + B = 2X)
         X2 = csr_matrix(adata.X * 2)
         A = split_counts(X2)
         B = csr_matrix(X2 - A)
@@ -1265,67 +1285,11 @@ else:
     spot_membership = get_membership(adata, kept_spots, spot_names)
     in_spot = spot_membership.codes >= 0
 
-    adata_sc, adata_sp = create_input_objects(adata, get_one_hot(spot_membership), pseudospot_positions, spot_names)
-
     gap_positions = None
     if args.method == "visium":
-        gap_positions = create_visium_gap_spot_positions(adata, adata_sp.obsm['spatial'], spot_diameter=args.spot_diameter, spot_spacing=args.spacing)
+        gap_positions = create_visium_gap_spot_positions(adata, pseudospot_positions.loc[spot_names, ['x', 'y']].values, spot_diameter=args.spot_diameter, spot_spacing=args.spacing)
 
     qc, qc_categories = create_qc_table(adata, pseudospot_positions, min_barcodes=args.min_barcodes, max_barcodes=args.max_barcodes, gap_positions=gap_positions)
-
-    if args.aggregation == "rarify":
-
-        for adata_out in (adata, adata_sc, adata_sp):
-            if not sparse.issparse(adata_out.X):
-                adata_out.X = sparse.csr_matrix(adata_out.X)
-
-            X = adata_out.X.toarray()
-            if not np.all(X == X.astype(np.int64)):
-                raise RuntimeError(
-                    "Rarify only works with raw count data. Input AnnData objects must contain integer counts."
-                )
-            elif not np.issubdtype(X.dtype, np.integer):
-                adata_out.X = sparse.csr_matrix(X.astype(np.int64))
-
-        sp = adata_sp.copy()
-
-        coo = sp.X.tocoo()
-
-        df = pd.DataFrame({
-            "row": coo.row,
-            "col": coo.col,
-            "value": coo.data
-        })
-
-        expanded = pd.DataFrame({
-            "row": np.repeat(df["row"].to_numpy(), df["value"].to_numpy()),
-            "col": np.repeat(df["col"].to_numpy(), df["value"].to_numpy()),
-            "value": 1
-        })
-
-        current_ratio = sp.X.toarray().sum() / adata_sc.X.toarray().sum()
-
-        if df['value'].sum() != expanded['value'].sum():
-            RuntimeError("Expansion changed the total counts. Input values must be integer count data.")
-        if args.seq_depth_ratio > current_ratio:
-            raise RuntimeError(
-                f"Target ratio ({args.seq_depth_ratio:.3f}) > current ratio ({current_ratio:.3f}). "
-                "Cannot upsample with rarefaction."
-            )
-
-        n_samples = int(adata_sc.X.toarray().sum() * (args.seq_depth_ratio / current_ratio))
-        sample = expanded.sample(n=n_samples, random_state=42).reset_index(drop=True)
-        adata_sp.X = coo_matrix(
-            (sample["value"], (sample["row"], sample["col"])),
-            shape=(sp.n_obs, sp.n_vars)
-        ).tocsr()
-
-    if args.tool == "sc":
-        adata_sc = ad.AnnData(
-            X=adata.X.astype(adata_sc.X.dtype),
-            obs=adata.obs[["cell_type"]].copy(),
-            var=pd.DataFrame(index=adata.var_names)
-        )
 
     spot_geometry = {
         "method": args.method,
@@ -1338,15 +1302,16 @@ else:
     gt = create_ground_truth(adata, pseudospot_positions, spot_names, spot_membership, gap_positions=gap_positions, spot_geometry=spot_geometry)
     gt.write_h5ad(args.gt, compression="gzip")
 
+
+    kept_cells = adata.obs_names[in_spot]
+    for setup in args.setups or [None]:
+        tool_sc, tool_sp = create_tool_inputs(adata, get_one_hot(spot_membership), pseudospot_positions, spot_names, setup, all_cells=args.tool == "sc")
+        if args.aggregation == "rarify":
+            tool_sp = rarify_spots(tool_sp, tool_sc[kept_cells], args.seq_depth_ratio)
+        tool_sc.write_h5ad(args.sc if setup is None else f"{args.prefix}_{setup}_sc.h5ad", compression="gzip")
+        tool_sp.write_h5ad(args.sp if setup is None else f"{args.prefix}_{setup}_sp.h5ad", compression="gzip")
     if args.setups:
-        for setup in args.setups:
-            setup_sc, setup_sp = create_setup_inputs(adata, get_one_hot(spot_membership), pseudospot_positions, spot_names, setup, all_cells=args.tool == "sc")
-            setup_sc.write_h5ad(f"{args.prefix}_{setup}_sc.h5ad", compression="gzip")
-            setup_sp.write_h5ad(f"{args.prefix}_{setup}_sp.h5ad", compression="gzip")
         qc = pd.concat([qc, DataFrame({'category': ['discarded_empty_half'], 'n_cells': [n_discarded], 'pct_cells': [round(n_discarded / (adata.n_obs + n_discarded) * 100, 2)]})], ignore_index=True)
-    else:
-        adata_sc.write_h5ad(args.sc, compression="gzip")
-        adata_sp.write_h5ad(args.sp, compression="gzip")
     qc.to_csv(args.qc, index=False)
 
     # plotting
