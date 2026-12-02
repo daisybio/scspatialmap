@@ -1,23 +1,18 @@
 #!/usr/bin/env python3
 
-import os
-os.environ["MPLCONFIGDIR"] = "./tmp/mpl"
-os.environ["NUMBA_CACHE_DIR"] = "./tmp/numba"
-
 # versions
 import platform
 import yaml
 
 # arguments
 from pathlib import Path
-from pandas import DataFrame
 
 # main
+import json
+import matplotlib
 import pandas as pd
-import seaborn as sns
-import matplotlib.pyplot as plt
-import re
-
+import BEASTsim
+from BEASTsim.modules.benchmarking.cell_mapping.cell_mapping_benchmark import CellMappingBenchmark
 
 # ------------------------------------- functions ----------------------------------
 
@@ -28,105 +23,111 @@ class Arguments:
         self.parse_input_args()
 
     def parse_input_args(self) -> None:
-        self.prefix = "$task.ext.prefix" if "$task.ext.prefix" != "null" else "$meta.id"
+        """
+        Reads the values Nextflow fills in (dataset id, metric files, optional trace) and checks that the files exist.
 
-        self.c = "${cell}"
-        self.s = "${spot}"
-        self.g = "${gene}"
-        self.ct = "${cell_type}"
+        Raises:
+            FileNotFoundError: A metric file or the trace does not exist.
+        """
+        self.dataset_id = "${meta.id}"
+        self.results = sorted(Path(p) for p in "${results}".split())
+        self.trace = Path("${trace}") if "${trace}".strip() else None
 
-        self.layers ={
-            "c",
-            "s",
-            "g",
-            "ct"
-        }
-
-        def _tranlate_to_python(input_str, value_str):
-            if value_str.strip() == "":
-                return None
-            else:
-                if input_str in self.layers:
-                    paths = [Path(p.strip()) for p in value_str.strip('[] ').split(' ')]
-                    for path in paths:
-                        if not path.exists():
-                            raise FileNotFoundError(f"Path does not exist: {path}")
-                    return paths
-                else:
-                    return value_str.strip()
-
-        for var in self.layers:
-            raw_value = getattr(self, var)
-            processed_value = _tranlate_to_python(var, raw_value)
-            setattr(self, var, processed_value)
-
-
-    def creat_output_dir(self, type: str, out: str, ext: str) -> str:
-        return f"{self.prefix}_{type}_{out}.{ext}"
+        for path in self.results + ([self.trace] if self.trace else []):
+            if not path.exists():
+                raise FileNotFoundError(f"Path does not exist: {path}")
 
     def print(self) -> None:
         for attr in vars(self):
             print(f"{attr}: {getattr(self, attr)}")
 
-def extract_tool_name(path: Path, prefix: str) -> str:
-    """Tool name between the prefix and the layer suffix, with the setup in front (e.g. 'A2A_spatrio-visium')."""
-    return path.name.removeprefix(f"{prefix}_").rsplit("_", 2)[0]
+
+PROCESS_ALIASES = {"gt": "ground-truth", "random-probs": "random-probabilities"}
 
 
-def plot_heatmap(heatmap_data: DataFrame, layer: str, value: str, args: Arguments) -> None:
-    n_rows = heatmap_data.shape[0]
-    plt.figure(figsize=(14,  max(8, n_rows * 0.20)))
-    sns.heatmap(heatmap_data, annot=True, cmap='viridis', fmt=".3f", yticklabels=True)
-    plt.title(f"{layer.capitalize()} {"raw" if value == 'value' else "normalized"} Heatmap")
-    plt.xlabel("Tool")
-    plt.ylabel("Metric")
-    plt.tight_layout()
-    plt.savefig(args.creat_output_dir(type=value, out="heatmap", ext="png"))
+def process_name(task: str) -> str:
+    """
+    Extracts the process name of a trace.
 
+    Args:
+        task (str): The task name from the trace.
+
+    Returns:
+        str: The process name in lower case with hyphens and without -sc or -spot (MAP_CELL_TO_SPOT:POLYOMINO gives polyomino).
+    """
+    process = task.split(" ")[0].split(":")[-1].lower().replace("_", "-")
+    for suffix in ("-sc", "-spot"):
+        if process.endswith(suffix):
+            return process[: -len(suffix)]
+    return process
+
+
+def process_of(tool: str, processes: list) -> str:
+    """
+    Finds the process of a tool: the longest process name that is the tool name or its start followed by a hyphen,
+    after the aliases of PROCESS_ALIASES (polyomino-max gives polyomino, gt-sc-visium gives ground-truth).
+
+    Args:
+        tool (str): Tool name as in the metric file names (e.g. polyomino-max).
+        processes (list): Process names of the trace, as returned by process_name.
+
+    Returns:
+        str: Process name of the tool, or None when no process fits.
+    """
+    for start, process in PROCESS_ALIASES.items():
+        if tool == start or tool.startswith(start + "-"):
+            tool = process + tool[len(start):]
+    matches = [process for process in processes if tool == process or tool.startswith(process + "-")]
+    return max(matches, key=len) if matches else None
+
+
+def resources_from_trace(trace: Path, dataset_id: str, tools: list) -> pd.DataFrame:
+    """
+    Builds the resources table of BeastMap from the Nextflow trace (text values like 1m 2s and 299.2 MB): one row
+    for every tool under its exact name, with the mean wall time and CPU time of a task of its process in this
+    dataset and the largest peak memory. Only completed and cached tasks count.
+
+    Args:
+        trace (Path): Execution trace of the run (tab separated).
+        dataset_id (str): Dataset of the task; only the trace tasks that end with (<dataset_id>) are used.
+        tools (list): Tool names of the metric files of the task.
+
+    Returns:
+        pd.DataFrame: Columns dataset, tool, wall_time_s, cpu_time_s and peak_memory_mb. A tool without a process in
+            the trace gets no row and is printed after "no resources for:".
+    """
+    table = pd.read_csv(trace, sep=chr(9))
+    table = table[table["status"].isin(["COMPLETED", "CACHED"]) & table["name"].str.endswith(f"({dataset_id})")].copy()
+    table["process"] = table["name"].map(process_name)
+    table["wall_time_s"] = pd.to_timedelta(table["realtime"], errors="coerce").dt.total_seconds()
+    table["cpu_time_s"] = table["wall_time_s"] * pd.to_numeric(table["%cpu"].astype(str).str.rstrip("%"), errors="coerce") / 100
+    memory = table["peak_rss"].astype(str).str.extract(r"([\d.]+)\s*([KMGT]?B)")
+    factors = {"B": 1 / 1024 ** 2, "KB": 1 / 1024, "MB": 1.0, "GB": 1024.0, "TB": 1024.0 ** 2}
+    table["peak_memory_mb"] = memory[0].astype(float) * memory[1].map(factors)
+    per_process = table.groupby("process").agg(wall_time_s=("wall_time_s", "mean"), cpu_time_s=("cpu_time_s", "mean"),
+                                               peak_memory_mb=("peak_memory_mb", "max"))
+    processes = {tool: process_of(tool, list(per_process.index)) for tool in tools}
+    missing = sorted(tool for tool, process in processes.items() if process is None)
+    if missing:
+        print(f"no resources for: {', '.join(missing)}")
+    found = {tool: process for tool, process in processes.items() if process is not None}
+    resources = per_process.loc[list(found.values())].reset_index(drop=True).assign(dataset=dataset_id, tool=list(found))
+    return resources[["dataset", "tool", "wall_time_s", "cpu_time_s", "peak_memory_mb"]]
 
 # ---------------------------------------- main ------------------------------------
 
 args = Arguments()
 
-data = {}
+with open(Path(BEASTsim.__file__).parent / "parameters.json") as f:
+    parameters = json.load(f)
+parameters["Benchmarking"]["CellMapping"]["dir"] = "."
 
-for layer in args.layers:
-    if getattr(args, layer) is None:
-        continue
-    for path in getattr(args, layer):
-        df = pd.read_csv(path)
-        df['tool'] = extract_tool_name(path, args.prefix)
-
-        if layer in data:
-            data[layer] = pd.concat([data[layer], df], axis=0)
-        else:
-            data[layer] = df
-
-all_df = pd.concat(data.values(), axis=0)
-all_df['value'] = pd.to_numeric(all_df['value'], errors='coerce')
-
-if not all_df.empty:
-    tmp = (
-    all_df.groupby(['metric', 'tool', 'run'], as_index=False, dropna=False)['value'].mean()
-          .groupby(['metric', 'tool'], as_index=False)['value'].mean()
-    )
-    tmp['norm_value'] = tmp.groupby('metric')['value'].transform(
-        lambda x: (x - x.min()) / (x.max() - x.min())
-    )
-
-    prefixes = ("rmse", "mae", "euc", "shan_c", "cros_c", "nbr-off", "moran_g", "dens", "jsd")
-    mask = tmp["metric"].str.startswith(prefixes)
-    tmp.loc[mask, 'norm_value'] = 1 - tmp.loc[mask, 'norm_value']
-
-    for value in ['value', 'norm_value']:
-        hm = tmp.pivot(index='metric', columns='tool', values=value).sort_index()
-        hm.to_csv(args.creat_output_dir(type=value, out="summary", ext="csv"))
-
-        # add and sort for mean
-        tool_means = hm.mean(axis=0)
-        sorted_cols = tool_means.sort_values(ascending=False).index
-        hm = hm[sorted_cols.tolist()]
-        plot_heatmap(hm, 'all', value, args)
+names = [CellMappingBenchmark.FILE_NAME.match(path.name) for path in args.results]
+tools = sorted({name["tool"] for name in names if name is not None})
+resources = resources_from_trace(args.trace, args.dataset_id, tools) if args.trace else None
+CellMappingBenchmark(parameters).report(args.results, resources=resources)
+if resources is not None:
+    resources.to_csv(Path("summary") / "resources.csv", index=False)
 
 # -------------------------------------- versions ----------------------------------
 
@@ -134,8 +135,7 @@ versions = {
     "${task.process}": {
         "python": platform.python_version(),
         "pandas": pd.__version__,
-        "seaborn": sns.__version__,
-        "matplotlib": plt.matplotlib.__version__,
+        "matplotlib": matplotlib.__version__,
     }
 }
 

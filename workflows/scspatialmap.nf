@@ -214,7 +214,13 @@ workflow SCSPATIALMAP {
         ch_metrics = ch_metric_results.map(noSetup).groupTuple()
             .map { meta, files -> [ meta, files.flatten() ] }
 
-        BENCHMARK(ch_metrics)
+        // the trace of this run, for the resources of the tools; it is written while the run goes on and holds the
+        // tasks that are done, which includes every tool of a dataset by the time its metrics are grouped
+        def trace = file("${params.outdir}/pipeline_info/execution_trace_${params.trace_report_suffix}.txt")
+        ch_trace = trace.exists() ? Channel.value(trace) : Channel.value([])
+
+        BENCHMARK(ch_metrics, ch_trace)
+        ch_versions = ch_versions.mix(BENCHMARK.out.versions)
     }
 
     //
