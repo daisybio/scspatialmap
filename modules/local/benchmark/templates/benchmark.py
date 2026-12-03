@@ -68,7 +68,7 @@ def process_of(tool: str, processes: list) -> str:
     after the aliases of PROCESS_ALIASES (polyomino-max gives polyomino, gt-sc-visium gives ground-truth).
 
     Args:
-        tool (str): Tool name as in the metric file names (e.g. polyomino-max).
+        tool (str): Tool name as in the column tool of the metric files (e.g. polyomino-max).
         processes (list): Process names of the trace, as returned by process_name.
 
     Returns:
@@ -101,7 +101,7 @@ def resources_from_trace(trace: Path, dataset_id: str, tools: list) -> pd.DataFr
     table["process"] = table["name"].map(process_name)
     table["wall_time_s"] = pd.to_timedelta(table["realtime"], errors="coerce").dt.total_seconds()
     table["cpu_time_s"] = table["wall_time_s"] * pd.to_numeric(table["%cpu"].astype(str).str.rstrip("%"), errors="coerce") / 100
-    memory = table["peak_rss"].astype(str).str.extract(r"([\d.]+)\s*([KMGT]?B)")
+    memory = table["peak_rss"].astype(str).str.extract(r"([\\d.]+)\\s*([KMGT]?B)")
     factors = {"B": 1 / 1024 ** 2, "KB": 1 / 1024, "MB": 1.0, "GB": 1024.0, "TB": 1024.0 ** 2}
     table["peak_memory_mb"] = memory[0].astype(float) * memory[1].map(factors)
     per_process = table.groupby("process").agg(wall_time_s=("wall_time_s", "mean"), cpu_time_s=("cpu_time_s", "mean"),
@@ -122,12 +122,9 @@ with open(Path(BEASTsim.__file__).parent / "parameters.json") as f:
     parameters = json.load(f)
 parameters["Benchmarking"]["CellMapping"]["dir"] = "."
 
-names = [CellMappingBenchmark.FILE_NAME.match(path.name) for path in args.results]
-tools = sorted({name["tool"] for name in names if name is not None})
+tools = sorted({tool for path in args.results for tool in pd.read_csv(path, usecols=["tool"], nrows=1)["tool"]})
 resources = resources_from_trace(args.trace, args.dataset_id, tools) if args.trace else None
 CellMappingBenchmark(parameters).report(args.results, resources=resources)
-if resources is not None:
-    resources.to_csv(Path("summary") / "resources.csv", index=False)
 
 # -------------------------------------- versions ----------------------------------
 

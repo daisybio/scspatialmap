@@ -14,7 +14,7 @@ process BENCHMARK {
     output:
     tuple val(meta), path("summary/*.csv"), emit: csv
     tuple val(meta), path("summary/*.png"), emit: heatmap
-    tuple val(meta), path("versions.yml") , emit: versions
+    path("versions.yml")                  , emit: versions
 
     when:
     task.ext.when == null || task.ext.when
@@ -28,7 +28,8 @@ process BENCHMARK {
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
     mkdir -p summary
-    touch summary/summary.csv
+    touch summary/values.csv
+    touch summary/scores.csv
     touch summary/all_heatmap.png
 
     cat <<END_VERSIONS > versions.yml
