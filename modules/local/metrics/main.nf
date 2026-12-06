@@ -12,7 +12,7 @@ process METRICS {
     tuple val(mode), val(metrics), val(overlap_k_values), val(geometry_k_values), val(density_radii), val(pct_least_abundant_genes)
 
     output:
-    tuple val(meta), path("metrics/**.csv"), emit: results
+    tuple val(meta), path("metrics/**.csv"), emit: results, optional: true
     path("versions.yml")          , emit: versions
 
     when:
