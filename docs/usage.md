@@ -10,8 +10,8 @@ scspatialmap maps single cells (sc) onto spatial transcriptomics data and, optio
 
 ### Pipeline overview
 
-1. **Pseudospots** (`--mode pseudo/bench`): a spatially resolved single-cell dataset is aggregated into pseudospots (`--method chunk/grid/visium`). This creates the tool inputs and the ground truth.
-2. **Mapping** (`--mode map/bench`): every tool in `--spot_tools` and/or `--sc_tools` is run once per seed (`--runs`).
+1. **Pseudospots** (`--mode pseudo/bench`): a spatially resolved single-cell dataset is aggregated into pseudospots (`--method chunk/grid/visium`). This creates the tool inputs and the ground truth. `--setups` lists the setups of the run (default `all`; the paper uses `all,A2A,B2A,B2A_drop`): every tool maps every setup, and all setups share one ground truth, one split of the counts and one choice of dropped cells (a fixed seed in the code, `SETUP_SEED`).
+2. **Mapping** (`--mode map/bench`): every tool in `--spot_tools` and/or `--sc_tools` is run once per seed in `--random_seeds` (default 20 seeds).
 3. **Assignment**: predictions are converted to a one-hot cell × spot matrix so that all tools can be compared.
 4. **Metrics and benchmark** (`--mode bench`): predictions are compared with the ground truth and summarised.
 

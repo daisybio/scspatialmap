@@ -43,11 +43,9 @@ workflow SCSPATIALMAP {
     ch_versions = Channel.empty()
     ch_positions = Channel.empty()   // positions
     ch_cell_x_spot = Channel.empty() // cell x spot probability matrix
-    def selected_seeds = params.random_seeds.split(',').take(params.runs).join(',')
 
     if(params.mode == 'pseudo' | params.mode == 'bench'){
-        // setups of the run (none: the tools get the full counts, setup 'all')
-        def setups = (params.split_cells ? ['A2A', 'B2A'] : []) + (params.drop_cells ? ['B2A_drop'] : [])
+        def setups = params.setups.split(',')
 
         CREATE_PSEUDOSPOTS(
             ch_samplesheet,
@@ -56,11 +54,13 @@ workflow SCSPATIALMAP {
 
         ch_gt = CREATE_PSEUDOSPOTS.out.gt
 
-        // one item per setup: [meta + setup, sc, sp]
+        // one item per setup (the files of 'all' have no setup in the name)
         ch_tools = CREATE_PSEUDOSPOTS.out.sc.join(CREATE_PSEUDOSPOTS.out.sp)
             .flatMap { meta, sc, sp ->
-                if (!setups) { return [[ meta + [setup: 'all'], sc[0], sp[0] ]] }
-                setups.collect { s -> [ meta + [setup: s], sc.find { f -> f.name.endsWith("_${s}_sc.h5ad") }, sp.find { f -> f.name.endsWith("_${s}_sp.h5ad") } ] }
+                setups.collect { s ->
+                    def name = s == 'all' ? "${meta.id}" : "${meta.id}_${s}"
+                    [ meta + [setup: s], sc.find { f -> f.name == "${name}_sc.h5ad".toString() }, sp.find { f -> f.name == "${name}_sp.h5ad".toString() } ]
+                }
             }
 
         ch_versions = ch_versions.mix(CREATE_PSEUDOSPOTS.out.versions)
@@ -74,7 +74,7 @@ workflow SCSPATIALMAP {
 
         ch_tools = ch_tools
             .combine( Channel
-                .from( selected_seeds.split(',').take(params.runs) )
+                .from( params.random_seeds.toString().split(',') )
                 .map { it as Integer }
             )
 
@@ -86,11 +86,11 @@ workflow SCSPATIALMAP {
             // add references gt and random
             if (params.mode == 'bench') {
                 ch_get_reference = ch_gt
-                RANDOM_ASSIGNMENT_SPOT(ch_get_reference, ["random-assignment", true, selected_seeds])
-                RANDOM_PROBABILITIES_SPOT(ch_get_reference, ["random-probs", true, selected_seeds])
-                RANDOM_ASSIGNMENT_DROP_SPOT(ch_get_reference, ["random-assignment-drop", true, selected_seeds])
-                RANDOM_PROBABILITIES_DROP_SPOT(ch_get_reference, ["random-probs-drop", true, selected_seeds])
-                GROUND_TRUTH_SPOT(ch_get_reference,["gt",true, selected_seeds])
+                RANDOM_ASSIGNMENT_SPOT(ch_get_reference, ["random-assignment", true, params.random_seeds])
+                RANDOM_PROBABILITIES_SPOT(ch_get_reference, ["random-probs", true, params.random_seeds])
+                RANDOM_ASSIGNMENT_DROP_SPOT(ch_get_reference, ["random-assignment-drop", true, params.random_seeds])
+                RANDOM_PROBABILITIES_DROP_SPOT(ch_get_reference, ["random-probs-drop", true, params.random_seeds])
+                GROUND_TRUTH_SPOT(ch_get_reference,["gt",true, params.random_seeds])
                 ch_cell_x_spot = ch_cell_x_spot
                     .mix(RANDOM_ASSIGNMENT_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "random-assignment", cell_x_spot ] })
                     .mix(RANDOM_PROBABILITIES_SPOT.out.h5ad.map{ meta, cell_x_spot -> [ meta, "random-probs", cell_x_spot ] })
@@ -126,11 +126,11 @@ workflow SCSPATIALMAP {
             if (params.mode == 'bench') {
                 // add references gt and random
                 ch_get_reference = ch_gt
-                RANDOM_UNIFORM_SC(ch_get_reference, ["random-uniform", false, selected_seeds])
-                RANDOM_SHUFFLE_SC(ch_get_reference, ["random-shuffle", false, selected_seeds])
-                RANDOM_UNIFORM_DROP_SC(ch_get_reference, ["random-uniform-drop", false, selected_seeds])
-                RANDOM_SHUFFLE_DROP_SC(ch_get_reference, ["random-shuffle-drop", false, selected_seeds])
-                GROUND_TRUTH_SC(ch_get_reference, ["gt", false, selected_seeds])
+                RANDOM_UNIFORM_SC(ch_get_reference, ["random-uniform", false, params.random_seeds])
+                RANDOM_SHUFFLE_SC(ch_get_reference, ["random-shuffle", false, params.random_seeds])
+                RANDOM_UNIFORM_DROP_SC(ch_get_reference, ["random-uniform-drop", false, params.random_seeds])
+                RANDOM_SHUFFLE_DROP_SC(ch_get_reference, ["random-shuffle-drop", false, params.random_seeds])
+                GROUND_TRUTH_SC(ch_get_reference, ["gt", false, params.random_seeds])
                 ch_positions = ch_positions
                     .mix(RANDOM_UNIFORM_SC.out.h5ad.map      { meta, positions -> [ meta, "random-uniform", positions ] })
                     .mix(RANDOM_SHUFFLE_SC.out.h5ad.map      { meta, positions -> [ meta, "random-shuffle", positions ] })
@@ -168,7 +168,7 @@ workflow SCSPATIALMAP {
 
             METRICS_SPOT(
                 ch_input_metrics,
-                [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.hits_radii, params.density_radii, params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
+                [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.density_radii, params.pct_least_abundant_genes]
             )
 
             ch_metric_results = METRICS_SPOT.out.results
@@ -184,7 +184,7 @@ workflow SCSPATIALMAP {
 
             METRICS_SC(
                 ch_input_metrics,
-                [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.hits_radii, params.density_radii, params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
+                [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.density_radii, params.pct_least_abundant_genes]
             )
 
             ch_metric_results = METRICS_SC.out.results
@@ -201,7 +201,7 @@ workflow SCSPATIALMAP {
 
             METRICS_BOTH(
                 ch_input_metrics,
-                [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.hits_radii, params.density_radii, params.n_top_genes, params.contribution_threshold, params.pct_least_abundant_genes]
+                [params.tool, params.metrics, params.overlap_k_values, params.geometry_k_values, params.density_radii, params.pct_least_abundant_genes]
             )
 
             ch_metric_results = METRICS_BOTH.out.results
@@ -210,12 +210,12 @@ workflow SCSPATIALMAP {
         }
 
         // one benchmark per dataset: all setups, tools and references together
-        def noSetup = { meta, files -> [ meta.findAll { k, _v -> k != 'setup' }, files ] }
-        ch_metrics = ch_metric_results.map(noSetup).groupTuple()
+        ch_metrics = ch_metric_results
+            .map { meta, files -> [ meta.findAll { k, _v -> k != 'setup' }, files ] }
+            .groupTuple()
             .map { meta, files -> [ meta, files.flatten() ] }
 
-        // the trace of this run, for the resources of the tools; it is written while the run goes on and holds the
-        // tasks that are done, which includes every tool of a dataset by the time its metrics are grouped
+        // the trace holds every finished tool of a dataset by the time its metrics are grouped
         def trace = file("${params.outdir}/pipeline_info/execution_trace_${params.trace_report_suffix}.txt")
         ch_trace = trace.exists() ? Channel.value(trace) : Channel.value([])
 

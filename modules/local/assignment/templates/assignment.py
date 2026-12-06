@@ -19,7 +19,7 @@ import scipy
 import re
 import matplotlib
 
-from scipy.spatial import cKDTree, Delaunay
+from scipy.spatial import cKDTree
 import scipy.sparse as sp
 import matplotlib.pyplot as plt
 from typing import List, Literal
@@ -105,7 +105,7 @@ def extract_seed_number(path: Path) -> int:
     return int(match.group(1))
 
 
-def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coords: np.ndarray, max_dist: float, distance_metric: Literal["chebyshev", "euclidean"]) -> np.ndarray:
+def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coords: np.ndarray, spot_radius: float, distance_metric: Literal["chebyshev", "euclidean"]) -> np.ndarray:
     """
     Assigns predicted cells to pseudospots based on nearest center and containment check.
 
@@ -115,7 +115,7 @@ def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coord
         pred_coords     (np.ndarray)                        : Predicted cell coordinates (c, 2). Cells
                                                               with a NaN coordinate (dropped by the
                                                               mapping tool) get an all zero row.
-        max_dist        (float)                             : Maximum distance from center for assignment.
+        spot_radius     (float)                             : Maximum distance from center for assignment.
                                                               Half side length for grid, radius for Visium.
         distance_metric (Literal["chebyshev", "euclidean"]) : Containment check metric. Chebyshev for
                                                               square grid spots, euclidean for Visium circles.
@@ -135,56 +135,16 @@ def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coord
 
     if distance_metric == 'chebyshev':
         diff = np.abs(coords - centers[assignments])
-        in_spot_mask = diff.max(axis=1) <= max_dist
+        in_spot_mask = diff.max(axis=1) <= spot_radius
     else:  # euclidean
         distances, _ = cKDTree(centers).query(coords, k=1)
-        in_spot_mask = distances <= max_dist
+        in_spot_mask = distances <= spot_radius
 
     row_idx = np.flatnonzero(mapped_cells_mask)[in_spot_mask]
     cell_x_spot[row_idx, assignments[in_spot_mask]] = 1.0
     return cell_x_spot
 
-def assign_cells_to_gap_spots(gap_table: pd.DataFrame, radius: float, pred_coords: np.ndarray) -> sp.csr_matrix:
-    """
-    Assigns predicted cells to the gap spots of the ground truth. A gap spot is the triangle between
-    three adjacent Visium spots minus the three circles of the spots. A cell is in a gap spot if it
-    is inside the triangle and farther than `radius` from its three corners. The triangles are found
-    by triangulating the corners of the gap spots (Delaunay) and matching each triangle to the row
-    of the gap spot table with the same centroid, so the columns follow the ground truth.
-
-    Args:
-        gap_table   (pd.DataFrame): Gap spot table of the ground truth, with the centroids 'x', 'y'
-                                    and the corners 'x1', 'y1', 'x2', 'y2', 'x3', 'y3'
-        radius      (float)       : Radius of the Visium spots
-        pred_coords (np.ndarray)  : Predicted cell coordinates (c, 2). Cells with a NaN coordinate
-                                    (dropped by the mapping tool) are in no gap spot.
-
-    Returns:
-        sp.csr_matrix: Binary cell by gap spot assignment matrix of shape (c, g)
-    """
-    corners = gap_table[["x1", "y1", "x2", "y2", "x3", "y3"]].to_numpy(dtype=float).reshape(-1, 3, 2)
-    vertices = np.unique(corners.reshape(-1, 2), axis=0)
-    tri = Delaunay(vertices)
-    corners_of_simplex = vertices[tri.simplices]
-
-    distance, gap_of_simplex = cKDTree(gap_table[["x", "y"]].to_numpy(dtype=float)).query(corners_of_simplex.mean(axis=1))
-    gap_of_simplex = np.where(distance < radius * 1e-3, gap_of_simplex, -1)
-
-    gap_index = np.full(len(pred_coords), -1)
-    valid = ~np.isnan(pred_coords).any(axis=1)
-    points = pred_coords[valid]
-    found = tri.find_simplex(points)
-    simplex = np.maximum(found, 0)
-    outside_spots = (np.linalg.norm(points[:, None, :] - corners_of_simplex[simplex], axis=2) > radius).all(axis=1)
-    gap_index[valid] = np.where((found >= 0) & outside_spots, gap_of_simplex[simplex], -1)
-
-    in_gap = gap_index >= 0
-    return sp.csr_matrix(
-        (np.ones(in_gap.sum(), dtype=np.float32), (np.flatnonzero(in_gap), gap_index[in_gap])),
-        shape=(len(pred_coords), len(gap_table)),
-    )
-
-def qc_row(run: int, gt_total: int, coords: np.ndarray, cell_x_spot: np.ndarray, cell_x_gap: sp.csr_matrix = None) -> dict:
+def qc_row(run: int, gt_total: int, coords: np.ndarray, cell_x_spot: np.ndarray) -> dict:
     """
     Summarises how many cells were mapped, and where they landed, for one run.
 
@@ -196,7 +156,6 @@ def qc_row(run: int, gt_total: int, coords: np.ndarray, cell_x_spot: np.ndarray,
                                       mapping tool have NaN coordinates.
         cell_x_spot (np.ndarray)    : Binary cell by spot assignment matrix (c, s). Cells that
                                       were dropped or fall outside every spot have an all zero row.
-        cell_x_gap  (sp.csr_matrix) : Binary cell by gap spot assignment matrix (c, g), if the run has gap spots.
 
     Returns:
         dict: One QC row with the keys:
@@ -205,16 +164,14 @@ def qc_row(run: int, gt_total: int, coords: np.ndarray, cell_x_spot: np.ndarray,
             total_cells_pred         : cells in the prediction file
             total_cells_mapped       : cells with a predicted coordinate
             mapped_in_spots          : mapped cells that fall inside a pseudospot
-            mapped_in_gap_spots      : mapped cells that fall inside a gap spot
-            mapped_outside_spots     : mapped cells that fall outside every pseudospot and gap spot
+            mapped_outside_spots     : mapped cells that fall outside every pseudospot
             not_mapped               : ground truth cells without a predicted coordinate (dropped
                                        by the tool, or missing from the prediction file)
             <count> (%) versions of the last four counts, as a percentage of the ground truth cells
     """
     mapped     = int((~np.isnan(coords).any(axis=1)).sum())
     in_spots   = int((cell_x_spot.sum(axis=1) > 0).sum())
-    in_gaps    = int((cell_x_gap.getnnz(axis=1) > 0).sum()) if cell_x_gap is not None else 0
-    outside    = mapped - in_spots - in_gaps
+    outside    = mapped - in_spots
     pred_total = len(coords)
     not_mapped = pred_total - mapped
     pct = lambda n: round(100 * n / gt_total, 1)
@@ -232,9 +189,6 @@ def qc_row(run: int, gt_total: int, coords: np.ndarray, cell_x_spot: np.ndarray,
         "mapped_outside_spots (%)": pct(outside),
         "not_mapped (%)": pct(not_mapped),
     }
-    if cell_x_gap is not None:
-        row["mapped_in_gap_spots"] = in_gaps
-        row["mapped_in_gap_spots (%)"] = pct(in_gaps)
     return row
 
 def plot_qc(qc_rows: List[dict], outfile: str) -> None:
@@ -246,12 +200,11 @@ def plot_qc(qc_rows: List[dict], outfile: str) -> None:
         outfile (str)        : Path of the PNG to write.
 
     Each bar shows all cells of a run, stacked from bottom to top as: mapped in spots,
-    mapped in gap spots, mapped outside spots, not mapped.
+    mapped outside spots, not mapped.
     """
     qc = pd.DataFrame(qc_rows).set_index("run")
     parts = {
         "mapped_in_spots (%)":      ("mapped in spots",      "#2A9D8F"),
-        "mapped_in_gap_spots (%)":  ("mapped in gap spots",  "#8AB17D"),
         "mapped_outside_spots (%)": ("mapped outside spots", "#E9C46A"),
         "not_mapped (%)":           ("not mapped",           "#C8CDD3"),
     }
@@ -314,10 +267,13 @@ if args.type == 'sc':
     pseudospots     = ground_truth.uns['spots']
     centers         = pseudospots[['x', 'y']].values
     spot_names      = pseudospots.index.tolist()
-    max_dist        = ground_truth.uns['spot_geometry']['max_dist']
-    distance_metric = "chebyshev" if args.method == "grid" else "euclidean"
+    spot_geometry   = ground_truth.uns['spot_geometry']
+    layout          = spot_geometry['method']
+    if 'spot_radius' not in spot_geometry:
+        raise ValueError(f"single cell tools need the layout grid or visium; the ground truth has the layout {layout}")
+    spot_radius     = spot_geometry['spot_radius']
+    distance_metric = "chebyshev" if layout == "grid" else "euclidean"
     gt_total        = ground_truth.n_obs
-    gap_table  = ground_truth.uns.get("gap_spot_positions")
 
 sorted_preds = sorted(args.predictions, key=extract_seed_number)
 
@@ -326,16 +282,12 @@ for path in sorted_preds:
     seed = extract_seed_number(path)
 
     if args.type == 'sc':
-        cell_x_spot  = assign_cells_to_spots(centers, spot_names, adata.obsm['spatial'], max_dist, distance_metric)
+        cell_x_spot  = assign_cells_to_spots(centers, spot_names, adata.obsm['spatial'], spot_radius, distance_metric)
         assigned_adata = ad.AnnData(X=cell_x_spot, obs=adata.obs, var=pd.DataFrame(index=spot_names))
         assigned_adata.obsm['spatial'] = adata.obsm['spatial']
         assigned_adata.layers["one_hot"] = sp.csr_matrix(assigned_adata.X)
-        cell_x_gap = None
-        if gap_table is not None:
-            cell_x_gap = assign_cells_to_gap_spots(gap_table, max_dist, adata.obsm['spatial'])
-            assigned_adata.obsm["one_hot_gap"] = cell_x_gap
 
-        qc_rows.append(qc_row(seed, gt_total, adata.obsm['spatial'], cell_x_spot, cell_x_gap))
+        qc_rows.append(qc_row(seed, gt_total, adata.obsm['spatial'], cell_x_spot))
     else:
         assigned_adata = adata
         assigned_adata.layers["probs"] = sp.csr_matrix(assigned_adata.X)

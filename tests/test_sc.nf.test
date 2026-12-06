@@ -17,7 +17,6 @@ nextflow_pipeline {
                 sc_tools               = 'stem,simo,celltrek,spatrio'
                 tool                   = 'sc'
                 mode                   = 'map'
-                runs                   = 2
                 random_seeds           = '1,2'
                 stem_epochs            = 10
                 simo_hvg               = false
@@ -96,7 +95,6 @@ nextflow_pipeline {
                 sc_tools            = ''
                 tool                = 'sc'
                 mode                = 'bench'
-                runs                = 2
                 random_seeds        = '1,2'
                 metrics_categorial  = 'all'
                 aggregation         = 'sum'
@@ -139,7 +137,6 @@ nextflow_pipeline {
                 sc_tools            = ''
                 tool                = 'sc'
                 mode                = 'bench'
-                runs                = 2
                 random_seeds        = '1,2'
                 metrics_continuous  = 'all'
                 metrics_categorial  = 'all'

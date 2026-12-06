@@ -36,10 +36,7 @@ class Arguments:
         self.metrics = "${metrics}"
         self.overlap_k_values = "${overlap_k_values}"
         self.geometry_k_values = "${geometry_k_values}"
-        self.hits_radii = "${hits_radii}"
         self.density_radii = "${density_radii}"
-        self.n_top_genes = "${n_top_genes}"
-        self.contribution_threshold = "${contribution_threshold}"
         self.pct_least_abundant_genes = "${pct_least_abundant_genes}"
 
         path_vars = {
@@ -55,10 +52,7 @@ class Arguments:
             "mode",
             "overlap_k_values",
             "geometry_k_values",
-            "hits_radii",
             "density_radii",
-            "n_top_genes",
-            "contribution_threshold",
             "pct_least_abundant_genes"
         }
 
@@ -88,12 +82,8 @@ class Arguments:
                     if value_str not in self.allowed_modes:
                         raise ValueError(f"Invalid mode: {value_str}")
                     return value_str
-                elif input_str in ["overlap_k_values","geometry_k_values","hits_radii","density_radii",]:
+                elif input_str in ["overlap_k_values", "geometry_k_values", "density_radii"]:
                     return [int(k.strip()) for k in value_str.split(",") if k.strip()]
-                elif input_str == "n_top_genes":
-                    return int(value_str.strip())
-                elif input_str == "contribution_threshold":
-                    return float(value_str.strip())
                 elif input_str == "pct_least_abundant_genes":
                     return [float(p.strip()) for p in value_str.split(",") if p.strip()]
                 else:
@@ -169,6 +159,13 @@ prediction = read_prediction(args)
 with open(Path(BEASTsim.__file__).parent / "parameters.json") as f:
     parameters = json.load(f)
 parameters["Benchmarking"]["CellMapping"]["dir"] = "."
+
+overrides = {
+    "SC": {"overlap_k_values": args.overlap_k_values, "geometry_k_values": args.geometry_k_values, "density_radii": args.density_radii},
+    "Spot": {"pct_least_abundant_genes": args.pct_least_abundant_genes},
+}
+for block, values in overrides.items():
+    parameters["Benchmarking"]["CellMapping"][block].update({name: value for name, value in values.items() if value is not None})
 
 CellMappingBenchmark(parameters).run(gt, prediction)
 

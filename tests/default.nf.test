@@ -17,7 +17,7 @@ nextflow_pipeline {
                 tool                = 'both'
                 spot_tools          = ''
                 sc_tools            = ''
-                runs                = 2
+                random_seeds        = '17,43'
 
                 // pseudospots
                 method              = 'grid'
