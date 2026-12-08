@@ -9,6 +9,8 @@ import yaml
 
 # arguments
 from pathlib import Path
+import shlex
+import argparse
 
 # main
 import anndata as ad
@@ -22,6 +24,7 @@ class Arguments:
 
     def __init__(self) -> None:
         self.parse_input_args()
+        self.parse_ext_args("$task.ext.args")
         self.creat_output_dirs()
 
     def parse_input_args(self) -> None:
@@ -66,6 +69,37 @@ class Arguments:
             processed_value = _tranlate_to_python(var, raw_value)
             setattr(self, var, processed_value)
 
+    def parse_ext_args(self, args_string: str) -> None:
+        """
+        It parses the extended arguments.
+        """
+        # skip when there are no extended arguments
+        if args_string == "null":
+            args_string = ""
+
+        # Parse the extended arguments
+        args_list = shlex.split(args_string) # Split the string into a list of arguments
+        parser = argparse.ArgumentParser()
+
+        # used by tangram
+        parser.add_argument("--num_epochs", help="Number of training epochs.", type=int, default=1000)
+        parser.add_argument("--device", help="Device to use for training (cpu or cuda).", type=str, default="cpu")
+        parser.add_argument("--density_prior", help="Prior of the cell density in the spots (rna_count_based or uniform).", type=str, default="rna_count_based")
+        parser.add_argument("--mode", help="Mapping mode (cells, clusters or constrained).", type=str, default="cells")
+
+        # used by tangram refined
+        parser.add_argument("--lambda_r", help="Weight of the entropy regularizer.", type=float, default=2.95e-9)
+        parser.add_argument("--lambda_l2", help="Weight of the L2 regularizer.", type=float, default=1.00e-18)
+        parser.add_argument("--lambda_neighborhood_g1", help="Weight of the neighborhood gene expression term.", type=float, default=0.96)
+        parser.add_argument("--lambda_ct_islands", help="Weight of the cell type island term.", type=float, default=0.17)
+        parser.add_argument("--lambda_getis_ord", help="Weight of the Getis-Ord G* term.", type=float, default=0.71)
+
+        args = parser.parse_args(args_list)
+
+        # Assign args attributes to self attributes
+        for attr in vars(args):
+            setattr(self, attr, getattr(args, attr))
+
     def creat_output_dirs(self) -> None:
         directories = {
             "h5ad": "tangramr_cell_x_spot.h5ad" if self.refined else "tangram_cell_x_spot.h5ad",
@@ -109,21 +143,21 @@ if args.refined:
         ad_sp,
         mode='cells',
         cluster_label='cell_type',
-        lambda_r = 2.95e-9,
-        lambda_l2 = 1.00e-18,
-        lambda_neighborhood_g1 = 0.96,
-        lambda_ct_islands = 0.17,
-        lambda_getis_ord = 0.71,
+        lambda_r = args.lambda_r,
+        lambda_l2 = args.lambda_l2,
+        lambda_neighborhood_g1 = args.lambda_neighborhood_g1,
+        lambda_ct_islands = args.lambda_ct_islands,
+        lambda_getis_ord = args.lambda_getis_ord,
         random_state=args.seed
     )
 else:
     ad_map = tg.map_cells_to_space(
         ad_sc,
         ad_sp,
-        mode="cells",
-        density_prior='rna_count_based',
-        num_epochs=1000,
-        device="cpu",
+        mode=args.mode,
+        density_prior=args.density_prior,
+        num_epochs=args.num_epochs,
+        device=args.device,
         random_state=args.seed
     )
 

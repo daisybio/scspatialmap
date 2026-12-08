@@ -27,7 +27,8 @@ process TANGRAM {
     stub:
     def prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch ${prefix}_cellxspot.h5ad
+    touch ${prefix}_cell_x_spot.h5ad
+    touch ${prefix}_cell_x_spot.csv
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
