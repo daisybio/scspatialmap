@@ -35,9 +35,11 @@ All tools get a single-cell AnnData (counts, `obs['cell_type']`) and a spatial A
   Cells dropped or outside every pseudospot get an all-zero row.
 - **ground truth** (`benchmark/pseudospots/`):
   `*_sc_gt.h5ad` (true cell positions and `obs['pseudospot']`) and `*_spot_gt.h5ad` (true counts and cell type composition per pseudospot).
-- **metrics** (`benchmark/metrics/`):
-  one CSV per level: cell (`c`), spot (`s`), gene (`g`) and cell type (`ct`).
-  Each CSV has the columns `run`, `index`, `value` and `metric`. A `_w` suffix means the metric was computed on the probabilities instead of the one-hot assignment.
+- **metrics** (`benchmark/metrics/<dataset>/<tool>/`):
+  one CSV per mode and level, `<dataset>[_<setup>]_<tool>_<mode>_<level>.csv` with the levels cell (`c`), spot (`s`), gene (`g`) and cell type (`ct`); each has the columns `seed`, `id` and one per metric (an empty `seed` for the run-to-run metrics).
+  One `<dataset>[_<setup>]_<tool>_summary.json` per tool and setup holds, for every metric, group of cells (`all`, and `in_spot` for the per-cell metrics of single-cell tools) and seed, the number of items, the number with a value, the mean and the median; BENCHMARK reads only these.
+  A `_w` suffix means the metric was computed on the probabilities instead of the one-hot assignment.
+- **summary** (`benchmark/summary/<dataset>/`): `values.csv` (value, random floor and scaled value of every metric), `scores.csv` (over all cells and over the cells in a spot), `rank_correlations.csv`, `resources.csv`, and one funky heatmap per kind of tool and mode (`sc_sc_heatmap.png`, `sc_spot_heatmap.png`, `spot_spot_heatmap.png`, each with the CSV of its numbers).
 
 ## Samplesheet input
 

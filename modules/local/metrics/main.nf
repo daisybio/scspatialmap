@@ -12,7 +12,7 @@ process METRICS {
     tuple val(mode), val(metrics), val(overlap_k_values), val(geometry_k_values), val(density_radii), val(pct_least_abundant_genes)
 
     output:
-    tuple val(meta), path("metrics/**.csv"), emit: results, optional: true
+    tuple val(meta), path("metrics/**.{csv,json}"), emit: results, optional: true
     path("versions.yml")          , emit: versions
 
     when:
@@ -28,6 +28,7 @@ process METRICS {
     """
     mkdir -p metrics/${meta.id}/${tool}
     touch  metrics/${meta.id}/${tool}/${prefix}_${tool}_sc_c.csv
+    touch  metrics/${meta.id}/${tool}/${prefix}_${tool}_summary.json
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":

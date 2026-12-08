@@ -30,7 +30,7 @@ process BENCHMARK {
     mkdir -p summary
     touch summary/values.csv
     touch summary/scores.csv
-    touch summary/all_heatmap.png
+    touch summary/heatmap.png
 
     cat <<END_VERSIONS > versions.yml
     "${task.process}":

@@ -24,7 +24,8 @@ class Arguments:
 
     def parse_input_args(self) -> None:
         """
-        Reads the values Nextflow fills in (dataset id, metric files, optional trace) and checks that the files exist.
+        Reads the dataset id, the metric files and the optional trace that Nextflow fills in, and checks that the
+        files exist.
 
         Raises:
             FileNotFoundError: A metric file or the trace does not exist.
@@ -68,7 +69,7 @@ def process_of(tool: str, processes: list) -> str:
     after the aliases of PROCESS_ALIASES (polyomino-max gives polyomino, gt-sc-visium gives ground-truth).
 
     Args:
-        tool (str): Tool name as in the column tool of the metric files (e.g. polyomino-max).
+        tool (str): Tool name as in the summary files (e.g. polyomino-max).
         processes (list): Process names of the trace, as returned by process_name.
 
     Returns:
@@ -90,7 +91,7 @@ def resources_from_trace(trace: Path, dataset_id: str, tools: list) -> pd.DataFr
     Args:
         trace (Path): Execution trace of the run (tab separated).
         dataset_id (str): Dataset of the task; only the trace tasks that end with (<dataset_id>) are used.
-        tools (list): Tool names of the metric files of the task.
+        tools (list): Tool names of the summary files of the task.
 
     Returns:
         pd.DataFrame: Columns dataset, tool, wall_time_s, cpu_time_s and peak_memory_mb. A tool without a process in
@@ -122,7 +123,7 @@ with open(Path(BEASTsim.__file__).parent / "parameters.json") as f:
     parameters = json.load(f)
 parameters["Benchmarking"]["CellMapping"]["dir"] = "."
 
-tools = sorted({tool for path in args.results for tool in pd.read_csv(path, usecols=["tool"], nrows=1)["tool"]})
+tools = sorted({json.loads(path.read_text())["tool"] for path in args.results if path.name.endswith("_summary.json")})
 resources = resources_from_trace(args.trace, args.dataset_id, tools) if args.trace else None
 CellMappingBenchmark(parameters).report(args.results, resources=resources)
 
