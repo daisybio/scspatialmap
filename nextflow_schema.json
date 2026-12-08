@@ -261,6 +261,64 @@
                 }
             }
         },
+        "tangram_options": {
+            "title": "Tangram options",
+            "type": "object",
+            "fa_icon": "fas fa-map-marker-alt",
+            "description": "Options for Tangram, which learns a cell x spot mapping matrix from gene expression (tangram), and for its refined call with extra regularizers (tangram+).",
+            "properties": {
+                "tangram_num_epochs": {
+                    "type": "integer",
+                    "description": "Number of training epochs of tangram.",
+                    "help_text": "Defaults to 1000 if not set.",
+                    "default": 1000
+                },
+                "tangram_device": {
+                    "type": "string",
+                    "description": "Device used for training of tangram.",
+                    "help_text": "Defaults to 'cpu' if not set. Set to 'cuda' for GPU.",
+                    "default": "cpu"
+                },
+                "tangram_density_prior": {
+                    "type": "string",
+                    "description": "Prior of the cell density in the spots used by tangram.",
+                    "help_text": "Defaults to 'rna_count_based' if not set.",
+                    "default": "rna_count_based",
+                    "enum": ["rna_count_based", "uniform"]
+                },
+                "tangram_mode": {
+                    "type": "string",
+                    "description": "Mapping mode of tangram.",
+                    "help_text": "Defaults to 'cells' if not set.",
+                    "default": "cells"
+                },
+                "tangram_refined_lambda_r": {
+                    "type": "number",
+                    "description": "Weight of the entropy regularizer of tangram+.",
+                    "default": 2.95e-9
+                },
+                "tangram_refined_lambda_l2": {
+                    "type": "number",
+                    "description": "Weight of the L2 regularizer of tangram+.",
+                    "default": 1e-18
+                },
+                "tangram_refined_lambda_neighborhood_g1": {
+                    "type": "number",
+                    "description": "Weight of the neighborhood gene expression term of tangram+.",
+                    "default": 0.96
+                },
+                "tangram_refined_lambda_ct_islands": {
+                    "type": "number",
+                    "description": "Weight of the cell type island term of tangram+.",
+                    "default": 0.17
+                },
+                "tangram_refined_lambda_getis_ord": {
+                    "type": "number",
+                    "description": "Weight of the Getis-Ord G* term of tangram+.",
+                    "default": 0.71
+                }
+            }
+        },
         "simo_options": {
             "title": "SIMO options",
             "type": "object",
@@ -655,6 +713,9 @@
         },
         {
             "$ref": "#/$defs/stem_options"
+        },
+        {
+            "$ref": "#/$defs/tangram_options"
         },
         {
             "$ref": "#/$defs/simo_options"
