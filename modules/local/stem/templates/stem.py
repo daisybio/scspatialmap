@@ -249,7 +249,18 @@ df_out = pd.DataFrame(
 df_out.index.name = 'barcode'
 df_out.to_csv(args.positions_csv)
 
-ad_out = ad.AnnData(X=netsc2st, obs=ad_sc.obs.copy(), var=pd.DataFrame(index=ad_sp.obs_names))
+# plain object strings for the cell and spot names (as the other tools write them): with pandas 3
+# they would be written as nullable strings, which older anndata versions (e.g. BEASTsim's) cannot read
+obs_out = ad_sc.obs.copy()
+obs_out.index = pd.Index(ad_sc.obs_names.astype(str), dtype=object, name=ad_sc.obs_names.name)
+for col in obs_out.columns:
+    if isinstance(obs_out[col].dtype, pd.CategoricalDtype):
+        if pd.api.types.is_string_dtype(obs_out[col].cat.categories):
+            obs_out[col] = obs_out[col].cat.rename_categories(obs_out[col].cat.categories.astype(object))
+    elif pd.api.types.is_string_dtype(obs_out[col].dtype):
+        obs_out[col] = obs_out[col].astype(object)
+var_out = pd.DataFrame(index=pd.Index(ad_sp.obs_names.astype(str), dtype=object))
+ad_out = ad.AnnData(X=netsc2st, obs=obs_out, var=var_out)
 
 ad_out.obs['X'] = df_out['pred_x']
 ad_out.obs['Y'] = df_out['pred_y']
