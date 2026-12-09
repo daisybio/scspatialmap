@@ -86,10 +86,18 @@ class Arguments:
 # Python version incompatibility and build dependencies. The workaround is to
 # use a different HVG flavor, such as `"cell_ranger"`, which does not require `skmisc`.
 
+N_TOP_GENES = 3000
+
 def preprocess(adata):
     sc.pp.normalize_total(adata, target_sum=1e4)
     sc.pp.log1p(adata)
-    sc.pp.highly_variable_genes(adata, flavor="cell_ranger", n_top_genes=3000)
+    if adata.n_vars > N_TOP_GENES:
+        sc.pp.highly_variable_genes(adata, flavor="cell_ranger", n_top_genes=N_TOP_GENES)
+    else:
+        # a gene panel (e.g. MERFISH) has no more genes than are selected, so all are kept: the
+        # selection would keep nearly all of them (it can drop genes without variance), and its
+        # binning of the mean expression fails on small data where many genes have the same mean
+        adata.var["highly_variable"] = True
     sc.pp.scale(adata, zero_center=False, max_value=10)
 
 # ---------------------------------------- main ------------------------------------
@@ -119,7 +127,8 @@ adata_sp, adata_sc = filter_with_overlap_gene(adata_sp, adata_sc)
 GraphST.get_feature(adata_sp)
 
 # run device, by default, the package is implemented on 'cpu'. We recommend using GPU.
-device = torch.device('cuda:1' if torch.cuda.is_available() else 'cpu')
+# 'cuda' is the first GPU visible to the process ('cuda:1' failed on machines with one GPU)
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
 # train model
 model = GraphST.GraphST(adata_sp, adata_sc, epochs=1200, random_seed=args.seed, device=device, deconvolution=True)
