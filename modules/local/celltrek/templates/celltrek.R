@@ -74,6 +74,8 @@ args <- list(
     spot_n        = get_cli_flag(ext_args_string, "spot_n",        10L,    "integer"),
     top_spot      = get_cli_flag(ext_args_string, "top_spot",      10L,      "integer"),
     repel_r       = get_cli_flag(ext_args_string, "repel_r",       20,      "numeric"),
+    repel_r_spacing = get_cli_flag(ext_args_string, "repel_r_spacing", 64,  "numeric"),
+    spot_spacing  = get_cli_flag(ext_args_string, "spot_spacing",  -1,      "numeric"),
     repel_iter    = get_cli_flag(ext_args_string, "repel_iter",    10L,     "integer"),
     intp_pnt      = get_cli_flag(ext_args_string, "intp_pnt",      10000L,  "integer"),
     nPCS          = get_cli_flag(ext_args_string, "nPCS",          30L,     "integer")
@@ -148,6 +150,14 @@ rownames(sp_meta) <- sp_cells
 sp_coords <- py_to_r(ad_sp\$obsm['spatial'])
 sp_meta\$imagerow <- as.numeric(sp_coords[, 2])
 sp_meta\$imagecol <- as.numeric(sp_coords[, 1])
+
+# The repel radius is given for a spot spacing of repel_r_spacing and scaled to the spot spacing
+# of the data, measured as the median distance between neighboring spots unless set
+if (args\$spot_spacing == -1) {
+    args\$spot_spacing <- median(RANN::nn2(sp_coords[, 1:2], k = 2)\$nn.dists[, 2])
+}
+args\$repel_r <- args\$repel_r / args\$repel_r_spacing * args\$spot_spacing
+message("Spot spacing: ", args\$spot_spacing, ", repel radius: ", args\$repel_r)
 
 sp_seurat <- CreateSeuratObject(counts = sp_counts, meta.data = sp_meta, assay = "Spatial")
 sp_seurat <- NormalizeData(sp_seurat)

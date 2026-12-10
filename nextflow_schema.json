@@ -451,9 +451,20 @@
                 },
                 "celltrek_repel_r": {
                     "type": "number",
-                    "description": "Radius of the point repelling step that spreads out cells within a spot, in the units of the spatial coordinates.",
-                    "help_text": "Defaults to 20 if not set. Recommended setting: roughly 0.1 to 0.15 times the spot spacing of the input spatial data.",
+                    "description": "Radius of the point repelling step that spreads out cells within a spot, given for a spot spacing of `celltrek_repel_r_spacing`.",
+                    "help_text": "Defaults to 20 if not set. The radius used is `celltrek_repel_r / celltrek_repel_r_spacing * spacing`, where spacing is the spot spacing of the spatial data, so it keeps the same ratio to the spot spacing on every dataset.",
                     "default": 20
+                },
+                "celltrek_repel_r_spacing": {
+                    "type": "number",
+                    "description": "Spot spacing for which `celltrek_repel_r` is given, in the units of the spatial coordinates.",
+                    "help_text": "Defaults to 64 if not set.",
+                    "default": 64
+                },
+                "celltrek_spot_spacing": {
+                    "type": "number",
+                    "description": "Spot spacing of the spatial data, in the units of the spatial coordinates.",
+                    "help_text": "If not set, it is the median distance between each spot and its nearest neighboring spot."
                 },
                 "celltrek_repel_iter": {
                     "type": "integer",
