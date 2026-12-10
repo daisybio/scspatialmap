@@ -11,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 import anndata as ad
 import numpy as np
+from scipy.spatial import cKDTree
 
 # ------------------------------------- functions ----------------------------------
 
@@ -97,6 +98,43 @@ def sample_dropped_cells(rng: np.random.Generator, n_cells: int) -> np.ndarray:
     return dropped
 
 
+def sample_in_tissue(rng: np.random.Generator, spot_centers: np.ndarray, spacing: float, n: int) -> np.ndarray:
+    """
+    Draws points uniformly at random within the tissue, the area closer than one spot spacing to a spot center.
+
+    Points are drawn in the bounding box of the spot centers grown by one spacing and kept if their
+    nearest spot center is closer than one spacing.
+
+    Args:
+        rng          (np.random.Generator) : Random number generator
+        spot_centers (np.ndarray)          : Spot centers (n_spots x 2)
+        spacing      (float)               : Distance between neighboring spot centers
+        n            (int)                 : Number of points
+
+    Returns:
+        np.ndarray: Points (n x 2)
+    """
+    tree = cKDTree(spot_centers)
+    low = spot_centers.min(axis=0) - spacing
+    high = spot_centers.max(axis=0) + spacing
+    points = np.empty((0, 2))
+    while len(points) < n:
+        candidates = rng.uniform(low=low, high=high, size=(2 * n, 2))
+        distances, _ = tree.query(candidates)
+        points = np.vstack([points, candidates[distances < spacing]])
+    return points[:n]
+
+
+def get_spot_spacing(spot_geometry: dict, spot_centers: np.ndarray) -> float:
+    """
+    Returns the spot spacing of the layout, or the median distance between neighboring spot centers if the layout has none.
+    """
+    if 'spacing' in spot_geometry:
+        return float(spot_geometry['spacing'])
+    distances, _ = cKDTree(spot_centers).query(spot_centers, k=2)
+    return float(np.median(distances[:, 1]))
+
+
 # ------------------------------------- main ----------------------------------
 
 args = Arguments()
@@ -147,15 +185,16 @@ if args.is_continuous:
 
 else:
     gt_coords = gt.obsm['spatial']
+    # the tissue is built from the spot positions only, which every mapper is given
+    spot_centers = gt.uns['spots'][['x', 'y']].to_numpy(dtype=float)
+    spacing = get_spot_spacing(gt.uns.get('spot_geometry', {}), spot_centers)
 
     for seed in args.seeds:
         if args.type == "gt":
             gt.write_h5ad(args.creat_output_dir(seed=seed, tool='gt-sc', is_continuous=args.is_continuous), compression='gzip')
         elif args.type.startswith("random-uniform"):
             rng = np.random.default_rng(seed)
-            min_coords = gt_coords.min(axis=0)
-            max_coords = gt_coords.max(axis=0)
-            random_coords = rng.uniform(low=min_coords, high=max_coords, size=gt_coords.shape)
+            random_coords = sample_in_tissue(rng, spot_centers, spacing, len(gt_coords))
         elif args.type.startswith("random-shuffle"):
             rng = np.random.default_rng(seed)
             random_coords = rng.permutation(gt_coords)
