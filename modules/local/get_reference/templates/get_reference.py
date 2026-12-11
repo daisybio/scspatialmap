@@ -113,7 +113,14 @@ def sample_in_tissue(rng: np.random.Generator, spot_centers: np.ndarray, spacing
 
     Returns:
         np.ndarray: Points (n x 2)
+
+    Raises:
+        ValueError: There are no spot centers, or the spacing is not a positive finite number.
     """
+    if len(spot_centers) == 0:
+        raise ValueError("The tissue cannot be built: the ground truth has no spots in uns['spots']")
+    if not np.isfinite(spacing) or spacing <= 0:
+        raise ValueError(f"The tissue cannot be built: the spot spacing must be a positive finite number, got {spacing}")
     tree = cKDTree(spot_centers)
     low = spot_centers.min(axis=0) - spacing
     high = spot_centers.max(axis=0) + spacing
@@ -128,10 +135,22 @@ def sample_in_tissue(rng: np.random.Generator, spot_centers: np.ndarray, spacing
 def get_spot_spacing(spot_geometry: dict, spot_centers: np.ndarray) -> float:
     """
     Returns the spot spacing of the layout, or the median distance between neighboring spot centers if the layout has none.
+
+    Spot centers at the same place do not count as neighbors: the median is taken over the
+    distances above zero, from each spot center to the nearest center at another place.
+
+    Raises:
+        ValueError: The layout has no spacing and there are fewer than two different spot centers.
     """
     if 'spacing' in spot_geometry:
         return float(spot_geometry['spacing'])
-    distances, _ = cKDTree(spot_centers).query(spot_centers, k=2)
+    centers = np.unique(np.asarray(spot_centers, dtype=float), axis=0)
+    if len(centers) < 2:
+        raise ValueError(
+            "The spot spacing cannot be measured from fewer than two different spot centers: "
+            "set uns['spot_geometry']['spacing'] in the ground truth"
+        )
+    distances, _ = cKDTree(centers).query(centers, k=2)
     return float(np.median(distances[:, 1]))
 
 
