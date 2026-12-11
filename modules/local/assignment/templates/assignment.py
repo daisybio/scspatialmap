@@ -267,6 +267,9 @@ args = Arguments()
 methods = Methods()
 qc_rows = []
 
+if args.type == 'spot' and args.method == "nearest":
+    raise ValueError("The method nearest is for positions (type sc); a cell x spot matrix (type spot) needs max, lap or random")
+
 if args.type == 'sc':
     ground_truth    = ad.read_h5ad(args.ground_truth, backed="r")
     pseudospots     = ground_truth.uns['spots']

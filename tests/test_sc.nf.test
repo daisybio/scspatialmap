@@ -23,7 +23,6 @@ nextflow_pipeline {
                 simo_n_comps           = 20
                 simo_ndim              = 10
                 celltrek_repel_iter    = 1
-                celltrek_repel_r       = 1
                 celltrek_n_features    = 200
                 celltrek_dist_thresh   = 0.4
                 celltrek_spot_n        = 200
