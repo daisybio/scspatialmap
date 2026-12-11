@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: "cmap"
-description: "Map single-cell RNA-seq data onto spatial transcriptomics data to predict cell coordinates."
+description: "Map single-cell RNA-seq data onto spatial transcriptomics data to predict cell coordinates. The positions are not reproducible between runs, even with the same seed."
 keywords:
   - single-cell
   - spatial transcriptomics

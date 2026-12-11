@@ -128,6 +128,9 @@ Sys.setenv(
     NUMBA_CACHE_DIR = "./tmp/numba"
 )
 
+# NOTE: the positions of CMAP are not reproducible between runs, even with the seeds of R,
+# Python, NumPy and Torch set as below. Two runs with seed 42 on a test dataset of 132 cells
+# gave a different position for every cell, up to 333 coordinate units apart.
 reticulate::use_python(Sys.which("python"), required = TRUE)
 set.seed(args\$seed)
 py_seed_fn(args\$seed)
