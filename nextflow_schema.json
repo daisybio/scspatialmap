@@ -452,8 +452,8 @@
                 "celltrek_repel_r": {
                     "type": "number",
                     "description": "Radius of the point repelling step that spreads out cells within a spot, given for a spot spacing of `celltrek_repel_r_spacing`.",
-                    "help_text": "Defaults to 20 if not set. The radius used is `celltrek_repel_r / celltrek_repel_r_spacing * spacing`, where spacing is the spot spacing of the spatial data, so it keeps the same ratio to the spot spacing on every dataset.",
-                    "default": 20
+                    "help_text": "Defaults to 8 if not set, 0.125 of the spot spacing with the default `celltrek_repel_r_spacing` of 64. The radius used is `celltrek_repel_r / celltrek_repel_r_spacing * spacing`, where spacing is the spot spacing of the spatial data, so it keeps the same ratio to the spot spacing on every dataset.",
+                    "default": 8
                 },
                 "celltrek_repel_r_spacing": {
                     "type": "number",

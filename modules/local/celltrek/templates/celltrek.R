@@ -73,7 +73,7 @@ args <- list(
     dist_thresh   = get_cli_flag(ext_args_string, "dist_thresh",   0.65,     "numeric"),
     spot_n        = get_cli_flag(ext_args_string, "spot_n",        10L,    "integer"),
     top_spot      = get_cli_flag(ext_args_string, "top_spot",      10L,      "integer"),
-    repel_r       = get_cli_flag(ext_args_string, "repel_r",       20,      "numeric"),
+    repel_r       = get_cli_flag(ext_args_string, "repel_r",       8,       "numeric"),
     repel_r_spacing = get_cli_flag(ext_args_string, "repel_r_spacing", 64,  "numeric"),
     spot_spacing  = get_cli_flag(ext_args_string, "spot_spacing",  -1,      "numeric"),
     repel_iter    = get_cli_flag(ext_args_string, "repel_iter",    10L,     "integer"),
