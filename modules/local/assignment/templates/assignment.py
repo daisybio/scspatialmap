@@ -22,7 +22,7 @@ import matplotlib
 from scipy.spatial import cKDTree
 import scipy.sparse as sp
 import matplotlib.pyplot as plt
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 # Required to avoid AnnData warning when writing h5ad with nullable string columns
 ad.settings.allow_write_nullable_strings = True
@@ -46,7 +46,7 @@ class Arguments:
         self.ground_truth = "${ground_truth}"
 
         self.allowed_types = {"sc", "spot"}
-        self.allowed_methods = {"max", "lap", "random", "visium", "grid"}
+        self.allowed_methods = {"max", "lap", "random", "visium", "grid", "nearest"}
 
         self.path_vars ={
             "predictions",
@@ -105,9 +105,11 @@ def extract_seed_number(path: Path) -> int:
     return int(match.group(1))
 
 
-def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coords: np.ndarray, spot_radius: float, distance_metric: Literal["chebyshev", "euclidean"]) -> np.ndarray:
+def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coords: np.ndarray, spot_radius: Optional[float], distance_metric: Literal["chebyshev", "euclidean"]) -> np.ndarray:
     """
     Assigns predicted cells to pseudospots based on nearest center and containment check.
+    Without a spot radius (None) there is no containment check: every cell with a position
+    goes to its nearest center.
 
     Args:
         centers         (np.ndarray)                        : Pseudospot center coordinates (s, 2)
@@ -115,8 +117,9 @@ def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coord
         pred_coords     (np.ndarray)                        : Predicted cell coordinates (c, 2). Cells
                                                               with a NaN coordinate (dropped by the
                                                               mapping tool) get an all zero row.
-        spot_radius     (float)                             : Maximum distance from center for assignment.
+        spot_radius     (Optional[float])                   : Maximum distance from center for assignment.
                                                               Half side length for grid, radius for Visium.
+                                                              None: no maximum distance.
         distance_metric (Literal["chebyshev", "euclidean"]) : Containment check metric. Chebyshev for
                                                               square grid spots, euclidean for Visium circles.
 
@@ -133,7 +136,9 @@ def assign_cells_to_spots(centers: np.ndarray, spot_names: List[str], pred_coord
     coords = pred_coords[mapped_cells_mask]
     _, assignments = cKDTree(centers).query(coords, k=1)
 
-    if distance_metric == 'chebyshev':
+    if spot_radius is None:
+        in_spot_mask = np.ones(len(coords), dtype=bool)
+    elif distance_metric == 'chebyshev':
         diff = np.abs(coords - centers[assignments])
         in_spot_mask = diff.max(axis=1) <= spot_radius
     else:  # euclidean
@@ -269,9 +274,16 @@ if args.type == 'sc':
     spot_names      = pseudospots.index.tolist()
     spot_geometry   = ground_truth.uns['spot_geometry']
     layout          = spot_geometry['method']
-    if 'spot_radius' not in spot_geometry:
+    # method 'nearest': every position goes to its nearest spot center, also outside every spot,
+    # and the assignment is written as a spot tool writes it (layers['probs'] and
+    # layers['one_hot'], no positions), so the tool is scored as a spot tool
+    snap_to_nearest = args.method == "nearest"
+    if snap_to_nearest:
+        spot_radius = None
+    elif 'spot_radius' not in spot_geometry:
         raise ValueError(f"single cell tools need the layout grid or visium; the ground truth has the layout {layout}")
-    spot_radius     = spot_geometry['spot_radius']
+    else:
+        spot_radius = spot_geometry['spot_radius']
     distance_metric = "chebyshev" if layout == "grid" else "euclidean"
     gt_total        = ground_truth.n_obs
 
@@ -284,7 +296,10 @@ for path in sorted_preds:
     if args.type == 'sc':
         cell_x_spot  = assign_cells_to_spots(centers, spot_names, adata.obsm['spatial'], spot_radius, distance_metric)
         assigned_adata = ad.AnnData(X=cell_x_spot, obs=adata.obs, var=pd.DataFrame(index=spot_names))
-        assigned_adata.obsm['spatial'] = adata.obsm['spatial']
+        if snap_to_nearest:
+            assigned_adata.layers["probs"] = sp.csr_matrix(assigned_adata.X)
+        else:
+            assigned_adata.obsm['spatial'] = adata.obsm['spatial']
         assigned_adata.layers["one_hot"] = sp.csr_matrix(assigned_adata.X)
 
         qc_rows.append(qc_row(seed, gt_total, adata.obsm['spatial'], cell_x_spot))

@@ -33,6 +33,7 @@ All tools get a single-cell AnnData (counts, `obs['cell_type']`) and a spatial A
   A cell that the tool dropped has NaN coordinates.
   `sc/assignment/` converts these positions to a one-hot cell × spot matrix by checking which pseudospot each position falls into.
   Cells dropped or outside every pseudospot get an all-zero row.
+  The `ASSIGNMENT` module also has the method `nearest` for positions (not used by this pipeline): every position goes to its nearest pseudospot center, also outside every pseudospot, and the result is written as a spot tool writes it (`layers['probs']` equal to `layers['one_hot']`, no positions), so the tool is scored as a spot tool.
 - **ground truth** (`benchmark/pseudospots/`):
   `*_sc_gt.h5ad` (true cell positions and `obs['pseudospot']`) and `*_spot_gt.h5ad` (true counts and cell type composition per pseudospot).
 - **metrics** (`benchmark/metrics/<dataset>/<tool>/`):
